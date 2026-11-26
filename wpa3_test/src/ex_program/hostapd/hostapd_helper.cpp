@@ -3,6 +3,7 @@
 #include "hostapd_cflags.h"
 #include "logger/error_log.h"
 #include "logger/log.h"
+#include "net_parser/channel_defs.h"
 #include "system/hw_capabilities.h"
 #include "system/utils.h"
 #include <array>
@@ -663,7 +664,7 @@ string client_scanning_from_ap_log(const path &ap_log, const HWAddress<6> &clien
 		if(line.contains(mac_str) && line.contains("WLAN_FC_STYPE_PROBE_REQ")){
 			prev_was_probe = true;
 			if(regex_search(line, match, freq_re))
-				prev_backup_ch = hw_capabilities::freq_to_channel(stoi(match[1].str()));
+				prev_backup_ch = dot11::freq_to_channel(stoi(match[1].str()));
 		}
 	}
 

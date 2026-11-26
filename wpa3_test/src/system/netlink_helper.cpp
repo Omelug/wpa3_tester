@@ -1,5 +1,6 @@
 #include "system/netlink_helper.h"
 #include "logger/log.h"
+#include "net_parser/channel_defs.h"
 #include "system/hw_capabilities.h"
 #include "system/netlink_guards.h"
 #include <chrono>
@@ -224,7 +225,7 @@ static uint32_t query_iface_freq(const string_view iface_name, const optional<st
 Result wait_for_channel(const string_view iface_name, const optional<string> &netns, const Channel &ch,
 						const int max_retries, const int retry_ms
 ){
-	const auto expected_freq = static_cast<uint32_t>(hw_capabilities::channel_to_freq(ch));
+	const auto expected_freq = static_cast<uint32_t>(dot11::channel_to_freq(ch));
 	for(int i = 0; i < max_retries; ++i){
 		if(query_iface_freq(iface_name, netns) == expected_freq) return {};
 		usleep(static_cast<useconds_t>(retry_ms) * 1000u);
@@ -249,7 +250,7 @@ Result set_channel_nl(const string_view iface, const optional<string> &netns, co
 	const unique_ptr<nl_msg,void(*)(nl_msg *)> msg(nlmsg_alloc(), nlmsg_free);
 	if(!msg) return make_error_code(errc::not_enough_memory);
 
-	const auto freq = static_cast<uint32_t>(hw_capabilities::channel_to_freq(ch));
+	const auto freq = static_cast<uint32_t>(dot11::channel_to_freq(ch));
 
 	uint32_t chan_width = NL80211_CHAN_WIDTH_20_NOHT;
 	uint32_t center1   = freq;

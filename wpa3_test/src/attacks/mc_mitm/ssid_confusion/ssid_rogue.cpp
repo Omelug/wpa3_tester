@@ -1,5 +1,6 @@
 #include "attacks/components/sniffer_helper.h"
 #include "attacks/mc_mitm/mc_mitm.h"
+#include "net_parser/channel_defs.h"
 #include "attacks/mc_mitm/ssid_confusion/ssid_helper.h"
 #include "attacks/mc_mitm/wifi_util.h"
 #include "net_parser/dot11_defs.h"
@@ -98,7 +99,7 @@ void SsidConfusion::handle_rx_rogue_chan(const std::unique_ptr<PDU> &pdu, const 
 	//filter out different channels
 	if(const auto *rt = pdu->find_pdu<RadioTap>()) {
 		if(rt->present() & RadioTap::CHANNEL &&
-			rt->channel_freq() != hw_capabilities::channel_to_freq(netconfig.rogue_channel)) {
+			rt->channel_freq() != dot11::channel_to_freq(netconfig.rogue_channel)) {
 				return;
 			}
 	}

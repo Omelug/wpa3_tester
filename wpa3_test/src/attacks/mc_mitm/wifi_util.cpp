@@ -1,4 +1,5 @@
 #include "attacks/mc_mitm/wifi_util.h"
+#include "net_parser/channel_defs.h"
 #include "net_parser/dot11_defs.h"
 #include "net_parser/eap_defs.h"
 #include "net_parser/radiotap_defs.h"
@@ -200,7 +201,7 @@ void start_ap(RunStatus &rs, const string &ap_iface, const ActorPtr &base_actor,
 		"ap",
 		"start",
 		ap_ssid,
-		to_string(hw_capabilities::channel_to_freq(channel)),
+		to_string(dot11::channel_to_freq(channel)),
 		to_string(interval),
 		to_string(dtim_period),
 		"head",

@@ -2,7 +2,7 @@
 
 #include "config/Actor_Config/actor_keys.h"
 #include "logger/log.h"
-#include "system/hw_capabilities.h"
+#include "net_parser/channel_defs.h"
 
 using namespace std;
 using namespace filesystem;
@@ -20,10 +20,10 @@ void apply_radiotap(PDU &pdu, Actor_Config_external &cfg) {
 	try {
 		const int freq = rt->channel_freq();
 		if(freq > 0) {
-			cfg.set(SK::channel, to_string(hw_capabilities::freq_to_channel(freq)));
-			if(freq >= 2412 && freq <= 2484) cfg.set(BK::GHz2_4, true);
-			if(freq >= 5170 && freq <= 5885) cfg.set(BK::GHz5, true);
-			if(freq >= 5945 && freq <= 7125) cfg.set(BK::GHz6, true);
+			cfg.set(SK::channel, to_string(dot11::freq_to_channel(freq)));
+			if(freq >= dot11::FREQ_2_4_MIN && freq <= dot11::FREQ_2_4_MAX) cfg.set(BK::GHz2_4, true);
+			if(freq >= dot11::FREQ_5_MIN   && freq <= dot11::FREQ_5_MAX)   cfg.set(BK::GHz5,   true);
+			if(freq >= dot11::FREQ_6_MIN   && freq <= dot11::FREQ_6_MAX)   cfg.set(BK::GHz6,   true);
 		}
 	} catch(const exception &e) { log(LogLevel::WARNING, "apply_radiotap: channel option not found: {}", e.what()); }
 }

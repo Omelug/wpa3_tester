@@ -4,6 +4,7 @@
 #include <tins/llc.h>
 #include <tins/packet_sender.h>
 #include <tins/rawpdu.h>
+#include "net_parser/channel_defs.h"
 #include "net_parser/eap_defs.h"
 
 #include "attacks/components/setup_connections.h"
@@ -72,7 +73,7 @@ RadioTap get_malformed_eapol(const HWAddress<6> &ap_mac, const HWAddress<6> &sta
 	RadioTap radiotap;
 	radiotap.flags(RadioTap::CFP);
 	radiotap.rate(2); // Rate in Mbps
-	radiotap.channel(hw_capabilities::channel_to_freq(ap_channel), RadioTap::CCK);
+	radiotap.channel(dot11::channel_to_freq(ap_channel), RadioTap::CCK);
 
 	radiotap.inner_pdu(dot11);
 	return radiotap;

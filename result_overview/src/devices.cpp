@@ -10,31 +10,23 @@
 #include <tuple>
 #include <vector>
 #include <nlohmann/json.hpp>
-
 #include "manuf_parser.h"
 #include "overview/html_guard.h"
+#include "visual/scan/iface_info_filler.h"
 #include "overview/html_utils.h"
 #include "system/utils.h"
 #include "visual/result_helper.h"
-
 namespace wpa3_tester::overview {
 using namespace std;
 using namespace filesystem;
 using json = nlohmann::json;
-
-
+using namespace wpa3_tester::visual::iface_info_filler;
 struct DeviceCaps {
 	optional<bool> AP, STA, monitor;
 	optional<bool> ghz2_4, ghz5, ghz6;
 	optional<bool> n80211n, n80211ac, n80211ax;
 	optional<bool> netns_change, active_monitor, beacon_prot, PBAC, CSA, OCV, MFP, WPA_PSK, WPA3_SAE, OWE;
 };
-
-struct UsbInfo {
-	string id_vendor, id_product, bcd_device;
-	string manufacturer, product, serial;
-};
-
 struct ApInfoData {
 	string ssid;
 	string mfp;
@@ -43,38 +35,6 @@ struct ApInfoData {
 	optional<bool> acm_triggered;
 	vector<string> stations;
 };
-
-struct IfaceData { //TODO ? -> IfaceInfoTestEntry (thsi is weird artefact)
-	string phy;
-	string iw_info;
-	string ip_addr;
-	json driver_specific;
-	optional<bool> channel_switch_ok;
-	optional<int>  channel_switch_us;
-	optional<bool> netns_move_ok;
-	optional<int>  netns_move_ms;
-	optional<int>  netns_return_ms;
-	optional<bool> sniff_iface_ok;
-	optional<int>  sniff_iface_ms;
-	optional<bool> start_ap_iw_ok;
-	optional<int>  start_ap_iw_ms;
-	optional<bool> start_ap_hostapd_ok;
-	optional<int>  start_ap_hostapd_ms;
-	string mac_layer;
-
-	optional<bool> bpf_filter_ok;
-	optional<int>  bpf_dlt;
-	string         bpf_dlt_name;
-	optional<bool> bpf_dlt_ok;
-	optional<bool> bpf_valid_filter_ok;
-	optional<bool> bpf_invalid_rejected;
-
-	string ethtool_i;
-	string kernel_version;
-	string lsusb;
-	optional<UsbInfo> usb;
-};
-
 struct DeviceInfo {
 	string mac;
 	string source;
@@ -83,21 +43,18 @@ struct DeviceInfo {
 	string driver_hash;
 	string module_hash;
 	DeviceCaps caps;
-	optional<IfaceData> iface;
+	optional<IfaceInfoTestEntry> iface;
 	optional<ApInfoData> ap_info;
 };
-
 static optional<bool> json_bool(const json &j, const string &key){
 	if(j.contains(key) && j.at(key).is_boolean()) return j.at(key).get<bool>();
 	return nullopt;
 }
-
 static optional<DeviceInfo> parse_device_file(const path &p, const string &mac){
 	ifstream f(p);
 	if(!f.is_open()) return nullopt;
 	json j;
 	try{ j = json::parse(f); } catch(const json::exception &){ return nullopt; }
-
 	const json &caps = j.contains("caps") ? j.at("caps") : j;
 	DeviceInfo d;
 	d.mac         = mac;
@@ -107,7 +64,6 @@ static optional<DeviceInfo> parse_device_file(const path &p, const string &mac){
 	d.driver_hash = caps.value("driver_hash", string{});
 	d.module_hash = caps.value("module_hash", string{});
 	d.caps        = visual::helper::load_result_default<DeviceCaps>(caps);
-
 	// JSON keys here aren't valid C++ identifiers so pfr can't map them by name
 	d.caps.ghz2_4  = json_bool(caps, "2_4GHz");
 	d.caps.ghz5    = json_bool(caps, "5GHz");
@@ -121,8 +77,7 @@ static optional<DeviceInfo> parse_device_file(const path &p, const string &mac){
 	d.caps.OWE      = json_bool(caps, "OWE");
 	return d;
 }
-
-static optional<IfaceData> find_iface_run(const path &all_actors, const string &mac){
+static optional<IfaceInfoTestEntry> find_iface_run(const path &all_actors, const string &mac){
 	if(!exists(all_actors)) return nullopt;
 	string slug = mac;
 	//ranges::replace(slug, ':', '_');
@@ -134,7 +89,7 @@ static optional<IfaceData> find_iface_run(const path &all_actors, const string &
 		ifstream f(rj);
 		json j;
 		try{ j = json::parse(f); } catch(...){ continue; }
-		IfaceData d;
+		IfaceInfoTestEntry d;
 		d.phy     = j.value("phy",     string{});
 		d.iw_info = j.value("iw_info", string{});
 		d.ip_addr = j.value("ip_addr", string{});
@@ -195,7 +150,6 @@ static optional<IfaceData> find_iface_run(const path &all_actors, const string &
 	}
 	return nullopt;
 }
-
 static map<string, ApInfoData> load_all_ap_info_runs(const path &all_aps){
 	map<string, ApInfoData> result;
 	if(!exists(all_aps)) return result;
@@ -221,7 +175,6 @@ static map<string, ApInfoData> load_all_ap_info_runs(const path &all_aps){
 	}
 	return result;
 }
-
 static optional<DeviceInfo> read_device(const path &dev_dir){
 	const string mac = dev_dir.filename().string();
 	const path last = dev_dir / "last.json";
@@ -236,17 +189,14 @@ static optional<DeviceInfo> read_device(const path &dev_dir){
 	ranges::sort(jsons);
 	return parse_device_file(jsons.back(), mac);
 }
-
 static void generate_device_page(const path &devices_dir, const DeviceInfo &d, const path &manuf_file){
 	const path page_dir = devices_dir / d.mac;
 	HtmlGuard f(page_dir);
-
 	const string title  = d.name.empty() ? d.mac : d.name;
 	const string vendor = lookup_vendor(manuf_file, d.mac);
 	auto tr = [&](string_view key, const auto &val){
 		f << "<tr><th>" << key << "</th><td>" << val << "</td></tr>";
 	};
-
 	f << R"html(<!DOCTYPE html><html lang=en><head>
 		<meta charset="UTF-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1.0">)html"
@@ -264,7 +214,6 @@ static void generate_device_page(const path &devices_dir, const DeviceInfo &d, c
 	if(!d.driver_hash.empty()) tr("Driver hash", d.driver_hash);
 	if(!d.module_hash.empty()) tr("Module hash", d.module_hash);
 	f << "</table></div>";
-
 	f  << "<div class=\"card\"><h2>Capabilities</h2><table>"
 		<< "<tr><th>Mode</th><td>"
 	    << "AP: " << d.caps.AP << "  STA: " << d.caps.STA << "  Monitor: " << d.caps.monitor
@@ -284,7 +233,6 @@ static void generate_device_page(const path &devices_dir, const DeviceInfo &d, c
 	tr("WPA3-SAE",         d.caps.WPA3_SAE);
 	tr("OWE",              d.caps.OWE);
 	f << "</table></div>";
-
 	if(d.ap_info){
 		const auto &ai = *d.ap_info;
 		f << "<div class=\"card\"><h2>AP Info Scan</h2><table>";
@@ -305,7 +253,6 @@ static void generate_device_page(const path &devices_dir, const DeviceInfo &d, c
 		}
 		f << "</div>";
 	}
-
 	if(d.iface){
 		const auto &iface = *d.iface;
 		f << "<div class=\"card\"><h2>System Snapshot</h2><table>";
@@ -316,14 +263,12 @@ static void generate_device_page(const path &devices_dir, const DeviceInfo &d, c
 			tr("Kernel", iface.kernel_version);
 		if(iface.bpf_filter_ok.has_value()) {
 			string bpf_text = iface.bpf_filter_ok.value() ? "PASS" : "FAIL";
-
 			string details = "";
 			if(!iface.bpf_dlt_name.empty() && iface.bpf_dlt_name != "unknown") {
 				details += " (DLT: " + iface.bpf_dlt_name;
 				if(iface.bpf_dlt.has_value()) details += " [" + to_string(*iface.bpf_dlt) + "]";
 				details += ")";
 			}
-
 			tr("BPF filter", bpf_text + details);
 		}
 		if(iface.channel_switch_ok.has_value()){
@@ -389,22 +334,17 @@ static void generate_device_page(const path &devices_dir, const DeviceInfo &d, c
 		}
 		f << "</div>";
 	}
-
 	f << "</body></html>";
 }
-
 static void emit_section(HtmlGuard &f, const vector<DeviceInfo> &devices,
 		bool(*filter)(const DeviceInfo&), const string &t_name){
 	vector<DeviceInfo> rows;
 	ranges::copy_if(devices, back_inserter(rows), filter);
-
 	if(rows.empty()){
 		f << "<p>No devices recorded. Run " << t_name << "</p>";
 		return;
 	}
-
 	#define COL(h, expr) col(h, [&]([[maybe_unused]] const DeviceInfo &d){ f << (expr); })
-
 	HtmlPathTable(f, rows, t_name).build([&](auto col){
 		col("MAC", [&](const DeviceInfo &d){
 			const string label = d.name.empty() ? d.mac : d.name;
@@ -436,7 +376,6 @@ static void emit_section(HtmlGuard &f, const vector<DeviceInfo> &devices,
 	})->render();
 #undef COL
 }
-
 void generate_devices(const path &output_dir, const path &data_dir){
 	const path dev_data         = data_dir / DEVICES_DIR;
 	const path devices_dir      = output_dir / DEVICES_DIR;
@@ -444,7 +383,6 @@ void generate_devices(const path &output_dir, const path &data_dir){
 	const path ap_info_all_aps  = data_dir / "suite_data" / "scanner" / "ap_info" / "ap_info_filler" / "all_APs";
 	create_public_dirs(devices_dir);
 	if(data_unchanged(devices_dir, dev_data, ap_info_all_aps)) return;
-
 	vector<DeviceInfo> devices;
 	if(exists(dev_data) && is_directory(dev_data)){
 		for(const auto &entry : directory_iterator(dev_data)){
@@ -453,9 +391,7 @@ void generate_devices(const path &output_dir, const path &data_dir){
 				devices.push_back(std::move(*d));
 		}
 	}
-
 	auto ap_info_map = load_all_ap_info_runs(ap_info_all_aps);
-
 	set<string> known_macs;
 	for(auto &d : devices){
 		d.iface = find_iface_run(iface_all_actors, d.mac);
@@ -471,13 +407,10 @@ void generate_devices(const path &output_dir, const path &data_dir){
 		d.ap_info = std::move(ai);
 		devices.push_back(std::move(d));
 	}
-
 	ranges::sort(devices, [](const DeviceInfo &a, const DeviceInfo &b){
 		return tie(a.name, a.source) < tie(b.name,  b.source);
 	});
-
 	HtmlGuard f(devices_dir);
-
 	f << R"html(<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -491,7 +424,6 @@ void generate_devices(const path &output_dir, const path &data_dir){
 	<a href="../index.html" class="back-link"><= Overview</a>
 	<h1>Devices</h1>
 )html";
-
 	struct SectionDef { string_view label, t_name; bool(*filter)(const DeviceInfo&); };
 	constexpr array sections = {
 		SectionDef{"Internal",    "iface_info_filler", [](const DeviceInfo &d){ return d.source == "internal"; }},
@@ -504,12 +436,9 @@ void generate_devices(const path &output_dir, const path &data_dir){
 		emit_section(f, devices, filter, string(t_name));
 		f << "</div>";
 	}
-
 	f << "</body></html>";
-
 	const path manuf_file = MANUF_FILE_PATH;
 	for(const auto &d : devices) generate_device_page(devices_dir, d, manuf_file);
 	write_data_stamp(devices_dir, dev_data, ap_info_all_aps);
 }
-
 }

@@ -9,6 +9,7 @@
 #include "observer/station_counter.h"
 #include "observer/tshark_wrapper.h"
 #include "overview/html_guard.h"
+#include "page_cache.h"
 #include "system/utils.h"
 
 namespace wpa3_tester::overview {
@@ -58,6 +59,7 @@ static string state_log_showcase(const path &page_dir) {
 void generate_observers_showcase(const path &output_dir, const path &) {
 	const path page_dir = output_dir / "observer" / "showcase";
 	create_public_dirs(page_dir);
+	if(data_unchanged(page_dir, TEST_DATA)) return;
 
 	RunStatus rs;
 	rs.run_folder(TEST_DATA);
@@ -115,6 +117,7 @@ void generate_observers_showcase(const path &output_dir, const path &) {
 	f << img(station_png, "station counter graph");
 	f << R"html(</div>
 </body></html>)html";
+	write_data_stamp(page_dir, TEST_DATA);
 }
 
 }

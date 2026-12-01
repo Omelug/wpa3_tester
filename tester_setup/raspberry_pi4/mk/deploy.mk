@@ -7,9 +7,9 @@ GDB_PORT ?= 1234
 
 bootstrap: ath_masker
 	@test -n "$(PI)" || { echo "Error: PI is not set. Usage: make bootstrap PI=<address>"; exit 1; }
-	scp image/packages.sh $(PI_USER)@$(PI):/tmp/wpa3-packages.sh
-	scp image/setup.sh $(PI_USER)@$(PI):/tmp/wpa3-setup.sh
-	scp bootstrap.sh $(PI_USER)@$(PI):/tmp/bootstrap.sh
+	$(SCP) image/packages.sh $(PI_USER)@$(PI):/tmp/wpa3-packages.sh
+	$(SCP) image/setup.sh $(PI_USER)@$(PI):/tmp/wpa3-setup.sh
+	$(SCP) bootstrap.sh $(PI_USER)@$(PI):/tmp/bootstrap.sh
 	$(SSH) "chmod +x /tmp/bootstrap.sh && /tmp/bootstrap.sh"
 
 run: deploy-cross internet

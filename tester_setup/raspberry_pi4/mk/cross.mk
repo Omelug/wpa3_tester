@@ -33,7 +33,12 @@ deploy-cross:
 	$(RSYNC) -az --delete --info=progress2 \
 		$(SRC_ROOT)/wpa3_test/attack_config/ \
 		$(PI_USER)@$(PI):$(REMOTE)/wpa3_test/attack_config/
-	$(MAKE) ath_masker PI=$(PI)
+	@_pi_commit=$$($(SSH) "cat $(REMOTE_ABS)/tools/ath_masker/.kernel_commit 2>/dev/null || true"); \
+	if [ "$$_pi_commit" = "$(RASPBERRY_GIT_COMMIT)" ]; then \
+	    echo "==> ath_masker.ko up to date on Pi (commit $(RASPBERRY_GIT_COMMIT)), skipping kernel build"; \
+	else \
+	    $(MAKE) ath_masker PI=$(PI); \
+	fi
 	$(MAKE) tools PI=$(PI)
 	@echo "==> Binary deployed. Run: make run"
 

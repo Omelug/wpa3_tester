@@ -324,7 +324,20 @@ void RunSuiteStatus::defined_by_config_entry(
 
 	auto cfg = source_info.at("config");
 	if(!cfg.contains("name")) cfg["name"] = source_name;
-
+	// Copy config/ from $extends source(s) so relative paths (e.g. hostapd_path) resolve correctly
+	//TODO some coping in suites is redundant?
+	if(cfg.contains("$extends")) {
+		auto copy_config_dir = [&](const string &ext_rel) {
+			const path src_config = absolute(_config_path.parent_path() / ext_rel).parent_path() / "config";
+			if(!exists(src_config)) return;
+			error_code ec2;
+			copy(src_config, gen_folder / "config", copy_options::recursive | copy_options::skip_existing, ec2);
+			if(!ec2) set_public_perms_recursive(gen_folder / "config");
+		};
+		if(cfg.at("$extends").is_string()) copy_config_dir(cfg.at("$extends").get<string>());
+		else if(cfg.at("$extends").is_array())
+			for(const auto &e : cfg.at("$extends")) if(e.is_string()) copy_config_dir(e.get<string>());
+	}
 	const path tmp_path = gen_folder / (source_name + ".tmp.yaml");
 	save_yaml(cfg, tmp_path);
 

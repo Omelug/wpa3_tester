@@ -23,6 +23,14 @@ properties:
     const: test_suite
     description: "Have to be test_suite"
 
+  vars:
+    type: object
+    description: "Suite-level variables applied to all config-entry tests (var_ prefix substitution)"
+    additionalProperties:
+      type: array
+      items:
+        type: [ string, number, boolean ]
+
   tests:
     type: object
     additionalProperties:
@@ -76,6 +84,15 @@ properties:
             config:
               type: object
               description: "Structure of configuration with var_ prefix"
+          additionalProperties: false
+
+        - title: Config entry (uses suite-level vars)
+          type: object
+          required: [ config ]
+          properties:
+            config:
+              type: object
+              description: "Config with var_ placeholders resolved from suite-level vars"
           additionalProperties: false
 
 allOf:

@@ -53,6 +53,8 @@ public: // getters and setters
 		const std::filesystem::path &test_config_folder, config_paths &test_map);
 	void defined_by_actor_filler(nlohmann::basic_json<> source_info, const std::string &source_name,
 		const std::filesystem::path &test_config_folder, config_paths &test_map);
+	void defined_by_config_entry(nlohmann::basic_json<> source_info, const std::string &source_name,
+		const std::filesystem::path &test_config_folder, config_paths &test_map);
 	config_paths get_test_paths();
 	void execute();
 	void execute(const std::string &test_name);

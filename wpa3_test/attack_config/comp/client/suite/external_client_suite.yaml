@@ -2,7 +2,7 @@ config_type: test_suite
 vars:
   client_name: [ nixos_L15_PCI_internal ]
   client_mac: [ "f0:a6:54:d0:ff:ed" ]
-name: external_client_suite_=
+name: external_client_suite
 tests:
   csa_ex:
     config:

@@ -217,7 +217,9 @@ vector<ActorPtr> RunStatus::external_bb_options(
 	){
 	const vector<uint8_t> channels = get_external_bb_channels();
 	if(channels.empty()) return {};
-	const string iface = _config.at("scan_iface");
+	const string iface = get_global_config().contains("scan_iface")
+	    ? get_global_config().at("scan_iface").get<string>()
+	    : _config.at("scan_iface").get<string>();
 	const int timeout = get_global_config().at("timeout_external_bb_scan_sec").get<int>();
 
 	vector<pair<string,string>> conn_conds;

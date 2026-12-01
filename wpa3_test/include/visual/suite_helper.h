@@ -71,6 +71,7 @@ inline bool has_test_runs(const std::filesystem::path &dir) {
 // parsing with Entry::parse (some results needs test_folder inf)
 template<typename Entry>
 std::vector<Entry> get_results_default(const std::filesystem::path &run_dir) {
+	if(has_test_runs(run_dir)) return collect_entries_flat(run_dir, Entry::parse);
 	return collect_entries_nested(run_dir, Entry::parse);
 }
 

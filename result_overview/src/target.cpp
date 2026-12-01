@@ -143,12 +143,13 @@ static void generate_target_page(const path &output_dir, const string &target_na
 		const auto test_suites_folders = collect_test_folders(suite_entry.path());
 		if(test_suites_folders.empty()) continue;
 		any = true;
-
+		set<path> seen_attack_dirs;
 		for(const auto &tf: test_suites_folders) {
 			const auto mod = read_attacker_module(tf);
 			if(mod.empty()) continue;
-			const string attack_name = tf.parent_path().filename().string();
-			render_attack_section(f, mod, attack_name, tf, page_dir);
+			const path attack_dir = tf.parent_path();
+			if(!seen_attack_dirs.insert(attack_dir).second) continue;
+			render_attack_section(f, mod, attack_dir.filename().string(), attack_dir, page_dir);
 		}
 	}
 

@@ -20,6 +20,7 @@ struct ExpVhtTestEntry {
 	std::optional<std::string> rogue_ap_driver;
 	// result fields - names must match result.json keys (auto-loaded by load_result_default)
 	int disconnect_count = 0;
+	described_bool client_disconnected;
 	std::optional<bool> dmesg_change_mode_disconnect;
 	described_bool ap_disconnected;
 	std::optional<bool> rogue_ap_connected;

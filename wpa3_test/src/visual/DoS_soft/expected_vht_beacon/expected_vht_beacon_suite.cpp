@@ -56,6 +56,7 @@ void ExpVhtTestEntry::render_table(overview::HtmlGuard &f, const string &title,
             COL("Rogue AP (driver)", overview::device(e.rogue_ap_mac, page_dir) << " (" << e.rogue_ap_driver << ")");
         	COL("Rogue WPA2 AP?\n(cracked)", e.rogue_ap_connected << " (" << e.cracked << ")");
             col("Disconnects",          &ExpVhtTestEntry::disconnect_count);
+            col("Client disconnected",  &ExpVhtTestEntry::client_disconnected);
             col("AP disconnected",      &ExpVhtTestEntry::ap_disconnected);
             col("dmesg change mode",    &ExpVhtTestEntry::dmesg_change_mode_disconnect);
         })->render({"Test"});

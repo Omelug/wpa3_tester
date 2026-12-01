@@ -84,7 +84,10 @@ void stats_attack(const RunStatus &rs) {
 	auto [rogue_ap_connected, crack_result] = visual::helper::hostapd_mana_crack(rs, elements);
 	observer::tshark::pcap_events(rs, elements, { { "client", "wlan.fc.type_subtype == 0x08", "Beacon", "orange" } });
 	observer::tshark::tshark_graph(rs, "client", elements);
+	const auto window = visual::helper::get_run_window(rs);
 	nlohmann::json result;
+	result["client_disconnected"] = visual::helper::get_client_disconnected(rs, window);
+	result["ap_disconnected"] = !get_time_logs(rs, "ap", "AP-STA-DISCONNECTED", window).empty();
 	if(rogue_ap_connected) result["rogue_ap_connected"] = *rogue_ap_connected;
 	if(crack_result) result["cracked"] = crack_result->cracked != 0;
 	rs.save_result(result);

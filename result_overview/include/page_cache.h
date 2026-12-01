@@ -2,57 +2,60 @@
 #include <filesystem>
 #include <fstream>
 #include <sys/stat.h>
-
 namespace wpa3_tester::overview {
-
-inline time_t newest_mtime(const std::filesystem::path &dir) {
-	time_t t = 0;
-	if(!std::filesystem::exists(dir)) return t;
-	for(const auto &e: std::filesystem::recursive_directory_iterator(
-			dir, std::filesystem::directory_options::skip_permission_denied)) {
+struct DirStamp { time_t newest = 0; uint64_t sum = 0; };
+inline DirStamp dir_stamp(const std::filesystem::path &dir) {
+	DirStamp s;
+	if(!std::filesystem::exists(dir)) return s;
+	// skip observer/ subtrees - result_overview writes derived CSV/PNG files there,
+	// which rsync --delete then removes on the next sync, causing a permanent cache-miss cycle
+	for(auto it = std::filesystem::recursive_directory_iterator(
+			dir, std::filesystem::directory_options::skip_permission_denied);
+		it != std::filesystem::recursive_directory_iterator{};
+		++it) {
+		if(it->is_directory()) {
+			if(it->path().filename() == "observer") it.disable_recursion_pending();
+			continue;
+		}
 		struct stat st{};
-		if(stat(e.path().c_str(), &st) == 0 && st.st_mtime > t) t = st.st_mtime;
+		if(stat(it->path().c_str(), &st) != 0) continue;
+		if(st.st_mtime > s.newest) s.newest = st.st_mtime;
+		s.sum += static_cast<uint64_t>(st.st_mtime);
 	}
-	return t;
+	return s;
 }
-
-inline time_t read_data_stamp(const std::filesystem::path &page_dir) {
+// ponytail: kept for two-source overload compatibility
+inline time_t newest_mtime(const std::filesystem::path &dir) { return dir_stamp(dir).newest; }
+inline DirStamp read_data_stamp(const std::filesystem::path &page_dir) {
 	std::ifstream f(page_dir / ".data_stamp");
-	if(!f) return 0;
-	time_t t = 0;
-	f >> t;
-	return t;
+	if(!f) return {};
+	DirStamp s;
+	f >> s.newest >> s.sum;
+	return s;
 }
-
 inline void write_data_stamp(const std::filesystem::path &page_dir, const std::filesystem::path &data_dir) {
+	const auto s = dir_stamp(data_dir);
 	std::ofstream f(page_dir / ".data_stamp");
-	f << newest_mtime(data_dir);
+	f << s.newest << ' ' << s.sum;
 }
-
-// for pages with two independent data sources (example: devices: dev_data + ap_info)
 inline void write_data_stamp(const std::filesystem::path &page_dir,
 	const std::filesystem::path &d1, const std::filesystem::path &d2) {
+	const auto s1 = dir_stamp(d1), s2 = dir_stamp(d2);
 	std::ofstream f(page_dir / ".data_stamp");
-	f << std::max(newest_mtime(d1), newest_mtime(d2));
+	f << std::max(s1.newest, s2.newest) << ' ' << (s1.sum + s2.sum);
 }
-
-static bool data_unchanged_impl(const std::filesystem::path &page_dir, const time_t newest) {
-	if(newest == 0) return false;
-	const time_t stamp = read_data_stamp(page_dir);
-	if(stamp != 0) return newest == stamp;  // clock-skew-safe once stamp written
-	// no stamp yet: fall back to index.html mtime
-	struct stat st{};
-	if(stat((page_dir / "index.html").c_str(), &st) != 0) return false;
-	return newest <= st.st_mtime;
-}
-
 inline bool data_unchanged(const std::filesystem::path &page_dir, const std::filesystem::path &data_dir) {
-	return data_unchanged_impl(page_dir, newest_mtime(data_dir));
+	const auto cur = dir_stamp(data_dir);
+	if(cur.newest == 0) return false;
+	const auto saved = read_data_stamp(page_dir);
+	return saved.newest == cur.newest && saved.sum == cur.sum;
 }
-
 inline bool data_unchanged(const std::filesystem::path &page_dir,
 	const std::filesystem::path &d1, const std::filesystem::path &d2) {
-	return data_unchanged_impl(page_dir, std::max(newest_mtime(d1), newest_mtime(d2)));
+	const auto s1 = dir_stamp(d1), s2 = dir_stamp(d2);
+	const DirStamp cur{ std::max(s1.newest, s2.newest), s1.sum + s2.sum };
+	if(cur.newest == 0) return false;
+	const auto saved = read_data_stamp(page_dir);
+	return saved.newest == cur.newest && saved.sum == cur.sum;
 }
-
 }

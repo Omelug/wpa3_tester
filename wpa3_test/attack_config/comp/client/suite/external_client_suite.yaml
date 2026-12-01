@@ -7,7 +7,7 @@ tests:
   csa_ex:
     config:
       name: csa_ex_var_client_name
-      $extends: ../../../DoS_soft/channel_switch/external/CSA_ex.yaml
+      $extends: ../../../DoS_soft/channel_switch/external/client/CSA_external_client.yaml
       actors:
         client:
           selection:
@@ -57,10 +57,10 @@ tests:
         client:
           selection:
             permanent_mac: var_client_mac
-
-  sta_info:
-    config:
-      name: sta_info_var_client_name
-      $extends: ../../../scanner/sta_info/sta_info.yaml
+  # need setup ap for connection ()
+  #sta_info:
+  #  config:
+  #    name: sta_info_var_client_name
+  #    $extends: ../../../scanner/sta_info/sta_info.yaml
 
 wait_between_tests_sec: 10

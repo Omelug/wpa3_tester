@@ -4,6 +4,7 @@
 #include "page_cache.h"
 
 #include <filesystem>
+#include <set>
 #include <string>
 #include <vector>
 #include <yaml-cpp/yaml.h>
@@ -13,6 +14,8 @@
 #include "visual/DoS_hard/sae_dos/sae_dos_entry.h"
 #include "visual/DoS_soft/bl0ck/bl0ck_test_suites.h"
 #include "visual/DoS_soft/channel_switch/channel_switch_rogueAP.h"
+#include "visual/DoS_soft/deauth/deauth_suite.h"
+#include "visual/DoS_soft/expected_vht_beacon/expected_vht_beacon_suite.h"
 #include "visual/DoS_soft/malformed_eapol1/malformed_eapol1_suite.h"
 #include "visual/downgrade/owe_trans_filler.h"
 #include "visual/downgrade/wpa3_downgrade_filler.h"
@@ -43,6 +46,8 @@ static const std::vector<std::pair<std::string, RenderFunc>> registry = {
 	{ "wpa3_trans_downgrade", make_renderer<wpa3_downgrade_filler::Wpa3TransDowngradeTestEntry>() },
 	{ "owe_trans", make_renderer<owe_trans_filler::OweTransTestEntry>() },
 	{ "channel_switch", make_renderer<channel_switch_rogueAP::CsaTestEntry>() },
+	{ "deauth", make_renderer<deauth_suite::DeauthTestEntry>() },
+	{ "expected_vht_beacon", make_renderer<expected_vht_beacon_suite::ExpVhtTestEntry>() },
 	{ "malformed_eapol1", make_renderer<malformed_eapol1_filler::MalformedEapol1TestEntry>() },
 	// DoS hard
 	{ "cookie_guzzler", make_renderer<sae_dos::SaeDosFolderEntry>() },
@@ -79,6 +84,23 @@ static void render_attack_section(HtmlGuard &f, const std::string &module, const
 	}
 }
 
+static set<string> collect_external_clients(const path &target_data_dir) {
+	const path ext_suite = target_data_dir / "suite" / "external_client_suite";
+	set<string> clients;
+	if(!is_directory(ext_suite)) return clients;
+	for(const auto &attack: directory_iterator(ext_suite)) {
+		if(!attack.is_directory()) continue;
+		const string prefix = attack.path().filename().string() + "_";
+		for(const auto &run: directory_iterator(attack)) {
+			if(!run.is_directory()) continue;
+			const string run_name = run.path().filename().string();
+			if(run_name.starts_with(prefix))
+				clients.insert(run_name.substr(prefix.size()));
+		}
+	}
+	return clients;
+}
+
 static void generate_target_page(const path &output_dir, const string &target_name, const path &target_data_dir) {
 	const path page_dir = output_dir / "target" / target_name;
 
@@ -99,6 +121,13 @@ static void generate_target_page(const path &output_dir, const string &target_na
 	<h1>)html"
 	  << target_name << R"html(</h1>
 )html";
+
+	const auto clients = collect_external_clients(target_data_dir);
+	if(!clients.empty()) {
+		f << R"html(<div class="card"><h2>External Clients</h2><ul>)html";
+		for(const auto &c: clients) f << "<li>" << c << "</li>";
+		f << "</ul></div>\n";
+	}
 
 	const path suites_dir = target_data_dir / "suite";
 	if(!is_directory(suites_dir)) {
@@ -140,9 +169,13 @@ vector<string> generate_targets(const path &output_dir, const path &data_dir) {
 		}
 	}
 
-	if(!data_unchanged(targets_dir, targets_data)) {
-		for(const auto &name: names) generate_target_page(output_dir, name, targets_data / name);
-		write_data_stamp(targets_dir, targets_data);
+	for(const auto &name: names) {
+		const path target_data = targets_data / name;
+		const path target_page = targets_dir / name;
+		create_public_dirs(target_page);
+		if(data_unchanged(target_page, target_data)) continue;
+		generate_target_page(output_dir, name, target_data);
+		write_data_stamp(target_page, target_data);
 	}
 
 	return names;

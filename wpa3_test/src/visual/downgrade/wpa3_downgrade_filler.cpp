@@ -62,7 +62,10 @@ void Wpa3TransDowngradeTestEntry::render_table(
 			t.build([&](auto col) {
 				 COL("Test", e.test_name);
 				 COL("AP ", e.ap_mac << "(" << e.ap_driver << ")");
-				 COL("Client", e.client_mac << "(" << e.client_driver << ")");
+				 col("Client", [&]([[maybe_unused]] const auto &e) {
+					 hg << e.client_mac;
+					 if(e.client_driver) hg << "(" << *e.client_driver << ")";
+				 });
 				 col("Disconnected", &Wpa3TransDowngradeTestEntry::disconnected);
 				 col("Downgrade Seen", &Wpa3TransDowngradeTestEntry::downgrade_seen);
 				 col("WPA3 transition disable", &Wpa3TransDowngradeTestEntry::ap_wpa3_trans_disable);

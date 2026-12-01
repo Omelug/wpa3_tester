@@ -8,6 +8,7 @@
 
 #include "ex_program/external_actors/ExternalConn.h"
 #include "logger/error_log.h"
+#include "logger/log.h"
 #include "observer/observers.h"
 #include "system/hw_capabilities.h"
 
@@ -64,6 +65,15 @@ string get_ip(const string &iface){
 
 bool ping(const string &ip, const int timeout_sec){
 	return hw_capabilities::run_cmd({"ping", "-c", "1", "-n", "-W", to_string(timeout_sec), ip}, nullopt) == 0;
+}
+
+void setup_nat(const string &iface, const string &internet_iface) {
+	hw_capabilities::run_cmd({"sysctl", "-w", "net.ipv4.ip_forward=1"}, nullopt, false);
+	if(hw_capabilities::run_cmd({"iptables", "-t", "nat", "-C", "POSTROUTING", "-o", internet_iface, "-j", "MASQUERADE"}, nullopt, false) != 0)
+		hw_capabilities::run_cmd({"iptables", "-t", "nat", "-A", "POSTROUTING", "-o", internet_iface, "-j", "MASQUERADE"}, nullopt, false);
+	if(hw_capabilities::run_cmd({"iptables", "-C", "FORWARD", "-i", iface, "-o", internet_iface, "-j", "ACCEPT"}, nullopt, false) != 0)
+		hw_capabilities::run_cmd({"iptables", "-A", "FORWARD", "-i", iface, "-o", internet_iface, "-j", "ACCEPT"}, nullopt, false);
+	log(LogLevel::INFO, "NAT: {} -> {}", iface, internet_iface);
 }
 
 }

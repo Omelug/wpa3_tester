@@ -57,6 +57,52 @@ tests:
         client:
           selection:
             permanent_mac: var_client_mac
+
+  bad_token_ex_client:
+    config:
+      name: bad_token_ex_client_var_client_name
+      $extends: [ ../../../DoS_hard/no_connect/bad_token/bad_token.yaml, ../no_connect_external.comp.yaml ]
+      actors:
+        client:
+          selection:
+            permanent_mac: var_client_mac
+
+  ghost_attack_ex_client:
+    config:
+      name: ghost_attack_ex_client_var_client_name
+      $extends: [ ../../../DoS_hard/no_connect/ghost_attack/ghost_attack.yaml, ../no_connect_external.comp.yaml ]
+      actors:
+        client:
+          selection:
+            permanent_mac: var_client_mac
+
+  peer_deceiver_ex_client:
+    config:
+      name: peer_deceiver_ex_client_var_client_name
+      $extends: [ ../../../DoS_hard/no_connect/peer_deceiver/peer_deceiver.yaml, ../no_connect_external.comp.yaml ]
+      actors:
+        client:
+          selection:
+            permanent_mac: var_client_mac
+
+  #mc_mitm_ex_client:
+  #  config:
+  #    name: mc_mitm_ex_client_var_client_name
+  #    $extends: ../../../mc_mitm/mc_mitm_external_client.yaml
+  #    actors:
+  #      client:
+  #        selection:
+  #          permanent_mac: var_client_mac
+
+  #ssid_confusion_ex_client:
+  #  config:
+  #    name: ssid_confusion_ex_client_var_client_name
+  #    $extends: ../../../mc_mitm/ssid_confusion/ssid_confusion_external_client.yaml
+  #    actors:
+  #      client:
+  #        selection:
+  #          permanent_mac: var_client_mac
+
   # need setup ap for connection ()
   #sta_info:
   #  config:

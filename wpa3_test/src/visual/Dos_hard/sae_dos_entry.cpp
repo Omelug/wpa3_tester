@@ -28,20 +28,16 @@ SaeDosFolderEntry SaeDosFolderEntry::parse(const path &test_folder) {
 std::vector<SaeDosFolderEntry> SaeDosFolderEntry::collect_results(
 	const path &suite_data_dir, const string &module_filter) {
 	vector<SaeDosFolderEntry> entries;
-	for(const auto &attack_dir: directory_iterator(suite_data_dir)) {
-		if(!attack_dir.is_directory()) continue;
-		if(module_filter == "sae_dos_wrapper" && attack_dir.path().filename() != "dos_attacks_gen") continue;
-		for(const auto &entry: directory_iterator(attack_dir.path())) {
-			if(!entry.is_directory()) continue;
-			if(!exists(entry.path() / TEST_CONFIG_NAME)) continue;
-			const auto mod = helper::read_attacker_module_field(entry.path());
-			if(!module_filter.empty() && module_filter != "sae_dos_wrapper") {
-				if(mod != module_filter) continue;
-			} else if(!k_sae_dos_modules.contains(mod)) {
-				continue;
-			}
-			entries.push_back(parse(entry.path()));
+	for(const auto &entry: directory_iterator(suite_data_dir)) {
+		if(!entry.is_directory()) continue;
+		if(!exists(entry.path() / TEST_CONFIG_NAME)) continue;
+		const auto mod = helper::read_attacker_module_field(entry.path());
+		if(!module_filter.empty()) {
+			if(mod != module_filter) continue;
+		} else if(!k_sae_dos_modules.contains(mod)) {
+			continue;
 		}
+		entries.push_back(parse(entry.path()));
 	}
 	return entries;
 }

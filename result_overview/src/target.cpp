@@ -54,6 +54,9 @@ static const std::vector<std::pair<std::string, RenderFunc>> registry = {
 	{ "memory_omnivore", make_renderer<sae_dos::SaeDosFolderEntry>() },
 	{ "pmk_gobbler", make_renderer<sae_dos::SaeDosFolderEntry>() },
 	{ "sae_dos_wrapper", make_renderer<sae_dos::SaeDosFolderEntry>() },
+	{ "peer_deceiver", make_renderer<sae_dos::SaeDosFolderEntry>() },
+	{ "bad_token", make_renderer<sae_dos::SaeDosFolderEntry>() },
+	{ "ghost_attack", make_renderer<sae_dos::SaeDosFolderEntry>() },
 };
 
 static size_t registry_index(const string &mod) {

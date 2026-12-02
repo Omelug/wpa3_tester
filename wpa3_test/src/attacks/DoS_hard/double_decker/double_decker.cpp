@@ -119,7 +119,7 @@ void run_attack(RunStatus &rs) {
 	const int refresh_interval = att_cfg.at("refresh_pre_acm_interval_sec").get<int>();
 
 	const HWAddress<6> ap_mac = ap.get(SK::mac);
-	const string att_iface = att.get_mon_iface();
+	const string att_iface = att.get(SK::iface);
 
 	log(LogLevel::INFO, "Probing supported DH groups...");
 	auto sae_per_group = cookie_guzzler::get_commit_values_all_groups(rs, att_iface, ap_mac);

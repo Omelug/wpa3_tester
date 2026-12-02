@@ -61,8 +61,7 @@ json RunSuiteStatus::config_validation(const path &config_path) {
 		RunStatus::validate_recursive(config_json, config_path.parent_path());
 
 		//global validation
-		const path global_schema_path = root_dir() / "attack_config" / "validator" / "test_suite_validator.schema.yaml";
-		const YAMLValidator global_validator(global_schema_path.string());
+		static const YAMLValidator global_validator(root_dir() / "attack_config" / "validator" / "test_suite_validator.schema.yaml");
 		global_validator.validate(config_json);
 		return config_json;
 	} catch(const domain_error &e) {

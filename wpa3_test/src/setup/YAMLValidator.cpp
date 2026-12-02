@@ -9,6 +9,19 @@ using namespace std;
 using namespace filesystem;
 using namespace nlohmann;
 
+static string ptr_to_schema_path(const json::json_pointer &ptr) {
+	string schema_path;
+	stringstream ss(ptr.to_string());
+	string token;
+	while (getline(ss, token, '/')) {
+		if (token.empty()) continue;
+		for (size_t p = 0; (p = token.find("~1", p)) != string::npos; p++) token.replace(p, 2, "/");
+		for (size_t p = 0; (p = token.find("~0", p)) != string::npos; p++) token.replace(p, 2, "~");
+		schema_path += "/properties/" + token;
+	}
+	return schema_path;
+}
+
 void DetailedSchemaErrorHandler::error(const json::json_pointer &ptr,
 	const json &instance,
 	const string &message)
@@ -45,21 +58,9 @@ void DetailedSchemaErrorHandler::error(const json::json_pointer &ptr,
 
 string DetailedSchemaErrorHandler::extract_custom_error(const json::json_pointer &ptr) const {
 	try {
-		const string ptr_str = ptr.to_string();
-		if(ptr_str.empty() || ptr_str == "/") return "";
-
-		stringstream ss(ptr_str);
-		string token;
-		string schema_path;
-
-		while(getline(ss, token, '/')){
-			if(token.empty()) continue;
-			size_t pos = 0;
-			while((pos = token.find("~1", pos)) != string::npos){ token.replace(pos, 2, "/"); pos++; }
-			pos = 0;
-			while((pos = token.find("~0", pos)) != string::npos){ token.replace(pos, 2, "~"); pos++; }
-			schema_path += "/properties/" + token;
-		}
+		if(ptr.empty()) return "";
+		const string schema_path = ptr_to_schema_path(ptr);
+		if(schema_path.empty()) return "";
 
 		const json::json_pointer schema_ptr(schema_path);
 		if(root_schema_.contains(schema_ptr)){
@@ -91,22 +92,7 @@ vector<string> DetailedSchemaErrorHandler::extract_deep_errors(
 	if(!instance.is_object() || !instance.contains(prop_name)) return results;
 	const json &prop_value = instance[prop_name];
 
-	// build schema path
-	string schema_path;
-	{
-		string ptr_str = ptr.to_string();
-		stringstream ss(ptr_str);
-		string token;
-		while(getline(ss, token, '/')){
-			if(token.empty()) continue;
-			size_t p = 0;
-			while((p = token.find("~1", p)) != string::npos){ token.replace(p, 2, "/"); p++; }
-			p = 0;
-			while((p = token.find("~0", p)) != string::npos){ token.replace(p, 2, "~"); p++; }
-			schema_path += "/properties/" + token;
-		}
-	}
-	schema_path += "/additionalProperties";
+	const string schema_path = ptr_to_schema_path(ptr) + "/additionalProperties";
 
 	json::json_pointer ap_ptr(schema_path);
 	if(!root_schema_.contains(ap_ptr)) return results;

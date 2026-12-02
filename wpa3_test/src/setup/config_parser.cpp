@@ -232,8 +232,10 @@ void RunStatus::validate_recursive(nlohmann::json &current_node, const path &bas
 	if(current_node.is_object()) {
 		if(current_node.contains("$validator")) {
 			auto apply_validator = [&](const string &schema_file) {
-				const YAMLValidator validator(base_dir / schema_file);
-				validator.validate(current_node);
+				static unordered_map<string, YAMLValidator> cache;
+				const string key = weakly_canonical(base_dir / schema_file).string();
+				auto [it, ins] = cache.try_emplace(key, base_dir / schema_file);
+				it->second.validate(current_node);
 			};
 			if(current_node.at("$validator").is_string()) {
 				apply_validator(current_node.at("$validator").get<string>());
@@ -296,8 +298,7 @@ json RunStatus::config_validation(const path &config_path, const path &save_debu
 		validate_recursive(config_json, config_path.parent_path());
 
 		//global validation
-		const path global_schema_path = root_dir() / "attack_config" / "validator" / "test_validator.schema.yaml";
-		const YAMLValidator validator(global_schema_path);
+		static const YAMLValidator validator(root_dir() / "attack_config" / "validator" / "test_validator.schema.yaml");
 		validator.validate(config_json, line_map, config_path.string());
 		return config_json;
 	} catch(const tester_error &) { save_debug(); throw; }

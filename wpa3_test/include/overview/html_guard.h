@@ -127,6 +127,24 @@ struct HtmlGuard {
 		stream_ << "</table></span></span>";
 		return *this;
 	}
+	HtmlGuard &operator<<(const described_int &val) {
+		if(val.empty()) {
+			stream_ << '?';
+			return *this;
+		}
+		const auto &last = val.last();
+		const bool conflict =
+			std::ranges::any_of(val.pairs, [&](const auto &p) { return p.value != val.pairs.front().value; });
+
+		stream_ << R"(<span class="has-tooltip">)";
+		if(conflict) stream_ << R"(<strong style="color:red">)";
+		stream_ << last.value;
+		if(conflict) stream_ << "</strong>";
+		stream_ << R"(<span class="tooltip-content"><table><tr><th>Value</th><th>Source</th></tr>)";
+		for(const auto &[v, d]: val.pairs) stream_ << "<tr><td>" << v << "</td><td>" << d << "</td></tr>";
+		stream_ << "</table></span></span>";
+		return *this;
+	}
 	template<typename T>
 		requires(!std::same_as<std::remove_cvref_t<T>, bool> &&
 			!std::same_as<std::remove_cvref_t<T>, std::optional<bool>> &&
@@ -136,7 +154,8 @@ struct HtmlGuard {
 			!std::same_as<std::remove_cvref_t<T>, std::pair<std::string, std::string>> &&
 			!std::same_as<std::remove_cvref_t<T>, std::filesystem::path> &&
 			!std::same_as<std::remove_cvref_t<T>, described_bool> &&
-			!std::same_as<std::remove_cvref_t<T>, described_str>)
+			!std::same_as<std::remove_cvref_t<T>, described_str> &&
+			!std::same_as<std::remove_cvref_t<T>, described_int>)
 	HtmlGuard &operator<<(T &&val) {
 		stream_ << std::forward<T>(val);
 		return *this;

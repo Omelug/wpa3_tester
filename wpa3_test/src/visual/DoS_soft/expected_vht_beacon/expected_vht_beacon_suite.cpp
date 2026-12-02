@@ -41,7 +41,13 @@ ExpVhtTestEntry ExpVhtTestEntry::parse(const path &test_folder) {
     }
 
 	const auto window = helper::get_run_window(*rs);
-	e.disconnect_count = static_cast<int>(get_time_logs(*rs, "client", "CTRL-EVENT-DISCONNECTED", window).size());
+	e.client_disconnected = helper::get_client_disconnected(*rs, window);
+	if(rs->get_actor("client")->is_WB()) {
+		e.disconnect_count += {static_cast<int>(get_time_logs(*rs, "ap", "AP-STA-DISCONNECTED", window).size()), "hostapd"};
+		e.disconnect_count += {static_cast<int>(get_time_logs(*rs, "client", "CTRL-EVENT-DISCONNECTED", window).size()), "client log"};
+	} else {
+		e.disconnect_count += {static_cast<int>(get_time_logs(*rs, "ap", "AP-STA-DISCONNECTED", window).size()), "hostapd"};
+	}
 	e.dmesg_change_mode_disconnect = !observer::dmesg::grep_log(*rs, "appears to change mode").empty();
 	e.client_mfp = helper::get_client_mfp(*rs, window);
 	e.ap_WPA_support = helper::get_ap_WPA_support(*rs);
@@ -70,8 +76,8 @@ void ExpVhtTestEntry::render_table(overview::HtmlGuard &f, const string &title,
             COL("Attacker (driver)",    overview::device(e.attacker_mac, page_dir) << " (" << e.attacker_driver << ")");
             COL("Rogue AP (driver)", overview::device(e.rogue_ap_mac, page_dir) << " (" << e.rogue_ap_driver << ")");
         	COL("Rogue WPA2 AP?\n(cracked)", e.rogue_ap_connected << " (" << e.cracked << ")");
-            col("Disconnects",          &ExpVhtTestEntry::disconnect_count);
-            col("AP disconnected",      &ExpVhtTestEntry::ap_disconnected);
+        	col("Disconnects",           &ExpVhtTestEntry::disconnect_count);
+            COL("Disconnected?\n(from AP view)", e.client_disconnected << " (" << e.ap_disconnected << ")");
             col("dmesg change mode",    &ExpVhtTestEntry::dmesg_change_mode_disconnect);
         })->render({"Test"});
         #undef COL
@@ -90,14 +96,15 @@ void ExpVhtTestEntry::generate_report(RunSuiteStatus &rss) {
         return;
     }
 
-    report << "| Test | AP | Client | Attacker (driver) | Disconnects | dmesg change mode |\n";
-    report << "|------|----|--------|-------------------|-------------|-------------------|\n";
+    report << "| Test | AP | Client | Attacker (driver) | Disconnects | Disconnected? (AP view) | dmesg change mode |\n";
+    report << "|------|----|--------|-------------------|-------------|-------------------------|-------------------|\n";
     for (const auto &e : entries) {
         report << "| " << e.name << " | "
                << e.ap_mac << " (" << e.ap_source << ") | "
                << e.client_mac << " | "
                << e.attacker_mac << " (" << e.attacker_driver << ") | "
-               << e.disconnect_count << " | "
+               << e.disconnect_count.value() << " | "
+               << e.client_disconnected.value() << " (" << e.ap_disconnected.value() << ") | "
                << (e.dmesg_change_mode_disconnect ? "yes" : "no") << " |\n";
     }
 }

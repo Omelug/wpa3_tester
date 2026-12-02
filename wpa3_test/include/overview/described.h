@@ -47,7 +47,7 @@ struct described_str {
 	[[nodiscard]] bool empty() const noexcept { return pairs.empty(); }
 	[[nodiscard]] const pair_t &last() const { return pairs.back(); }
 	[[nodiscard]] const std::string &value() const {
-		static const std::string empty_s;
+		static constexpr std::string empty_s;
 		return pairs.empty() ? empty_s : pairs.back().value;
 	}
 
@@ -81,6 +81,40 @@ inline void from_json(const nlohmann::json &j, described_str::pair_t &p) {
 inline void to_json(nlohmann::json &j, const described_str &d) { j = d.pairs; }
 inline void from_json(const nlohmann::json &j, described_str &d) {
 	d.pairs = j.get<std::vector<described_str::pair_t>>();
+}
+
+struct described_int {
+	struct pair_t {
+		int value = 0;
+		std::string description;
+	};
+	std::vector<pair_t> pairs;
+
+	described_int &operator+=(pair_t p) {
+		pairs.push_back(std::move(p));
+		return *this;
+	}
+
+	[[nodiscard]] bool empty() const noexcept { return pairs.empty(); }
+	[[nodiscard]] const pair_t &last() const { return pairs.back(); }
+	[[nodiscard]] int value() const { return pairs.empty() ? 0 : pairs.back().value; }
+
+	bool operator<(const described_int &other) const { return value() < other.value(); }
+	bool operator>(const described_int &other) const { return value() > other.value(); }
+	bool operator!=(const described_int &other) const { return value() != other.value(); }
+	bool operator==(const described_int &other) const { return value() == other.value(); }
+};
+
+inline void to_json(nlohmann::json &j, const described_int::pair_t &p) {
+	j = { { "value", p.value }, { "description", p.description } };
+}
+inline void from_json(const nlohmann::json &j, described_int::pair_t &p) {
+	j.at("value").get_to(p.value);
+	j.at("description").get_to(p.description);
+}
+inline void to_json(nlohmann::json &j, const described_int &d) { j = d.pairs; }
+inline void from_json(const nlohmann::json &j, described_int &d) {
+	d.pairs = j.get<std::vector<described_int::pair_t>>();
 }
 
 }

@@ -20,7 +20,7 @@ actors:
       channel: 6
 
 attack_config:
-  attack_time_sec: 30
+  attack_time_sec: 40
   ms_interval: 100
   sleep_before_sec: 10
   sleep_after_sec: 15

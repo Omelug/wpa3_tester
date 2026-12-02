@@ -85,24 +85,28 @@ void client_ap_setup(RunStatus &rs, const bool check_way_eapol) {
 			hostapd::get_ssid(rs, "ap"),
 			hostapd::get_password(rs, "ap"));
 
-		string matched_line;
-		if(check_way_eapol) {
-			rs.process_manager.wait_for(
-				"ap", "EAPOL-4WAY-HS-COMPLETED", seconds(120), true, &matched_line); //FIXME hardcoded timeout
-		} else {
-			rs.process_manager.wait_for(
-				"ap", "AP-STA-CONNECTED", seconds(120), true, &matched_line); //FIXME hardcoded timeout
-		}
+		const auto required_mac = (*rs.get_actor("client"))[SK::permanent_mac];
+		const string event = check_way_eapol ? "EAPOL-4WAY-HS-COMPLETED" : "AP-STA-CONNECTED";
 
-		smatch m;
-		if(regex_search(matched_line, m, regex(R"([0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5})"))) {
+		while(!g_interrupted) {
+			string matched_line;
+			if(!rs.process_manager.wait_for("ap", event, seconds(120), true, &matched_line)) break; //FIXME hardcoded timeout
+
+			smatch m;
+			if(!regex_search(matched_line, m, regex(R"([0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5})"))) {
+				log(LogLevel::WARNING, "{}: could not parse MAC from '{}'", event, matched_line);
+				break;
+			}
 			const Tins::HWAddress<6> mac(m[0].str());
+			if(required_mac.has_value() && Tins::HWAddress<6>(*required_mac) != mac) {
+				log(LogLevel::INFO, "Ignoring connection from {} (waiting for {})", mac, *required_mac);
+				continue;
+			}
 			rs.get_actor("client")->set(SK::mac, mac);
 			rs.get_actor("client")->set(SK::permanent_mac, mac);
-		} else {
-			log(LogLevel::WARNING, "AP-STA-CONNECTED: could not parse MAC from '{}'", matched_line);
+			log(LogLevel::INFO, "client connected: {}", matched_line);
+			break;
 		}
-		log(LogLevel::INFO, "client connected: {}", matched_line);
 		return;
 	}
 

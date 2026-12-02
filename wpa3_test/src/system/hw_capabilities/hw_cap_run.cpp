@@ -1,5 +1,6 @@
 #include <cstdlib>
 #include <poll.h>
+#include <sys/syscall.h>
 #include <random>
 #include <reproc++/drain.hpp>
 #include <reproc++/reproc.hpp>

@@ -1,10 +1,12 @@
 $extends: ./reflection_attack.yaml
 name: reflection_attack_Dlink
 attacker_module: reflection_attack
+$DELETE: requirements
 actors:
   $DELETE: ap
   ap:
     $extends: ../../comp/Dlink/Dlink_wb_eap.comp.yaml
+    source: external
     setup:
       program_config:
         eap_user_file: ./config/hostapd.eap_user

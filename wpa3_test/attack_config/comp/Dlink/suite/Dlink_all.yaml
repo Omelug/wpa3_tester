@@ -35,10 +35,11 @@ tests:
   #  test_name: malformed_eapol1_patched_Dlink
 
   # ------ enterprise
-  reflection_attack_Dlink:
-    test_name: reflection_attack_Dlink
-  invalid_curve_attack_Dlink:
-    test_name: invalid_curve_attack_Dlink
+  #--- no EAP SUPPORT in base packages 
+  #reflection_attack_Dlink:
+  #  test_name: reflection_attack_Dlink
+  #invalid_curve_attack_Dlink:
+  #  test_name: invalid_curve_attack_Dlink
 
   # ------- downgrade -------------
 

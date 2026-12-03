@@ -15,5 +15,6 @@ setup:
     eap_server: "1"
     pwd_group: "19"
     encryption: ccmp
-  ex_WB_programs: [ tcpdump ]
+  ex_WB_programs: [ tcpdump #, wpad-mbedtls  - not working, still needs EAP support (probably cutom compile)
+  ]
 ip_addr: "172.16.100.1"

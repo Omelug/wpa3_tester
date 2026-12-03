@@ -18,6 +18,9 @@
         <marker id="arr" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto-start-reverse">
             <polygon points="0 0,10 3.5,0 7" fill="#2D3748"/>
         </marker>
+        <marker id="arr-gray" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto-start-reverse">
+            <polygon points="0 0,10 3.5,0 7" fill="#718096"/>
+        </marker>
     </defs>
 
     <!-- mc_MitM -->
@@ -27,8 +30,8 @@
     </text>
 
     <!-- L-arrows: exit sides of mc_MitM, one right-angle turn down to panel tops -->
-    <path d="M265 51 L183 51 L183 108" fill="none" stroke="#2D3748" stroke-width="2" marker-end="url(#arr)"/>
-    <path d="M435 51 L517 51 L517 108" fill="none" stroke="#2D3748" stroke-width="2" marker-end="url(#arr)"/>
+    <path d="M265 51 L183 51 L183 108" fill="none" stroke="#2D3748" stroke-width="2"/>
+    <path d="M435 51 L517 51 L517 108" fill="none" stroke="#2D3748" stroke-width="2"/>
 
     <!-- left panel -->
     <rect x="45" y="108" width="275" height="360" rx="8" fill="white" stroke="#2D3748" stroke-width="2.5"/>
@@ -74,4 +77,20 @@
     <use href="#s-laptop" x="462" y="322" width="110" height="75" color="#2D3748"/>
     <text x="517" y="412" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" fill="#2D3748">client
     </text>
+
+    <!-- client_ack (left panel, right of rogue_client) -->
+    <use href="#s-wifi" x="265" y="168" width="50" height="37" color="#2D3748"/>
+    <text x="290" y="218" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" fill="#2D3748">client_ack</text>
+    <line x1="265" y1="187" x2="241" y2="187" stroke="#2D3748" stroke-width="1.5" stroke-dasharray="5,3"/>
+    <!-- arrow starts below label (y=226); ACK text right of arrow path -->
+    <line x1="290" y1="226" x2="186" y2="316" stroke="#718096" stroke-width="1.5" marker-end="url(#arr-gray)"/>
+    <text x="257" y="280" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" fill="#718096">ACK</text>
+
+    <!-- ap_ack (right panel, left of rogue_ap) -->
+    <use href="#s-wifi" x="393" y="168" width="50" height="37" color="#2D3748"/>
+    <text x="418" y="218" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" fill="#2D3748">ap_ack</text>
+    <line x1="443" y1="187" x2="465" y2="187" stroke="#2D3748" stroke-width="1.5" stroke-dasharray="5,3"/>
+    <!-- arrow starts below label; ACK text left of arrow path -->
+    <line x1="418" y1="226" x2="511" y2="316" stroke="#718096" stroke-width="1.5" marker-end="url(#arr-gray)"/>
+    <text x="453" y="282" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" fill="#718096">ACK</text>
 </svg>

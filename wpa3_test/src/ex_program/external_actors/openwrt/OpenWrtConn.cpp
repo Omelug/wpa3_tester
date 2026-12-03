@@ -1,12 +1,12 @@
 #include "ex_program/external_actors/openwrt/OpenWrtConn.h"
+#include <chrono>
+#include <fstream>
+#include <sstream>
 #include "config/Actor_Config/Actor_Config_external.h"
 #include "config/global_config.h"
 #include "logger/error_log.h"
 #include "observer/observers.h"
 #include "system/hw_capabilities.h"
-#include "system/ip.h"
-#include <chrono>
-#include <fstream>
 
 #include "default.h"
 #include "interrupt.h"
@@ -81,19 +81,32 @@ void OpenWrtConn::forward_internet(const string &remote_ip) const{
 	//FIXME hardcoded DNS servers
 	// here is only configuration - give it a default route pointing to the Pi
 	const string local_iface = hw_capabilities::get_iface(remote_ip, nullopt);
-	const string local_ip    = ip::get_ip(local_iface);
+	const string route = hw_capabilities::run_cmd_output({"ip", "route", "get", remote_ip});
+	istringstream route_tokens(route);
+	string token, local_ip;
+	while(route_tokens >> token){
+		if(token == "src" && route_tokens >> local_ip) break;
+	}
+	if(local_ip.empty())
+		throw ex_conn_err("Could not determine local source IP for route to {}: {}", remote_ip, route);
 
-	// ip route replace is not available on busybox ip; del+add is idempotent
-	int rc;
-	exec("ip route del default 2>/dev/null; ip route add default via " + local_ip, false, &rc);
-	exec("echo 'nameserver 8.8.8.8' > /etc/resolv.conf");
-
-	// Persist via UCI so the route survives netifd reloads and router reboots
-	uci_batch({
-		"set network.lan.gateway=" + local_ip,
+	exec("uci -q delete network.wpa3_tester_default_route", false);
+	int ret = 0;
+	const string config_output = uci_batch({
+		"set network.wpa3_tester_default_route=route",
+		"set network.wpa3_tester_default_route.interface=lan",
+		"set network.wpa3_tester_default_route.target=0.0.0.0/0",
+		"set network.wpa3_tester_default_route.gateway=" + local_ip,
 		"set network.lan.dns=8.8.8.8",
 		"commit network",
-	});
+	}, false, &ret);
+	if(ret != 0) throw ex_conn_err("Failed to persist router default route: " + config_output);
+
+	// ip may not support replace, use del+add and report failures.
+	const string route_output = exec(
+		"ip route del default 2>/dev/null || true; ip route add default via " + local_ip, false, &ret, true);
+	if(ret != 0) throw ex_conn_err("Failed to route router traffic via Pi {}: {}", local_ip, route_output);
+	exec("echo 'nameserver 8.8.8.8' > /etc/resolv.conf");
 	log(LogLevel::INFO, "Internet forwarded to router: default via {} ({})", local_ip, local_iface);
 }
 

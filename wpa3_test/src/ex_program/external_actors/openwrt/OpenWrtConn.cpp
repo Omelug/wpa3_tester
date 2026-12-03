@@ -79,6 +79,11 @@ string OpenWrtConn::wait_for_ifname(const string &section) const{
 		log(LogLevel::DEBUG, "Waiting for ifname of {} ({}/{})", section, i + 1, retries);
 		interruptible_sleep(chrono::seconds(1));
 	}
+	const string syslog = exec("logread 2>/dev/null | tail -30", false);
+	log(LogLevel::DEBUG, "Router syslog (last 30 lines):\n{}", syslog);
+	if(syslog.find("unknown configuration item 'eap_") != string::npos){
+		throw ex_conn_err("Installed OpenWrt wpad/hostapd package lacks EAP-server support");
+	}
 	throw ex_conn_err("ifname not available for section: " + section);
 }
 
@@ -120,6 +125,7 @@ void OpenWrtConn::time_fix() const{
 	exec("date -s @" + to_string(ts));
 }
 
+//TODO this sis probabbly uselessly complicated
 void OpenWrtConn::setup_iface(
 	const string &radio_name, ActorPtr &actor, const nlohmann::json &config, RunStatus *rs){
 	const auto j = nlohmann::json::parse(exec("wifi status 2>/dev/null"));
@@ -231,6 +237,11 @@ void OpenWrtConn::setup_iface(
 		actor->set(SK::permanent_mac, m);
 		actor->set(SK::radio, radio_name);
 		return;
+	}
+
+	for(const auto &key : {"eap_server", "eap_server_erp", "eap_user_file", "pwd_group"}){
+		if(!program_config.contains(key))
+			exec("uci -q delete wireless." + section + "." + string(key));
 	}
 
 	for(auto &[key, value]: program_config.items()){

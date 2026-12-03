@@ -102,7 +102,8 @@ void OpenWrtConn::time_fix() const{
 	exec("date -s @" + to_string(ts));
 }
 
-void OpenWrtConn::setup_iface(const string &radio_name, ActorPtr &actor, const nlohmann::json &config){
+void OpenWrtConn::setup_iface(
+	const string &radio_name, ActorPtr &actor, const nlohmann::json &config, RunStatus *rs){
 	const auto j = nlohmann::json::parse(exec("wifi status 2>/dev/null"));
 
 	if(!j.contains(radio_name)) throw ex_conn_err("Radio not found: " + radio_name);
@@ -219,6 +220,13 @@ void OpenWrtConn::setup_iface(const string &radio_name, ActorPtr &actor, const n
 		if(value.is_string())      v = value.get<string>();
 		else if(value.is_number()) v = value.dump();
 		else continue;
+		if(key == "eap_user_file"){
+			if(!rs) throw config_err("Run status is required to resolve eap_user_file");
+			const path local_file = resolve_run_file(*rs, path(v));
+			constexpr string_view remote_file = "/etc/hostapd.eap_user";
+			upload_file(local_file, remote_file);
+			v = remote_file;
+		}
 		exec(string("uci set wireless.").append(section).append(".").append(key).append("='").append(v).append("'"));
 	}
 	exec("uci set wireless." + section + ".network=lan");

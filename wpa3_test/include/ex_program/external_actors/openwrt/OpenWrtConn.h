@@ -17,7 +17,8 @@ public:
 	void forward_internet(const std::string &remote_ip) const;
 	void time_fix() const;
 
-	void setup_iface(const std::string &radio_name, ActorPtr &actor, const nlohmann::json &config) override;
+	void setup_iface(
+		const std::string &radio_name, ActorPtr &actor, const nlohmann::json &config, RunStatus *rs = nullptr) override;
 
 	explicit OpenWrtConn() = default;
 	bool connect(const ActorPtr &actor) override;

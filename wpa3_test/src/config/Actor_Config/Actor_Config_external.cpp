@@ -13,8 +13,8 @@ void Actor_Config_external::setup_actor(const nlohmann::json &config, const Acto
 	if(!is_external_WB()) return;
 
 	auto actor_ptr = ActorPtr(shared_from_this());
-	conn->setup_iface(real_actor->get(SK::radio), actor_ptr, config);
 	real_actor->conn->check_req(config, get(SK::actor_name));
+	conn->setup_iface(real_actor->get(SK::radio), actor_ptr, config, rs);
 
 	const bool no_sniff_iface = !(*this)[BK::sniff_iface].has_value() ||
 		((*this)[BK::sniff_iface].has_value() && !(*this)[BK::sniff_iface].value());

@@ -47,7 +47,7 @@ public:
 
 	virtual void setup_ap(const RunStatus &, ActorPtr &) { throw not_implemented_err("setup_ap"); }
 
-	virtual void setup_iface(const std::string &, ActorPtr &, const nlohmann::json &) {
+	virtual void setup_iface(const std::string &, ActorPtr &, const nlohmann::json &, RunStatus * = nullptr) {
 		throw not_implemented_err("setup_iface");
 	}
 

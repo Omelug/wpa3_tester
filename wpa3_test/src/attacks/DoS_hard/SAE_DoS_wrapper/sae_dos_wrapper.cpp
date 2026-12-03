@@ -92,11 +92,12 @@ void run_attack(RunStatus &rs) {
 	const ActorPtr attacker = rs.get_actor("attacker");
 	const ActorPtr ap = rs.get_actor("ap");
 	const ActorPtr client = rs.get_actor("client");
+	const ActorPtr gc = rs.get_actor("get_commit");
 
 	log(LogLevel::INFO, "Capturing SAE commit values...");
 	//TODO check ssid (hardcoded before)
 	const auto sae = cookie_guzzler::get_commit_values(
-		rs, attacker.get(SK::iface), attacker.get_mon_iface(), ap.get(SK::ssid), ap.get(SK::mac), 30);
+		rs, gc.get(SK::iface), attacker.get(SK::iface), ap.get(SK::ssid), ap.get(SK::mac), 30);
 	if(!sae.has_value()) throw run_err("Failed to capture SAE commit values");
 
 	const auto &att_cfg = rs.config().at("attack_config");

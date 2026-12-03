@@ -1,5 +1,6 @@
 #include "attacks/components/sniffer_helper.h"
 #include "config/Actor_Config/Actor_Config_external.h"
+#include "net_parser/channel_defs.h"
 #include "config/Actor_Config/Actor_Config_internal.h"
 #include "config/RunStatus.h"
 #include "config/global_config.h"
@@ -49,11 +50,10 @@ void RunStatus::solve_new_pdu(PDU &pdu, ActorMACMap &seen, AssocMap &assoc){
 		if(!actor[BK::AP].has_value())  actor->set(BK::AP,  is_ap);
 		if(!actor[BK::STA].has_value()) actor->set(BK::STA, !is_ap);
 		if(freq != INVALID_VALUE){
-			//TODO frequency ranges ser multiple times
-			if(freq >= 2412 && freq <= 2484)        actor->set(BK::GHz2_4, true);
-			else if(freq >= 5170 && freq <= 5885)   actor->set(BK::GHz5,   true);
-			else if(freq >= 5945 && freq <= 7125)   actor->set(BK::GHz6,   true);
-			actor->set(SK::channel, to_string(hw_capabilities::freq_to_channel(freq)));
+			if(freq >= dot11::FREQ_2_4_MIN && freq <= dot11::FREQ_2_4_MAX)      actor->set(BK::GHz2_4, true);
+			else if(freq >= dot11::FREQ_5_MIN && freq <= dot11::FREQ_5_MAX)     actor->set(BK::GHz5,   true);
+			else if(freq >= dot11::FREQ_6_MIN && freq <= dot11::FREQ_6_MAX)     actor->set(BK::GHz6,   true);
+			actor->set(SK::channel, to_string(dot11::freq_to_channel(freq)));
 		}
 		if(signal != INVALID_VALUE) actor->set(SK::signal, to_string(signal));
 	};
@@ -217,7 +217,9 @@ vector<ActorPtr> RunStatus::external_bb_options(
 	){
 	const vector<uint8_t> channels = get_external_bb_channels();
 	if(channels.empty()) return {};
-	const string iface = _config.at("scan_iface");
+	const string iface = get_global_config().contains("scan_iface")
+	    ? get_global_config().at("scan_iface").get<string>()
+	    : _config.at("scan_iface").get<string>();
 	const int timeout = get_global_config().at("timeout_external_bb_scan_sec").get<int>();
 
 	vector<pair<string,string>> conn_conds;

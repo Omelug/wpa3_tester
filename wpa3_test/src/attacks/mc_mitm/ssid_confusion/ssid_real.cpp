@@ -1,5 +1,6 @@
 #include "attacks/mc_mitm/mc_mitm.h"
 #include "attacks/mc_mitm/ssid_confusion/ssid_helper.h"
+#include "net_parser/channel_defs.h"
 #include "attacks/mc_mitm/wifi_util.h"
 #include "logger/error_log.h"
 #include "net_parser/dot11_defs.h"
@@ -92,7 +93,7 @@ void SsidConfusion::handle_rx_real_chan(const std::unique_ptr<PDU> &pdu, const f
 	//filter out different channels
 	if(const auto *rt = pdu->find_pdu<RadioTap>()) {
 		if(rt->present() & RadioTap::CHANNEL &&
-			rt->channel_freq() != hw_capabilities::channel_to_freq(netconfig.real_channel))
+			rt->channel_freq() != dot11::channel_to_freq(netconfig.real_channel))
 			return;
 	}
 	const auto [addr1, addr2] = get_addrs(*pdu, raw);

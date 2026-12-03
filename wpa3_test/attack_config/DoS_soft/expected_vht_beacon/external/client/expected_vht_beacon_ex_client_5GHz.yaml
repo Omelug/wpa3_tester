@@ -8,6 +8,9 @@ $extends: [
 ]
 
 actors:
+  ap:
+    selection:
+      permanent_mac: "90:de:80:de:ff:7b"
   client:
     source: external
     scan_ignore: yes
@@ -17,8 +20,12 @@ actors:
   attacker:
     source: internal
     selection:
+      permanent_mac: "90:de:80:6c:90:92"
       condition: [ monitor, 5GHz ]
       channel: 36
+  rogue_ap:
+    selection:
+      permanent_mac: "90:de:80:4e:31:e6"
 
 attack_config:
   attack_time_sec: 30

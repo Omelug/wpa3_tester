@@ -32,6 +32,7 @@ _REAL_USER   := $(or $(SUDO_USER),$(USER))
 SSH_KEY_PRIV ?= /home/$(_REAL_USER)/.ssh/id_rsa
 _SSH_OPTS    := -o StrictHostKeyChecking=no -o ControlMaster=auto -o ControlPath=$(HOME)/.ssh/wpa3-ctl-%r@%h:%p -o ControlPersist=120s -i $(SSH_KEY_PRIV)
 SSH          = ssh $(_SSH_OPTS) $(PI_USER)@$(PI)
+SCP          = scp $(_SSH_OPTS)
 RSYNC        = rsync -e "ssh $(_SSH_OPTS)"
 SYSROOT     := $(CURDIR)/run/cross-sysroot
 CROSS_BUILD := $(CURDIR)/run/build-cross

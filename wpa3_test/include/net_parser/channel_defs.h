@@ -1,6 +1,8 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <stdexcept>
+#include <string>
 #include "system/wifi_channel.h"
 // IEEE 802.11-2024 channel utilities shared between CSA and other components.
 namespace wpa3_tester::dot11 {
@@ -10,6 +12,46 @@ constexpr uint8_t CH_5_MIN_1 =  36; constexpr uint8_t CH_5_MAX_1 =  48;
 constexpr uint8_t CH_5_MIN_2 =  52; constexpr uint8_t CH_5_MAX_2 = 144;
 constexpr uint8_t CH_5_MIN_3 = 149; constexpr uint8_t CH_5_MAX_3 = 165;
 constexpr uint8_t CH_6_MIN   =   1; constexpr uint8_t CH_6_MAX   = 233;
+// Frequency bounds per band (MHz) - IEEE 802.11-2024, Annex E
+constexpr uint16_t FREQ_2_4_MIN = 2412; constexpr uint16_t FREQ_2_4_MAX = 2484;
+constexpr uint16_t FREQ_5_MIN   = 5180; constexpr uint16_t FREQ_5_MAX   = 5885;
+constexpr uint16_t FREQ_6_MIN   = 5955; constexpr uint16_t FREQ_6_MAX   = 7115;
+// Map frequency (MHz) to channel number - IEEE 802.11-2024, Annex E.
+inline int freq_to_channel(const int freq) {
+	if(freq == FREQ_2_4_MAX) return 14;
+	if(freq >= FREQ_2_4_MIN && freq <= 2472) {
+		const int ch = (freq - 2407) / 5;
+		if((freq - 2407) % 5 == 0) return ch;
+	}
+	if(freq >= FREQ_5_MIN && freq <= FREQ_5_MAX) {
+		const int ch = (freq - 5000) / 5;
+		if((freq - 5000) % 5 == 0) return ch;
+	}
+	if(freq >= FREQ_6_MIN && freq <= FREQ_6_MAX) {
+		const int ch = (freq - 5950) / 5;
+		if((freq - 5950) % 5 == 0) return ch;
+	}
+	throw std::invalid_argument("Invalid frequency: " + std::to_string(freq));
+}
+// Map channel number to frequency (MHz) - IEEE 802.11-2024, Annex E.
+inline int channel_to_freq(const Channel &ch) {
+	if(ch.band == WifiBand::BAND_2_4 || ch.band == WifiBand::BAND_2_4_or_5) {
+		if(ch.ch_num == CH_2_4_MAX) return FREQ_2_4_MAX;
+		if(ch.ch_num >= CH_2_4_MIN && ch.ch_num < CH_2_4_MAX) return 2407 + ch.ch_num * 5;
+	}
+	if(ch.band == WifiBand::BAND_5 || ch.band == WifiBand::BAND_2_4_or_5) {
+		if(ch.ch_num >= CH_5_MIN_1 && ch.ch_num <= 177) {
+			if((ch.ch_num - CH_5_MIN_1) % 4 == 0 || ch.ch_num == 177) return 5000 + ch.ch_num * 5;
+		}
+	}
+	if(ch.band == WifiBand::BAND_6) {
+		if(ch.ch_num >= CH_6_MIN && ch.ch_num <= CH_6_MAX) {
+			const int freq = 5950 + ch.ch_num * 5;
+			if(freq >= FREQ_6_MIN && freq <= FREQ_6_MAX) return freq;
+		}
+	}
+	throw std::invalid_argument("Invalid channel: " + std::to_string(ch.ch_num));
+}
 // Map 5 GHz primary channel -> VHT 80 MHz center channel.
 // IEEE 802.11-2024, Table E-4 (20/80 MHz channel groups, 5 GHz band only).
 inline uint8_t vht_center_ch(const uint8_t ch) {

@@ -1,4 +1,6 @@
+#include <net/if.h>
 #include "config/RunStatus.h"
+#include "config/global_config.h"
 #include "ex_program/external_actors/ExternalConn.h"
 #include "ex_program/hostapd/hostapd_helper.h"
 #include "interrupt.h"
@@ -26,6 +28,10 @@ void setup_AP(RunStatus &rs, const string &ap_actor_name) {
 	if(rs.get_actor(ap_actor_name).is(SK::source, "internal")) {
 		//FIXME openwrt dont need set up?
 		rs.get_actor(ap_actor_name)->set_iface_up();
+		if(get_global_config().contains("internet_interface"))
+			ip::setup_nat(rs.get_actor(ap_actor_name).get(SK::iface),
+				get_global_config().at("internet_interface").get<string>(),
+				rs.get_actor(ap_actor_name)[SK::netns]);
 	}
 }
 
@@ -133,6 +139,10 @@ void setup_rogue_ap(RunStatus &rs, const std::optional<std::string> &fake_actor)
 		rs.process_manager.wait_for("rogue_ap", "AP-ENABLED", seconds(30)); //FIXME hardcoded timeout
 		log(LogLevel::INFO, "Rogue AP up");
 		if(rs.get_actor("rogue_ap")[BK::sniff_iface]) { rs.get_actor("rogue_ap")->up_sniff_iface(); }
+		if(get_global_config().contains("internet_interface"))
+			ip::setup_nat(rs.get_actor("rogue_ap").get(SK::iface),
+				get_global_config().at("internet_interface").get<string>(),
+				rs.get_actor("rogue_ap")[SK::netns]);
 	}
 }
 

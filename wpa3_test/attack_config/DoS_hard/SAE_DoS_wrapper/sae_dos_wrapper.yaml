@@ -29,7 +29,12 @@ actors:
       driver: ath9k_htc
       condition: [ monitor, 2_4GHz ] #injection_selftest
       channel: 6
-    sniff_iface: true
+  get_commit:
+    source: internal
+    selection:
+      driver: [ mt76x2u, mt76x2u_git ]
+      condition: [ managed, 2_4GHz ]
+      channel: 6
 observers:
   tshark_attacker:
     actor: attacker

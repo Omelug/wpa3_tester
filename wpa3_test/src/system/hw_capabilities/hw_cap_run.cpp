@@ -6,6 +6,7 @@
 #include <reproc++/reproc.hpp>
 #include <sstream>
 #include <string>
+#include <sys/syscall.h>
 #include <sys/types.h>
 #include <unistd.h>
 #include <vector>

@@ -1,9 +1,7 @@
 #include <chrono>
 #include <filesystem>
 #include <vector>
-
 #include <pcap/pcap.h>
-
 #include <iostream>
 #include "attacks/mc_mitm/MonitorSocket.h"
 #include "attacks/mc_mitm/wifi_util.h"
@@ -19,15 +17,12 @@
 #include "system/ip.h"
 #include "system/netlink_helper.h"
 #include "system/utils.h"
-
 namespace wpa3_tester::iface_info {
 using namespace std;
 using namespace filesystem;
 using namespace Tins;
-
 void test_bpf_filter(const ActorPtr &scanner, const optional<string> &netns, nlohmann::json &result) {
 	result["bpf_filter"]["ok"] = false;
-
 	try {
 		scanner->create_sniff_iface();
 		scanner->up_sniff_iface();
@@ -35,57 +30,43 @@ void test_bpf_filter(const ActorPtr &scanner, const optional<string> &netns, nlo
 		log(LogLevel::ERROR, "bpf test create_sniff_iface: {}", e.what());
 		return;
 	}
-
 	try {
 		const MonitorSocket ms(scanner.get_mon_iface(), netns);
-
 		int dlt = pcap_datalink(ms.get_pcap_handle());
 		if(dlt != DLT_IEEE802_11_RADIO)
 			pcap_set_datalink(ms.get_pcap_handle(), DLT_IEEE802_11_RADIO);
 		dlt = pcap_datalink(ms.get_pcap_handle());
-
 		const char *dlt_name = pcap_datalink_val_to_name(dlt);
 		result["bpf_filter"]["dlt"] = dlt;
 		result["bpf_filter"]["dlt_name"] = string(dlt_name ? dlt_name : "unknown");
 		const bool dlt_ok = (dlt == DLT_IEEE802_11_RADIO);
 		result["bpf_filter"]["dlt_ok"] = dlt_ok;
-
 		bool valid_ok = false;
 		try { ms.set_filter("wlan type mgt"); valid_ok = true; } catch(...) {}
 		result["bpf_filter"]["valid_filter_ok"] = valid_ok;
-
 		bool invalid_rejected = false;
 		try { ms.set_filter("not_a_valid_bpf @@@"); } catch(...) { invalid_rejected = true; }
 		result["bpf_filter"]["invalid_rejected"] = invalid_rejected;
-
 		result["bpf_filter"]["ok"] = dlt_ok && valid_ok && invalid_rejected;
 	} catch(const exception &e) {
 		log(LogLevel::ERROR, "bpf test: {}", e.what());
 	}
-
 	try { hw_capabilities::run_cmd({ "iw", "dev", scanner.get_mon_iface(), "del" }, netns); } catch(...) {}
 }
-
-
 void run_attack(RunStatus &rs) {
 	rs.start_observers();
 	observer::dmesg::start_dmesg(rs, "scanner");
-
 	auto scanner = rs.get_actor("scanner");
 	const string iface = scanner.get(SK::iface);
 	const optional<string> &netns = scanner[SK::netns];
-
 	// ----- hw_info (modes, bands) via cache -----
 	const bool use_cache = get_global_config().value("use_hw_cache", true);
 	const optional<path> hw_cache = use_cache
 		? optional{ root_dir().parent_path() / DATA_DIR / "cache" / "scan" / "internal_iface.json" }
 		: nullopt;
-
 	scanner->set(SK::iface, iface);
 	scanner->load_hw_info(hw_cache);
-
 	rs.save_actor_interface_mapping();
-
 	// ----- live system snapshot -----
 	nlohmann::json result;
 	try {
@@ -109,7 +90,6 @@ void run_attack(RunStatus &rs) {
 	try {
 		result["kernel_version"] = hw_capabilities::run_cmd_output({ "uname", "-r" }, nullopt);
 	} catch(...) { result["kernel_version"] = "n/a"; }
-
 	const string phy = result.value("phy", "");
 	result["mac_layer"] = hw_capabilities::detect_mac_layer(iface);
 	result["driver_specific"] = driver_diag::collect_driver_specific(scanner->get(SK::driver_name), phy);
@@ -124,7 +104,6 @@ void run_attack(RunStatus &rs) {
 				result["lsusb"] = hw_capabilities::run_cmd_output({ "lsusb", "-v", "-d", vid + ":" + pid }, netns);
 		}
 	} catch(...) { result["lsusb"] = ""; }
-
 	// ----- channel switch timing -----
 	{
 		using namespace chrono;
@@ -136,7 +115,6 @@ void run_attack(RunStatus &rs) {
 			result["channel_switch"]["ok"] = !ec;
 			result["channel_switch"]["error"] = "wait_for_channel error: " + ec.message();
 		}
-
 		const auto t0 = steady_clock::now();
 		const auto ec = netlink_helper::set_channel_nl(iface, netns, test_ch);
 		if(!ec) {
@@ -149,13 +127,11 @@ void run_attack(RunStatus &rs) {
 		result["channel_switch"]["us"] = us;
 		if(ec) result["channel_switch"]["error"] = ec.message();
 	}
-
 	// ----- netns round-trip timing (move + wait via nl, then delete + wait for return) -----
 	try {
 		using namespace chrono;
 		const string test_ns = "iface_info_bench";
 		hw_capabilities::create_netns(test_ns);
-
 		const auto t0 = steady_clock::now();
 		const bool moved = hw_capabilities::move_to_netns(iface, test_ns);
 		// wait_for_iface_appear listens via RTMGRP_LINK in target ns - no iw polling needed
@@ -163,12 +139,10 @@ void run_attack(RunStatus &rs) {
 			moved ? netlink_helper::wait_for_iface_appear(iface, test_ns) : error_code{ EINVAL, system_category() };
 		result["netns_move"]["ok"] = !ec_appear;
 		result["netns_move"]["ms"] = duration_cast<milliseconds>(steady_clock::now() - t0).count();
-
 		const auto t2 = steady_clock::now();
 		netlink_helper::delete_ns_and_wait(test_ns, vector{ iface });
 		result["netns_return"]["ms"] = duration_cast<milliseconds>(steady_clock::now() - t2).count();
 	} catch(...) { result["netns_move"]["ok"] = false; }
-
 	// ----- sniff iface creation timing -----
 	try {
 		using namespace chrono;
@@ -177,12 +151,14 @@ void run_attack(RunStatus &rs) {
 		result["sniff_iface_create"]["ok"] = true;
 		result["sniff_iface_create"]["ms"] = duration_cast<milliseconds>(steady_clock::now() - t0).count();
 		hw_capabilities::run_cmd({ "iw", "dev", scanner.get_mon_iface(), "del" }, netns);
-	} catch(...) { result["sniff_iface_create"]["ok"] = false; }
-
+	} catch(...) {
+		result["sniff_iface_create"]["ok"] = false;
+		try { hw_capabilities::run_cmd({ "iw", "dev", scanner.get_mon_iface(), "del" }, netns); } catch(...) {}
+	}
 	// ----- start_ap (iw) timing -----
+	const string ap_bench = iface + "_bench";
 	try {
 		using namespace chrono;
-		const string ap_bench = iface + "_bench";
 		Channel bench_ch{ 6, WifiBand::BAND_2_4, nullopt };
 		Dot11Beacon bench_beacon;
 		bench_beacon.interval(100);
@@ -198,12 +174,14 @@ void run_attack(RunStatus &rs) {
 		result["start_ap_iw"]["ms"] = duration_cast<milliseconds>(steady_clock::now() - t0).count();
 		stop_ap(ap_bench, netns);
 		hw_capabilities::run_cmd({ "iw", "dev", ap_bench, "del" }, netns);
-	} catch(...) { result["start_ap_iw"]["ok"] = false; }
-
+	} catch(...) {
+		result["start_ap_iw"]["ok"] = false;
+		try { stop_ap(ap_bench, netns); } catch(...) {}
+		try { hw_capabilities::run_cmd({ "iw", "dev", ap_bench, "del" }, netns); } catch(...) {}
+	}
 	// ----- start_ap_hostapd timing -----
 	try {
 		using namespace chrono;
-		const string ap_bench = iface + "_bench";
 		Channel bench_ch{ 6, WifiBand::BAND_2_4, nullopt };
 		const auto t0 = steady_clock::now();
 		start_ap_hostapd(rs, ap_bench, scanner, bench_ch, nullopt);
@@ -211,30 +189,27 @@ void run_attack(RunStatus &rs) {
 		result["start_ap_hostapd"]["ms"] = duration_cast<milliseconds>(steady_clock::now() - t0).count();
 		rs.process_manager.stop(ap_bench + "_hostapd");
 		hw_capabilities::run_cmd({ "iw", "dev", ap_bench, "del" }, netns);
-	} catch(...) { result["start_ap_hostapd"]["ok"] = false; }
-
+	} catch(...) {
+		result["start_ap_hostapd"]["ok"] = false;
+		try { rs.process_manager.stop(ap_bench + "_hostapd"); } catch(...) {}
+		try { hw_capabilities::run_cmd({ "iw", "dev", ap_bench, "del" }, netns); } catch(...) {}
+	}
 	// ----- BPF filter test -----
 	test_bpf_filter(scanner, netns, result);
-
 	rs.save_result(result);
-
 	ofstream result_txt(rs.run_folder() / "result.txt");
 	result_txt << scanner->to_str();
 	result_txt.close();
 	set_public_perms(rs.run_folder() / "result.txt");
 }
-
 void generate_report(const RunStatus &rs) {
 	const auto it = rs.actors.find("scanner");
 	if(it == rs.actors.end()) return;
 	const auto &scanner = it->second;
-
 	const string iface = scanner->get_or(SK::iface, "");
 	if(iface.empty()) return;
-
 	nlohmann::json result;
 	result = rs.load_result();
-
 	const string current_mac = result.value("current_mac", "n/a");
 	const bool is_up = result.value("is_up", false);
 	const string phy = result.value("phy", "n/a");
@@ -243,16 +218,13 @@ void generate_report(const RunStatus &rs) {
 	const string iw_info = result.value("iw_info", "");
 	const auto usb_info = result.value("usb_info", nlohmann::json{});
 	const auto regulatory = result.value("regulatory", nlohmann::json{});
-
 	const string perm_mac = scanner->get_or(SK::permanent_mac, "");
 	string mac_slug = perm_mac.empty() ? current_mac : perm_mac;
 	create_public_dirs(rs.run_folder());
 	const path out_path = rs.run_folder() / ("iface_report_" + mac_slug + ".md");
-
 	{
 		report::ReportGuard md(rs.run_folder());
 		if(!md) return;
-
 		md << "# Interface Report: " << iface << "\n\n";
 		md << "## Basic Info\n\n";
 		md << "| Property | Value |\n";
@@ -263,18 +235,14 @@ void generate_report(const RunStatus &rs) {
 		md << "| State      | " << (is_up ? "UP" : "DOWN") << " |\n";
 		md << "| IP Address | " << ip_addr << " |\n";
 		md << "| MAC Layer  | " << mac_layer << " |\n\n";
-
 		md << "## MAC Addresses\n\n";
 		md << "| Type | Address |\n";
 		md << "|------|---------|\n";
 		md << "| Current (active) | `" << current_mac << "` |\n";
 		md << "| Permanent (static) | `" << perm_mac << "` |\n\n";
-
 		if(!perm_mac.empty() && perm_mac != current_mac)
 			md << "> **Note:** MAC address is currently spoofed (differs from permanent).\n\n";
-
 		md << "## nl80211 Capabilities\n\n";
-
 		md << "### Interface Modes\n\n";
 		md << "| Mode | Supported |\n";
 		md << "|------|-----------|\n";
@@ -282,21 +250,18 @@ void generate_report(const RunStatus &rs) {
 		md << "| STA | " << scanner[BK::STA] << " |\n";
 		md << "| Monitor | " << scanner[BK::monitor] << " |\n";
 		md << "| Active Monitor | " << scanner[BK::active_monitor] << " |\n\n";
-
 		md << "### Frequency Bands\n\n";
 		md << "| Band | Supported |\n";
 		md << "|------|-----------|\n";
 		md << "| 2.4 GHz | " << scanner[BK::GHz2_4] << " |\n";
 		md << "| 5 GHz | " << scanner[BK::GHz5] << " |\n";
 		md << "| 6 GHz | " << scanner[BK::GHz6] << " |\n\n";
-
 		md << "### 802.11 Standards\n\n";
 		md << "| Standard | Supported |\n";
 		md << "|----------|-----------|\n";
 		md << "| 802.11n (HT) | " << scanner[BK::w80211n] << " |\n";
 		md << "| 802.11ac (VHT) | " << scanner[BK::w80211ac] << " |\n";
 		md << "| 802.11ax (HE) | " << scanner[BK::w80211ax] << " |\n\n";
-
 		md << "### Security & Features\n\n";
 		md << "| Feature | Supported |\n";
 		md << "|----------|-----------|\n";
@@ -306,7 +271,6 @@ void generate_report(const RunStatus &rs) {
 		md << "| OCV | " << scanner[BK::OCV] << " |\n";
 		md << "| Beacon Protection | " << scanner[BK::beacon_prot] << " |\n";
 		md << "| PBAC | " << scanner[BK::PBAC] << " |\n\n";
-
 		if(result.contains("usb_info") && !result["usb_info"].is_null()) {
 			if(result["usb_info"].value("is_usb", false)) {
 				md << "## USB Device\n\n";
@@ -320,17 +284,14 @@ void generate_report(const RunStatus &rs) {
 				md << "| Authorized | " << (usb_info.value("authorized", false) ? "yes" : "no") << " |\n\n";
 			}
 		}
-
 		if(!regulatory.empty()) {
 			md << "## Regulatory\n\n";
 			if(regulatory.contains("iw_reg_get")) md << "```\n" << regulatory["iw_reg_get"].get<string>() << "```\n\n";
 		}
-
 		if(result.contains("driver_specific")) {
 			md << "## Driver-Specific Diagnostics (debugfs)\n\n";
 			md << "```json\n" << result["driver_specific"].dump(2) << "\n```\n\n";
 		}
-
 		if(result.contains("bpf_filter")) {
 			const auto &bf = result["bpf_filter"];
 			md << "## BPF Filter\n\n";
@@ -341,24 +302,19 @@ void generate_report(const RunStatus &rs) {
 			md << "| Valid filter attaches | " << (bf.value("valid_filter_ok", false) ? "yes" : "**no**") << " |\n";
 			md << "| Invalid filter rejected | " << (bf.value("invalid_rejected", false) ? "yes" : "**no**") << " |\n\n";
 		}
-
 		md << "## `ethtool -i " << iface << "`\n\n";
 		md << "```\n" << result.value("ethtool_i", "") << "```\n\n";
-
 		md << "## `iw dev " << iface << " info`\n\n";
 		md << "```\n" << iw_info << "```\n";
-
 		const string lsusb_out = result.value("lsusb", "");
 		if(!lsusb_out.empty()) {
 			md << "## `lsusb`\n\n";
 			md << "```\n" << lsusb_out << "```\n";
 		}
 	}
-
 	rename(rs.run_folder() / REPORT_NAME, out_path);
 	cout << "\nReport written to: " << out_path << "\n";
 }
-
 void stats_attack(const RunStatus &rs) {
 	const auto scanner = rs.get_actor("scanner");
 	report::add_device(scanner);

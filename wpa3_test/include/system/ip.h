@@ -7,4 +7,6 @@ void dhcp(RunStatus &rs, const std::string &actor_name);
 std::string resolve_host(const std::string &hostname);
 std::string get_ip(const std::string &iface);
 bool ping(const std::string &ip, int timeout_sec = 1);
+void setup_nat(const std::string &iface, const std::string &internet_iface,
+	const std::optional<std::string> &netns = std::nullopt);
 }

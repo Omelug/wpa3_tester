@@ -10,9 +10,11 @@ RESULT_OVERVIEW := $(SRC_ROOT)/build/bin/result_overview
 
 results:
 	@test -n "$(PI)" || { echo "Error: PI not set. Usage: make results PI=<address>"; exit 1; }
+	@$(SSH) -o ConnectTimeout=5 true 2>&1 || { echo "Error: cannot connect to $(PI_USER)@$(PI)"; exit 1; }
+	chown -R $(_REAL_USER): $(SRC_ROOT)/build
 	$(MAKE) -C $(SRC_ROOT) build_overview
 	mkdir -p $(RESULTS_DATA)
-	$(RSYNC) -az --delete --info=progress2 \
+	$(RSYNC) -a --delete --info=progress2 \
 		$(PI_USER)@$(PI):$(REMOTE_ABS)/data/ \
 		$(RESULTS_DATA)/
 	$(MAKE) results_gen_only

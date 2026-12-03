@@ -7,12 +7,14 @@
 #include "config/Actor_Config/Actor_Config_internal.h"
 #include "config/global_config.h"
 #include "logger/error_log.h"
+#include "net_parser/channel_defs.h"
 #include "system/hw_capabilities.h"
 
 #include "config/Actor_Config/Actor_Config_sim.h"
 
 using namespace std;
 using namespace wpa3_tester;
+using namespace wpa3_tester::dot11;
 using namespace filesystem;
 
 static ActorPtr make_actor(initializer_list<pair<BK, bool>> bools = {}, initializer_list<pair<SK, string>> strs = {}) {
@@ -36,56 +38,56 @@ struct GlobalConfigFixture {
 	~GlobalConfigFixture() { remove_all(dir); }
 };
 
-TEST_CASE("hw_capabilities::freq_to_channel") {
+TEST_CASE("dot11::freq_to_channel") {
 	SUBCASE("2.4 GHz band") {
-		CHECK_EQ(hw_capabilities::freq_to_channel(2412), 1);
-		CHECK_EQ(hw_capabilities::freq_to_channel(2437), 6);
-		CHECK_EQ(hw_capabilities::freq_to_channel(2472), 13);
-		CHECK_EQ(hw_capabilities::freq_to_channel(2484), 14);
+		CHECK_EQ(freq_to_channel(2412), 1);
+		CHECK_EQ(freq_to_channel(2437), 6);
+		CHECK_EQ(freq_to_channel(2472), 13);
+		CHECK_EQ(freq_to_channel(2484), 14);
 	}
 
 	SUBCASE("5 GHz band") {
-		CHECK_EQ(hw_capabilities::freq_to_channel(5180), 36);
-		CHECK_EQ(hw_capabilities::freq_to_channel(5500), 100);
-		CHECK_EQ(hw_capabilities::freq_to_channel(5885), 177);
+		CHECK_EQ(freq_to_channel(5180), 36);
+		CHECK_EQ(freq_to_channel(5500), 100);
+		CHECK_EQ(freq_to_channel(5885), 177);
 	}
 
 	SUBCASE("6 GHz band") {
-		CHECK_EQ(hw_capabilities::freq_to_channel(5955), 1);
-		CHECK_EQ(hw_capabilities::freq_to_channel(6455), 101);
-		CHECK_EQ(hw_capabilities::freq_to_channel(7115), 233);
+		CHECK_EQ(freq_to_channel(5955), 1);
+		CHECK_EQ(freq_to_channel(6455), 101);
+		CHECK_EQ(freq_to_channel(7115), 233);
 	}
 
 	SUBCASE("Invalid frequencies") {
-		CHECK_THROWS_AS(hw_capabilities::freq_to_channel(2411), setup_err);
-		CHECK_THROWS_AS(hw_capabilities::freq_to_channel(3000), setup_err);
-		CHECK_THROWS_AS(hw_capabilities::freq_to_channel(-1), setup_err);
+		CHECK_THROWS_AS(freq_to_channel(2411), std::invalid_argument);
+		CHECK_THROWS_AS(freq_to_channel(3000), std::invalid_argument);
+		CHECK_THROWS_AS(freq_to_channel(-1), std::invalid_argument);
 	}
 }
 
-TEST_CASE("hw_capabilities::channel_to_freq") {
+TEST_CASE("dot11::channel_to_freq") {
 	SUBCASE("2.4 GHz band") {
-		CHECK_EQ(hw_capabilities::channel_to_freq({ 1, WifiBand::BAND_2_4, nullopt }), 2412);
-		CHECK_EQ(hw_capabilities::channel_to_freq({ 6, WifiBand::BAND_2_4, nullopt }), 2437);
-		CHECK_EQ(hw_capabilities::channel_to_freq({ 13, WifiBand::BAND_2_4, nullopt }), 2472);
-		CHECK_EQ(hw_capabilities::channel_to_freq({ 14, WifiBand::BAND_2_4, nullopt }), 2484);
+		CHECK_EQ(channel_to_freq({ 1, WifiBand::BAND_2_4, nullopt }), 2412);
+		CHECK_EQ(channel_to_freq({ 6, WifiBand::BAND_2_4, nullopt }), 2437);
+		CHECK_EQ(channel_to_freq({ 13, WifiBand::BAND_2_4, nullopt }), 2472);
+		CHECK_EQ(channel_to_freq({ 14, WifiBand::BAND_2_4, nullopt }), 2484);
 	}
 
 	SUBCASE("5 GHz band") {
-		CHECK_EQ(hw_capabilities::channel_to_freq({ 36, WifiBand::BAND_5, nullopt }), 5180);
-		CHECK_EQ(hw_capabilities::channel_to_freq({ 100, WifiBand::BAND_5, nullopt }), 5500);
-		CHECK_EQ(hw_capabilities::channel_to_freq({ 177, WifiBand::BAND_5, nullopt }), 5885);
+		CHECK_EQ(channel_to_freq({ 36, WifiBand::BAND_5, nullopt }), 5180);
+		CHECK_EQ(channel_to_freq({ 100, WifiBand::BAND_5, nullopt }), 5500);
+		CHECK_EQ(channel_to_freq({ 177, WifiBand::BAND_5, nullopt }), 5885);
 	}
 
 	SUBCASE("6 GHz band") {
-		CHECK_EQ(hw_capabilities::channel_to_freq({ 1, WifiBand::BAND_6, nullopt }), 5955);
-		CHECK_EQ(hw_capabilities::channel_to_freq({ 101, WifiBand::BAND_6, nullopt }), 6455);
-		CHECK_EQ(hw_capabilities::channel_to_freq({ 233, WifiBand::BAND_6, nullopt }), 7115);
+		CHECK_EQ(channel_to_freq({ 1, WifiBand::BAND_6, nullopt }), 5955);
+		CHECK_EQ(channel_to_freq({ 101, WifiBand::BAND_6, nullopt }), 6455);
+		CHECK_EQ(channel_to_freq({ 233, WifiBand::BAND_6, nullopt }), 7115);
 	}
 
 	SUBCASE("Invalid channels") {
-		CHECK_THROWS_AS(hw_capabilities::channel_to_freq({ 0, WifiBand::BAND_2_4, nullopt }), setup_err);
-		CHECK_THROWS_AS(hw_capabilities::channel_to_freq({ 15, WifiBand::BAND_2_4, nullopt }), setup_err);
+		CHECK_THROWS_AS(channel_to_freq({ 0, WifiBand::BAND_2_4, nullopt }), std::invalid_argument);
+		CHECK_THROWS_AS(channel_to_freq({ 15, WifiBand::BAND_2_4, nullopt }), std::invalid_argument);
 	}
 }
 
@@ -105,8 +107,8 @@ TEST_CASE("freq_to_channel and channel_to_freq roundtrip") {
 		};
 
 		for(auto [freq, channel, band]: test_cases) {
-			CHECK_EQ(hw_capabilities::channel_to_freq({ channel, band, nullopt }), freq);
-			CHECK_EQ(hw_capabilities::freq_to_channel(freq), channel);
+			CHECK_EQ(channel_to_freq({ channel, band, nullopt }), freq);
+			CHECK_EQ(freq_to_channel(freq), channel);
 		}
 	}
 }

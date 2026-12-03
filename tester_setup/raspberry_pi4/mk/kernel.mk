@@ -95,6 +95,7 @@ ath_masker:
 	@test -z "$(PI)" || { \
 	    $(SSH) "sudo mkdir -p $(REMOTE_ABS)/tools/ath_masker && sudo chown $(PI_USER): $(REMOTE_ABS)/tools/ath_masker"; \
 	    $(RSYNC) -az $(ATH_MASKER_SRC)/ath_masker.ko $(PI_USER)@$(PI):$(REMOTE_ABS)/tools/ath_masker/ath_masker.ko; \
+	    $(SSH) "echo $(RASPBERRY_GIT_COMMIT) > $(REMOTE_ABS)/tools/ath_masker/.kernel_commit"; \
 	    echo "==> ath_masker.ko -> $(REMOTE_ABS)/tools/ath_masker/"; }
 
 driver-builtin:

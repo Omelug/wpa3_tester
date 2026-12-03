@@ -173,9 +173,7 @@ void reset_usb_ifaces() {
           if(sub.path().filename().string().find(':') == string::npos) continue;
           const auto net = sub.path() / "net";
           if(!exists(net)) continue;
-          for(const auto &ifd: directory_iterator(net))
-          	  // wait for renamed //FIXME hardcoded
-              if(ifd.path().filename().string().starts_with("wlx")) return true;
+          if(directory_iterator(net) != directory_iterator{}) return true;
       }
       return false;
 	};

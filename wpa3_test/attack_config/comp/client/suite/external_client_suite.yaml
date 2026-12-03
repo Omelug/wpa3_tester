@@ -1,0 +1,112 @@
+config_type: test_suite
+vars:
+  client_name: [ nixos_L15_PCI_internal , kali_T580_PCI ]
+  client_mac: [ "f0:a6:54:d0:ff:ed" , "30:24:32:f7:83:48" ]
+name: external_client_suite
+tests:
+  csa_ex:
+    config:
+      name: csa_ex_var_client_name
+      $extends: ../../../DoS_soft/channel_switch/external/client/CSA_external_client.yaml
+      actors:
+        client:
+          selection:
+            permanent_mac: var_client_mac
+
+  deauth_external_client:
+    config:
+      name: deauth_external_client_var_client_name
+      $extends: ../../../DoS_soft/deauth/deauth_external_client.yaml
+      actors:
+        client:
+          selection:
+            permanent_mac: var_client_mac
+
+  expected_vht_beacon_ex_client:
+    config:
+      name: expected_vht_beacon_ex_client_var_client_name
+      $extends: ../../../DoS_soft/expected_vht_beacon/external/client/expected_vht_beacon_ex_client.yaml
+      actors:
+        client:
+          selection:
+            permanent_mac: var_client_mac
+
+  expected_vht_beacon_ex_client_5GHz:
+    config:
+      name: expected_vht_beacon_ex_client_5GHz_var_client_name
+      $extends: ../../../DoS_soft/expected_vht_beacon/external/client/expected_vht_beacon_ex_client_5GHz.yaml
+      actors:
+        client:
+          selection:
+            permanent_mac: var_client_mac
+
+  m_eapol1_external_client:
+    config:
+      name: m_eapol1_external_client_var_client_name
+      $extends: ../../../DoS_soft/malformed_eapol1/external/client/m_eapol1_external_client.yaml
+      actors:
+        client:
+          selection:
+            permanent_mac: var_client_mac
+
+  wpa3_down_ex:
+    config:
+      name: wpa3_down_ex_var_client_name
+      $extends: ../../../downgrade/wpa3_down/external/wpa3_down_ex.yaml
+      actors:
+        client:
+          selection:
+            permanent_mac: var_client_mac
+
+  bad_token_ex_client:
+    config:
+      name: bad_token_ex_client_var_client_name
+      $extends: [ ../../../DoS_hard/no_connect/bad_token/bad_token.yaml, ../no_connect_external.comp.yaml ]
+      actors:
+        client:
+          selection:
+            permanent_mac: var_client_mac
+
+  ghost_attack_ex_client:
+    config:
+      name: ghost_attack_ex_client_var_client_name
+      $extends: [ ../../../DoS_hard/no_connect/ghost_attack/ghost_attack.yaml, ../no_connect_external.comp.yaml ]
+      actors:
+        client:
+          selection:
+            permanent_mac: var_client_mac
+
+  peer_deceiver_ex_client:
+    config:
+      name: peer_deceiver_ex_client_var_client_name
+      $extends: [ ../../../DoS_hard/no_connect/peer_deceiver/peer_deceiver.yaml, ../no_connect_external.comp.yaml ]
+      actors:
+        client:
+          selection:
+            permanent_mac: var_client_mac
+
+  #mc_mitm_ex_client:
+  #  config:
+  #    name: mc_mitm_ex_client_var_client_name
+  #    $extends: ../../../mc_mitm/mc_mitm_external_client.yaml
+  #    actors:
+  #      client:
+  #        selection:
+  #          permanent_mac: var_client_mac
+
+  #ssid_confusion_ex_client:
+  #  config:
+  #    name: ssid_confusion_ex_client_var_client_name
+  #    $extends: ../../../mc_mitm/ssid_confusion/ssid_confusion_external_client.yaml
+  #    actors:
+  #      client:
+  #        selection:
+  #          permanent_mac: var_client_mac
+
+  # need setup ap for connection ()
+  #sta_info:
+  #  config:
+  #    name: sta_info_var_client_name
+  #    $extends: ../../../scanner/sta_info/sta_info.yaml
+
+wait_between_tests_sec: 10

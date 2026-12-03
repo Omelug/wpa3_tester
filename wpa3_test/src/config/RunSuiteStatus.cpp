@@ -121,7 +121,8 @@ void RunSuiteStatus::defined_by_generator(
 
 		for(auto &[key, value]: vars.items()) {
 			const string json_placeholder = var_PREFIX + key;
-			auto replacement = value[i].get<string>();
+			const auto &vi = value[i];
+			auto replacement = vi.is_string() ? vi.get<string>() : vi.dump();
 			replace_all(config_str, json_placeholder, replacement);
 		}
 
@@ -313,6 +314,69 @@ void RunSuiteStatus::defined_by_permutation(
 	generate_test_files(source_info, groups, gen_folder, source_name, test_map);
 }
 
+void RunSuiteStatus::defined_by_config_entry(
+	json source_info, const string &source_name, const path &test_config_folder, config_paths &test_map) {
+	const path gen_folder = test_config_folder / source_name;
+	error_code ec;
+	create_public_dirs(gen_folder, ec);
+	if(ec) throw run_err("Unable to create directory for config entry '{}'", source_name);
+
+	auto cfg = source_info.at("config");
+	if(!cfg.contains("name")) cfg["name"] = source_name;
+	// Copy config/ from $extends source(s) so relative paths (e.g. hostapd_path) resolve correctly
+	//TODO some coping in suites is redundant?
+	if(cfg.contains("$extends")) {
+		auto copy_config_dir = [&](const string &ext_rel) {
+			const path src_config = absolute(_config_path.parent_path() / ext_rel).parent_path() / "config";
+			if(!exists(src_config)) return;
+			error_code ec2;
+			copy(src_config, gen_folder / "config", copy_options::recursive | copy_options::skip_existing, ec2);
+			if(!ec2) set_public_perms_recursive(gen_folder / "config");
+		};
+		if(cfg.at("$extends").is_string()) copy_config_dir(cfg.at("$extends").get<string>());
+		else if(cfg.at("$extends").is_array())
+			for(const auto &e : cfg.at("$extends")) if(e.is_string()) copy_config_dir(e.get<string>());
+	}
+	const path tmp_path = gen_folder / (source_name + ".tmp.yaml");
+	save_yaml(cfg, tmp_path);
+
+	ifstream ifs(tmp_path);
+	if(!ifs.is_open()) throw run_err("Could not open temp file for config entry '{}'", source_name);
+	const string base_str{ istreambuf_iterator(ifs), istreambuf_iterator<char>() };
+	ifs.close();
+	remove(tmp_path);
+
+	const bool has_vars = config.contains("vars");
+	const size_t count = has_vars ? check_vars_len_same(config) : 1;
+
+	for(size_t i = 0; i < count; ++i) {
+		string config_str = base_str;
+
+		if(has_vars) {
+			for(auto &[key, values]: config.at("vars").items()) {
+				if(!values.is_array() || values.empty())
+					throw config_err("Suite var '{}' must be a non-empty array", key);
+				const auto &v = values[i];
+				replace_all(config_str, var_PREFIX + key, v.is_string() ? v.get<string>() : v.dump());
+			}
+		}
+
+		if(config_str.find(var_PREFIX) != string::npos)
+			throw run_err("Unresolved '{}' placeholders in config entry '{}' index {}", var_PREFIX, source_name, i);
+
+		const string suffix = count > 1 ? "_" + to_string(i) : "";
+		const path test_config_path = gen_folder / (source_name + suffix + ".yaml");
+		ofstream ofs(test_config_path);
+		if(!ofs.is_open()) throw run_err("Could not write config entry file '{}'", source_name);
+		ofs << config_str;
+		ofs.close();
+		set_public_perms(test_config_path);
+
+		RunStatus::config_validation(test_config_path, gen_folder);
+		test_map.emplace_back(source_name, source_name + suffix, test_config_path);
+	}
+}
+
 void RunSuiteStatus::defined_by_actor_filler(
 	basic_json<> source_info, const string &source_name, const path &test_config_folder, config_paths &test_map) {
 	const path rel = source_info.at("config").get<string>();
@@ -380,6 +444,14 @@ config_paths RunSuiteStatus::get_test_paths() {
 		}
 		if(source_info.contains("test_suite_name")) {
 			defined_by_sub_suite(source_info, test_map);
+			continue;
+		}
+
+		if(!source_info.contains("type") && source_info.contains("config")) {
+			error_code ec;
+			create_public_dirs(test_config_folder, ec);
+			if(ec) throw run_err("Unable to create directory");
+			defined_by_config_entry(source_info, source_name, test_config_folder, test_map);
 			continue;
 		}
 

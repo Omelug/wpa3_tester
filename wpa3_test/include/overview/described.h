@@ -68,7 +68,9 @@ inline void from_json(const nlohmann::json &j, described_bool::pair_t &p) {
 }
 inline void to_json(nlohmann::json &j, const described_bool &d) { j = d.pairs; }
 inline void from_json(const nlohmann::json &j, described_bool &d) {
-	d.pairs = j.get<std::vector<described_bool::pair_t>>();
+	if(j.is_array()) { d.pairs = j.get<std::vector<described_bool::pair_t>>(); return; }
+	if(j.is_boolean()) { d.pairs = { { j.get<bool>(), {} } }; return; }
+	d.pairs = {};
 }
 
 inline void to_json(nlohmann::json &j, const described_str::pair_t &p) {
@@ -80,7 +82,9 @@ inline void from_json(const nlohmann::json &j, described_str::pair_t &p) {
 }
 inline void to_json(nlohmann::json &j, const described_str &d) { j = d.pairs; }
 inline void from_json(const nlohmann::json &j, described_str &d) {
-	d.pairs = j.get<std::vector<described_str::pair_t>>();
+	if(j.is_array()) { d.pairs = j.get<std::vector<described_str::pair_t>>(); return; }
+	if(j.is_string()) { d.pairs = { { j.get<std::string>(), {} } }; return; }
+	d.pairs = {};
 }
 
 struct described_int {

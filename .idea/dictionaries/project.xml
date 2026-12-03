@@ -34,6 +34,7 @@
       <w>addba</w>
       <w>addr</w>
       <w>addrs</w>
+      <w>akmp</w>
       <w>akms</w>
       <w>algs</w>
       <w>ampdu</w>
@@ -91,6 +92,7 @@
       <w>depmod</w>
       <w>destmac</w>
       <w>dfata</w>
+      <w>dhclient</w>
       <w>dirent</w>
       <w>disas</w>
       <w>disassoc</w>
@@ -230,6 +232,7 @@
       <w>nids</w>
       <w>ninline</w>
       <w>ninstall</w>
+      <w>nixos</w>
       <w>nmcli</w>
       <w>nmconnection</w>
       <w>nmethod</w>

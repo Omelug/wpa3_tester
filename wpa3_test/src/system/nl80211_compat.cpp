@@ -1,4 +1,5 @@
 #include "logger/error_log.h"
+#include "net_parser/channel_defs.h"
 #include "system/hw_capabilities.h"
 #include <fcntl.h>
 #include <fstream>
@@ -89,11 +90,26 @@ void check_WPA2_PSK(nlattr **attrs, NlCaps *caps){
 }
 
 void check_OWE(nlattr **attrs, NlCaps *caps){
-	if(!attrs[NL80211_ATTR_AKM_SUITES]) return;
-	const auto *akms = static_cast<const uint32_t *>(nla_data(attrs[NL80211_ATTR_AKM_SUITES]));
-	const ulong num = nla_len(attrs[NL80211_ATTR_AKM_SUITES]) / sizeof(uint32_t);
-	for(ulong i = 0; i < num; i++){
-		if(akms[i] == AKM_OWE) caps->owe = true;
+	// AKM suites advertised by driver (some drivers omit this even when OWE works in SW)
+	if(attrs[NL80211_ATTR_AKM_SUITES]){
+		const auto *akms = static_cast<const uint32_t *>(nla_data(attrs[NL80211_ATTR_AKM_SUITES]));
+		const ulong num = nla_len(attrs[NL80211_ATTR_AKM_SUITES]) / sizeof(uint32_t);
+		for(ulong i = 0; i < num; i++){
+			if(akms[i] == AKM_OWE){ caps->owe = true; return; }
+		}
+	}
+	// OWE offload ext_features (STA: OWE_OFFLOAD_PEER, AP: OWE_OFFLOAD_AP)
+	if(attrs[NL80211_ATTR_EXT_FEATURES]){
+		const auto *ext = static_cast<const uint8_t *>(nla_data(attrs[NL80211_ATTR_EXT_FEATURES]));
+		const size_t ext_len = nla_len(attrs[NL80211_ATTR_EXT_FEATURES]);
+		for(const uint32_t feat : {
+			static_cast<uint32_t>(NL80211_EXT_FEATURE_OWE_OFFLOAD),
+			static_cast<uint32_t>(NL80211_EXT_FEATURE_OWE_OFFLOAD_AP)
+		}){
+			const uint32_t byte_idx = feat / 8;
+			const uint8_t  bit_mask = 1u << (feat % 8);
+			if(ext_len > byte_idx && (ext[byte_idx] & bit_mask)){ caps->owe = true; return; }
+		}
 	}
 }
 
@@ -182,15 +198,15 @@ void hw_capabilities::check_band_caps(nlattr * attrs[], NlCaps * caps){
 			const uint32_t mhz = nla_get_u32(freq_attrs[NL80211_FREQUENCY_ATTR_FREQ]);
 
 			if(freq_attrs[NL80211_FREQUENCY_ATTR_NO_IR]){
-				if(mhz >= 2412 && mhz <= 2484) caps->no_ir_24ghz++;
-				if(mhz >= 5180 && mhz <= 5885) caps->no_ir_5ghz++;
-				if(mhz >= 5925 && mhz <= 7125) caps->no_ir_6ghz++;
+				if(mhz >= dot11::FREQ_2_4_MIN && mhz <= dot11::FREQ_2_4_MAX) caps->no_ir_24ghz++;
+				if(mhz >= dot11::FREQ_5_MIN   && mhz <= dot11::FREQ_5_MAX)   caps->no_ir_5ghz++;
+				if(mhz >= dot11::FREQ_6_MIN   && mhz <= dot11::FREQ_6_MAX)   caps->no_ir_6ghz++;
 			}
 
 			//TODO  NO_IR = passive-scan only until a beacon is heard, not "unsupported" - band is still usable.
-			if(mhz >= 2412 && mhz <= 2484) caps->band24 = true;
-			if(mhz >= 5180 && mhz <= 5885) caps->band5 = true;
-			if(mhz >= 5925 && mhz <= 7125) caps->band6 = true;
+			if(mhz >= dot11::FREQ_2_4_MIN && mhz <= dot11::FREQ_2_4_MAX) caps->band24 = true;
+			if(mhz >= dot11::FREQ_5_MIN   && mhz <= dot11::FREQ_5_MAX)   caps->band5  = true;
+			if(mhz >= dot11::FREQ_6_MIN   && mhz <= dot11::FREQ_6_MAX)   caps->band6  = true;
 		}
 	}
 }

@@ -90,6 +90,10 @@ bool Actor_config::matches(const Actor_config &offer) const{
 		}
 	}
 
+	// sniff need monitor mode
+	if(get_or(BK::sniff_iface, false) && !offer.get_or(BK::monitor, false))
+		return false;
+
 	return ranges::all_of(bk_keys(), [&](const auto k){
 		const auto &required = (*this)[k];
 		if(!required.has_value()) return true;

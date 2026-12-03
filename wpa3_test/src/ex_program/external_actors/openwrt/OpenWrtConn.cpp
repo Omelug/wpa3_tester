@@ -15,6 +15,11 @@ namespace wpa3_tester{
 using namespace std;
 using namespace filesystem;
 
+static path resolve_run_file(const RunStatus &rs, const path &file){
+	const path local_run = rs.run_folder() / file.filename();
+	return exists(local_run) ? local_run : rs.config_path().parent_path() / file;
+}
+
 string OpenWrtConn::uci_batch(const vector<string> &cmds, bool log_errors, int *ret) const{
 	string body;
 	for(const auto &cmd: cmds) body += cmd + "\n";

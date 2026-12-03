@@ -48,7 +48,7 @@ vector<string> wrap_with_netns(const vector<string> &argv, const optional<string
 	return full_argv;
 }
 
-int hw_capabilities::run_cmd(const vector<string> &argv, const optional<string> &netns, const bool print){
+int hw_capabilities::run_cmd(const vector<string> &argv, const optional<string> &netns, const RunPrint print){
 	if(argv.empty()) return -1;
 
 	const auto full_argv = wrap_with_netns(argv, netns);
@@ -60,27 +60,37 @@ int hw_capabilities::run_cmd(const vector<string> &argv, const optional<string> 
 
 	reproc::process proc;
 	reproc::options options;
-	if(print){
+	if(print == RunPrint::PRINT){
 		options.redirect.parent = true;
 		options.redirect.out.type = reproc::redirect::parent;
 		options.redirect.err.type = reproc::redirect::parent;
 	} else {
-		options.redirect.out.type = reproc::redirect::discard;
-		options.redirect.err.type = reproc::redirect::discard;
+		options.redirect.out.type = reproc::redirect::pipe;
+		options.redirect.err.type = reproc::redirect::pipe;
 	}
 	if(const error_code ec = proc.start(full_argv, options)){
-		if(print) log(LogLevel::ERROR, "Failed to start {} {}", full_argv[0], ec.message());
+		if(print != RunPrint::NO_PRINT)
+			log(LogLevel::ERROR, "Failed to start {} {}", full_argv[0], ec.message());
 		return -1;
+	}
+
+	string captured;
+	if(print != RunPrint::PRINT){
+		reproc::sink::string sink(captured);
+		reproc::drain(proc, sink, reproc::sink::null);
 	}
 
 	auto [status, wait_ec] = proc.wait(reproc::infinite);
 	if(wait_ec){
-		if(print) log(LogLevel::ERROR, "Wait failed: {}", wait_ec.message());
+		if(print != RunPrint::NO_PRINT)
+			log(LogLevel::ERROR, "Wait failed: {}", wait_ec.message());
 		return -1;
 	}
 	if(status != 0){
-		if(print){
-			log(LogLevel::ERROR, "Command failed! Status: {} | Full command: {}", status, join(full_argv, " "));
+		if(print != RunPrint::NO_PRINT){
+			log(LogLevel::ERROR, "Command failed ({}): {}", status, join(full_argv, " "));
+			if(!captured.empty())
+				log(LogLevel::ERROR, "Output: {}", captured);
 		}
 		return -1;
 	}
@@ -121,7 +131,7 @@ string hw_capabilities::run_cmd_output(const vector<string> &argv, const optiona
 
 void hw_capabilities::pkill_wait(const string &pattern) {
 	const string out = run_cmd_output({"pgrep", "-f", pattern});
-	run_cmd({"pkill", "-f", pattern}, nullopt, false);
+	run_cmd({"pkill", "-f", pattern}, nullopt, RunPrint::NO_PRINT);
 	istringstream ss(out);
 	string line;
 	while (getline(ss, line)) {
@@ -137,7 +147,7 @@ void hw_capabilities::pkill_wait(const string &pattern) {
 // ---------------- git helpers
 
 bool hw_capabilities::git_available(){
-	return run_cmd({"git", "--version"}, nullopt, false) == 0;
+	return run_cmd({"git", "--version"}, nullopt, RunPrint::NO_PRINT) == 0;
 }
 
 void hw_capabilities::git_clone_or_pull(const string &url, const path &dest){

@@ -11,7 +11,7 @@ timeout_external_bb_scan_sec: 5
 
 actors:
   conn_table: ./example_whitebox_table.csv
-  ignore_interfaces: [ #wlan0, #allow env specific support
+  ignore_interfaces: [ wlan0, #allow env specific support
     eth0 ]
   nm_exclude_actors: false
 

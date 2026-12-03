@@ -62,10 +62,10 @@ void client_ap_setup(RunStatus &rs, const bool check_way_eapol) {
 			const string iface = ap.get(SK::iface);
 			const string pfx = ip.substr(0, ip.rfind('.'));
 
-			hw_capabilities::run_cmd({ "ip", "addr", "replace", ip + "/24", "dev", iface }, std::nullopt, false);
+			hw_capabilities::run_cmd({ "ip", "addr", "replace", ip + "/24", "dev", iface }, std::nullopt, RunPrint::NO_PRINT);
 			ap->set_iface_up();
 			interruptible_sleep(milliseconds(1500)); //FIXme hardcoded
-			hw_capabilities::run_cmd({ "pkill", "dnsmasq" }, std::nullopt, false);
+			hw_capabilities::run_cmd({ "pkill", "dnsmasq" }, std::nullopt, RunPrint::NO_PRINT);
 
 			vector<string> dmesg_cmd = { "dnsmasq",
 				"--no-daemon",

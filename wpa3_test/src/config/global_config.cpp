@@ -68,7 +68,7 @@ void disable_ifaces_NetworkManager(ActorMap actors){
 			const string iface = actor->get_or(SK::iface, "");
 			if(iface.empty()) continue;
 			log(LogLevel::INFO, "Excluding {} ({}) from NetworkManager", iface, name);
-			if(hw_capabilities::run_cmd({ "nmcli", "device", "set", iface, "managed", "no" }, nullopt, false) != 0)
+			if(hw_capabilities::run_cmd({ "nmcli", "device", "set", iface, "managed", "no" }, nullopt, RunPrint::NO_PRINT) != 0)
 				log(LogLevel::WARNING, "nmcli failed for {}, NetworkManager may interfere", iface);
 		}
 	}

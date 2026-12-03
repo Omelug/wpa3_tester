@@ -133,15 +133,15 @@ void reset_usb_ifaces() {
 		}
 	}*/
 	for(const auto &drv: drivers) {
-		hw_capabilities::run_cmd({ "modprobe", "-r", drv }, nullopt, false);
+		hw_capabilities::run_cmd({ "modprobe", "-r", drv }, nullopt, RunPrint::NO_PRINT);
 		log(LogLevel::DEBUG, "reset_usb_ifaces: unloaded driver {}", drv);
 	}
-	hw_capabilities::run_cmd({ "udevadm", "settle", "--timeout=10" }, nullopt, false);
+	hw_capabilities::run_cmd({ "udevadm", "settle", "--timeout=10" }, nullopt, RunPrint::NO_PRINT);
 	const auto hubs = find_switchable_hubs();
 	if(hubs.empty()) {
 		log(LogLevel::WARNING, "reset_usb_ifaces: no switchable hubs found - reset drivers without power cycle");
 		usb_bus_reset(wifi_ifaces);
-		hw_capabilities::run_cmd({ "udevadm", "settle", "--timeout=10" }, nullopt, false);
+		hw_capabilities::run_cmd({ "udevadm", "settle", "--timeout=10" }, nullopt, RunPrint::NO_PRINT);
 	} else {
 		// USB bus reset for devices not on any switchable hub (won't get power cycled)
 		vector<UsbResetInfo> non_hub;
@@ -154,17 +154,17 @@ void reset_usb_ifaces() {
 		// split off/on into two invocations - uhubctl -a cycle hangs on power-on
 		// because the libusb handle opened before the delay goes stale.
 		for(const auto &loc: hubs) {
-			hw_capabilities::run_cmd({ "uhubctl", "-l", loc, "-a", "off" }, nullopt, false);
+			hw_capabilities::run_cmd({ "uhubctl", "-l", loc, "-a", "off" }, nullopt, RunPrint::NO_PRINT);
 			log(LogLevel::INFO, "reset_usb_ifaces: powered off hub {}", loc);
 		}
 		interruptible_sleep(chrono::seconds(3)); //FIXME hardcoded
 		for(const auto &loc: hubs) {
-			hw_capabilities::run_cmd({ "uhubctl", "-l", loc, "-a", "on" }, nullopt, false);
+			hw_capabilities::run_cmd({ "uhubctl", "-l", loc, "-a", "on" }, nullopt, RunPrint::NO_PRINT);
 			log(LogLevel::INFO, "reset_usb_ifaces: powered on hub {}", loc);
 		}
 	}
 	// modprobe is a no-op if already loaded; ensures non-hub adapters get driver bound
-	for(const auto &drv: drivers) hw_capabilities::run_cmd({ "modprobe", drv }, nullopt, false);
+	for(const auto &drv: drivers) hw_capabilities::run_cmd({ "modprobe", drv }, nullopt, RunPrint::NO_PRINT);
 	// wait until all adapters have drivers bound AND net interface exists in sysfs
 	// Driver bind happens before firmware upload (ath9k_htc)
 	// - checking net/ subdir is driver-agnostic and catches the firmware-upload gap
@@ -194,6 +194,6 @@ void reset_usb_ifaces() {
 		log(LogLevel::WARNING, "Reset USB fallback");
 		interruptible_sleep(chrono::seconds(8)); // fallback when no adapters were in sysfs before reset
 	}
-	hw_capabilities::run_cmd({ "udevadm", "settle", "--timeout=10" }, nullopt, false);
+	hw_capabilities::run_cmd({ "udevadm", "settle", "--timeout=10" }, nullopt, RunPrint::NO_PRINT);
 }
 }

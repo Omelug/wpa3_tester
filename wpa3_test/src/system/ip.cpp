@@ -79,12 +79,12 @@ static string veth_ns_ip(const string &ns) {
 	return "10.200." + to_string(n * 4) + ".2";
 }
 void setup_nat(const string &iface, const string &internet_iface, const optional<string> &netns) {
-	hw_capabilities::run_cmd({"sysctl", "-w", "net.ipv4.ip_forward=1"}, nullopt, false);
-	if(hw_capabilities::run_cmd({"iptables", "-t", "nat", "-C", "POSTROUTING", "-o", internet_iface, "-j", "MASQUERADE"}, nullopt, false) != 0)
-		hw_capabilities::run_cmd({"iptables", "-t", "nat", "-A", "POSTROUTING", "-o", internet_iface, "-j", "MASQUERADE"}, nullopt, false);
+	hw_capabilities::run_cmd({"sysctl", "-w", "net.ipv4.ip_forward=1"}, nullopt, RunPrint::NO_PRINT);
+	if(hw_capabilities::run_cmd({"iptables", "-t", "nat", "-C", "POSTROUTING", "-o", internet_iface, "-j", "MASQUERADE"}, nullopt, RunPrint::NO_PRINT) != 0)
+		hw_capabilities::run_cmd({"iptables", "-t", "nat", "-A", "POSTROUTING", "-o", internet_iface, "-j", "MASQUERADE"}, nullopt, RunPrint::NO_PRINT);
 	if(!netns) {
-		if(hw_capabilities::run_cmd({"iptables", "-C", "FORWARD", "-i", iface, "-o", internet_iface, "-j", "ACCEPT"}, nullopt, false) != 0)
-			hw_capabilities::run_cmd({"iptables", "-A", "FORWARD", "-i", iface, "-o", internet_iface, "-j", "ACCEPT"}, nullopt, false);
+		if(hw_capabilities::run_cmd({"iptables", "-C", "FORWARD", "-i", iface, "-o", internet_iface, "-j", "ACCEPT"}, nullopt, RunPrint::NO_PRINT) != 0)
+			hw_capabilities::run_cmd({"iptables", "-A", "FORWARD", "-i", iface, "-o", internet_iface, "-j", "ACCEPT"}, nullopt, RunPrint::NO_PRINT);
 		log(LogLevel::INFO, "NAT: {} -> {}", iface, internet_iface);
 		return;
 	}
@@ -94,17 +94,17 @@ void setup_nat(const string &iface, const string &internet_iface, const optional
 	const string vn = "v_" + ns.substr(0, 7) + "_n";
 	const string h_ip = veth_host_ip(ns);
 	const string n_ip = veth_ns_ip(ns);
-	if(hw_capabilities::run_cmd({"ip", "link", "show", vh}, nullopt, false) != 0) {
-		hw_capabilities::run_cmd({"ip", "link", "add", vh, "type", "veth", "peer", "name", vn}, nullopt, false);
-		hw_capabilities::run_cmd({"ip", "link", "set", vn, "netns", ns}, nullopt, false);
-		hw_capabilities::run_cmd({"ip", "addr", "add", h_ip + "/30", "dev", vh}, nullopt, false);
-		hw_capabilities::run_cmd({"ip", "link", "set", vh, "up"}, nullopt, false);
-		hw_capabilities::run_cmd({"ip", "netns", "exec", ns, "ip", "addr", "add", n_ip + "/30", "dev", vn}, nullopt, false);
-		hw_capabilities::run_cmd({"ip", "netns", "exec", ns, "ip", "link", "set", vn, "up"}, nullopt, false);
-		hw_capabilities::run_cmd({"ip", "netns", "exec", ns, "ip", "route", "replace", "default", "via", h_ip}, nullopt, false);
+	if(hw_capabilities::run_cmd({"ip", "link", "show", vh}, nullopt, RunPrint::NO_PRINT) != 0) {
+		hw_capabilities::run_cmd({"ip", "link", "add", vh, "type", "veth", "peer", "name", vn}, nullopt, RunPrint::NO_PRINT);
+		hw_capabilities::run_cmd({"ip", "link", "set", vn, "netns", ns}, nullopt, RunPrint::NO_PRINT);
+		hw_capabilities::run_cmd({"ip", "addr", "add", h_ip + "/30", "dev", vh}, nullopt, RunPrint::NO_PRINT);
+		hw_capabilities::run_cmd({"ip", "link", "set", vh, "up"}, nullopt, RunPrint::NO_PRINT);
+		hw_capabilities::run_cmd({"ip", "netns", "exec", ns, "ip", "addr", "add", n_ip + "/30", "dev", vn}, nullopt, RunPrint::NO_PRINT);
+		hw_capabilities::run_cmd({"ip", "netns", "exec", ns, "ip", "link", "set", vn, "up"}, nullopt, RunPrint::NO_PRINT);
+		hw_capabilities::run_cmd({"ip", "netns", "exec", ns, "ip", "route", "replace", "default", "via", h_ip}, nullopt, RunPrint::NO_PRINT);
 	}
-	if(hw_capabilities::run_cmd({"iptables", "-C", "FORWARD", "-i", vh, "-o", internet_iface, "-j", "ACCEPT"}, nullopt, false) != 0)
-		hw_capabilities::run_cmd({"iptables", "-A", "FORWARD", "-i", vh, "-o", internet_iface, "-j", "ACCEPT"}, nullopt, false);
+	if(hw_capabilities::run_cmd({"iptables", "-C", "FORWARD", "-i", vh, "-o", internet_iface, "-j", "ACCEPT"}, nullopt, RunPrint::NO_PRINT) != 0)
+		hw_capabilities::run_cmd({"iptables", "-A", "FORWARD", "-i", vh, "-o", internet_iface, "-j", "ACCEPT"}, nullopt, RunPrint::NO_PRINT);
 	log(LogLevel::INFO, "NAT via veth: {} ({} -> {}) -> {}", ns, vn, vh, internet_iface);
 }
 

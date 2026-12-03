@@ -11,6 +11,7 @@
 #include "attacks/mc_mitm/MonitorSocket.h"
 #include "config/RunStatus.h"
 #include "injection_result.h"
+#include "logger/log.h"
 
 namespace wpa3_tester {
 class MonitorSocket;
@@ -123,7 +124,7 @@ public:
 	// run helpers
 	static void run_in(const std::string &cmd, const std::filesystem::path &cwd);
 	static int run_cmd(const std::vector<std::string> &argv, const std::optional<std::string> &netns = std::nullopt,
-		bool print = true);
+		RunPrint print = RunPrint::PRINT);
 	static std::string run_cmd_output(
 		const std::vector<std::string> &argv, const std::optional<std::string> &netns = std::nullopt);
 	static void pkill_wait(const std::string &pattern);

@@ -22,6 +22,7 @@ struct formatter<Tins::HWAddress<n>>: formatter<string> {
 
 namespace wpa3_tester {
 enum class LogLevel { DEBUG, INFO, WARNING, ERROR, CRITICAL };
+enum class RunPrint { PRINT, NO_PRINT, PRINT_FAIL };
 
 const char *levelToString(LogLevel level);
 

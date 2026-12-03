@@ -186,7 +186,7 @@ void start_ap(RunStatus &rs, const string &ap_iface, const ActorPtr &base_actor,
 	base_actor->set_wifi_type(NL80211_IFTYPE_MONITOR, {}); //FIXME duplicate?
 	// add AP virtual interface
 	hw_capabilities::run_cmd(
-		{ "iw", "dev", base_actor.get(SK::iface), "interface", "add", ap_iface, "type", "managed" }, netns, true);
+		{ "iw", "dev", base_actor.get(SK::iface), "interface", "add", ap_iface, "type", "managed" }, netns, RunPrint::PRINT);
 	if(netlink_helper::wait_for_iface_appear(ap_iface, netns)) throw setup_err("Interface {} did not appear", ap_iface);
 	interruptible_sleep(2000ms); //FIXME not nice , but stable
 	hw_capabilities::set_iface_down(ap_iface, netns);
@@ -257,7 +257,7 @@ void start_ap_hostapd(RunStatus &rs, const string &ap_iface, const ActorPtr &bas
 }
 void stop_ap(const string &iface, const optional<string> &netns) {
 	log(LogLevel::INFO, "Stopping AP: iw dev {} del", iface);
-	hw_capabilities::run_cmd({ "iw", "dev", iface, "del" }, netns, true);
+	hw_capabilities::run_cmd({ "iw", "dev", iface, "del" }, netns, RunPrint::PRINT);
 }
 bool setup_ack_iface(RunStatus &rs, const ActorPtr &actor, const HWAddress<6> &mac,
 	const Channel &channel, const bool prefer_active,

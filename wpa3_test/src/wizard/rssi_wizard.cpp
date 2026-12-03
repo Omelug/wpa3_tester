@@ -348,14 +348,14 @@ static void watcher_loop(NetworkSetup &setup) {
 		for(auto it = setup.adapters.begin(); it != setup.adapters.end();) {
 			const string iface = it->actor.get(SK::iface);
 			const optional<string> netns = it->actor[SK::netns];
-			const bool alive = hw_capabilities::run_cmd({ "ip", "link", "show", iface }, netns, false) == 0;
+			const bool alive = hw_capabilities::run_cmd({ "ip", "link", "show", iface }, netns, RunPrint::NO_PRINT) == 0;
 
 			if(!alive) {
 				log(LogLevel::INFO, "[*] Adapter removed: {} (netns: {})", iface, netns.value_or("-"));
 				it->sniffer->stop();
 				setup.nodes.erase(it->actor.get(SK::mac));
 
-				if(netns.has_value()) { hw_capabilities::run_cmd({ "ip", "netns", "del", *netns }, nullopt, false); }
+				if(netns.has_value()) { hw_capabilities::run_cmd({ "ip", "netns", "del", *netns }, nullopt, RunPrint::NO_PRINT); }
 				it = setup.adapters.erase(it);
 			} else {
 				++it;

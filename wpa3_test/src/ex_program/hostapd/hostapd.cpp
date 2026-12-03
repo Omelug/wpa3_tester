@@ -108,7 +108,7 @@ void run_hostapd(RunStatus &rs, const string &actor_name){
 	string hostapd_config_path;
 	if(program_config.value("owe_transition_mode", false)){
 		const string secondary_iface = rs.get_actor(actor_name).get(SK::iface).substr(0, 11) + "_owe";
-		hw_capabilities::run_cmd({"iw", "dev", secondary_iface, "del"}, nullopt, false);
+		hw_capabilities::run_cmd({"iw", "dev", secondary_iface, "del"}, nullopt, RunPrint::NO_PRINT);
 		hostapd_config_path = hostapd_owe_trans_config(rs, actor_name);
 		rs.get_actor(actor_name)->set(SK::ssid, program_config.at("owe_ssid").get<string>());
 	} else{
@@ -141,7 +141,7 @@ void run_hostapd(RunStatus &rs, const string &actor_name){
 	const auto &netns = rs.get_actor(actor_name)[SK::netns];
 	// reset to managed mode so mac80211 clears AP frame registrations before
 	// hostapd does its own full AP-mode setup via nl80211
-	hw_capabilities::run_cmd({"ip", "link", "set", iface, "down"}, netns, false);
+	hw_capabilities::run_cmd({"ip", "link", "set", iface, "down"}, netns, RunPrint::NO_PRINT);
 	hw_capabilities::set_wifi_type(iface, NL80211_IFTYPE_STATION, netns, {});
 	command.insert(command.end(), {hostapd_bin, "-i", iface, hostapd_config_path,});
 	if(program_config.contains("other_options") && !program_config["other_options"].is_null()){
@@ -318,7 +318,7 @@ void run_hostapd_mana(RunStatus &rs, const string &actor_name){
 	}
 	const string &mana_iface = rs.get_actor(actor_name).get(SK::iface);
 	const auto &mana_netns = rs.get_actor(actor_name)[SK::netns];
-	hw_capabilities::run_cmd({"ip", "link", "set", mana_iface, "down"}, mana_netns, false);
+	hw_capabilities::run_cmd({"ip", "link", "set", mana_iface, "down"}, mana_netns, RunPrint::NO_PRINT);
 	hw_capabilities::set_wifi_type(mana_iface, NL80211_IFTYPE_STATION, mana_netns, {});
 	vector<string> command = {};
 	observer::add_nets_header(rs, command, actor_name);

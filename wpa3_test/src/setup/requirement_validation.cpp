@@ -150,8 +150,8 @@ ActorMap get_actors(const ActorMap &actors, const string &source) {
 }
 
 bool RunStatus::config_requirement(const std::vector<std::string> &disabled_tests_hash_filler) {
-	hw_capabilities::run_cmd({ "rfkill", "unblock", "all" }, nullopt, false);
-	hw_capabilities::run_cmd({ "modprobe", "-r", "mac80211_hwsim" }, nullopt, false);
+	hw_capabilities::run_cmd({ "rfkill", "unblock", "all" }, nullopt, RunPrint::NO_PRINT);
+	hw_capabilities::run_cmd({ "modprobe", "-r", "mac80211_hwsim" }, nullopt, RunPrint::NO_PRINT);
 	firmware::disable_custom_drivers();
 	check_local_requirements();
 
@@ -159,8 +159,8 @@ bool RunStatus::config_requirement(const std::vector<std::string> &disabled_test
 		if(iface.type == InterfaceType::WifiVirtualMon || iface.type == InterfaceType::WifiVirtualAP) {
 			//log(LogLevel::INFO, "Removing stale {} interface: {}", iface_to_string(iface.type), iface.name);
 			//if(iface.type == InterfaceType::WifiVirtualAP)
-			//	hw_capabilities::run_cmd({"iw", "dev", iface.name, "ap", "stop"}, nullopt, false);
-			hw_capabilities::run_cmd({ "iw", "dev", iface.name, "del" }, nullopt, false);
+			//	hw_capabilities::run_cmd({"iw", "dev", iface.name, "ap", "stop"}, nullopt, RunPrint::NO_PRINT);
+			hw_capabilities::run_cmd({ "iw", "dev", iface.name, "del" }, nullopt, RunPrint::NO_PRINT);
 		}
 	}
 
@@ -175,7 +175,7 @@ bool RunStatus::config_requirement(const std::vector<std::string> &disabled_test
 	if(g_config.contains("regulatory_domain")) {
 		const string reg = g_config.at("regulatory_domain").get<string>();
 		log(LogLevel::INFO, "Setting regulatory domain pre-USB-reset: iw reg set {}", reg);
-		if(hw_capabilities::run_cmd({ "iw", "reg", "set", reg }, nullopt, false) != 0) {
+		if(hw_capabilities::run_cmd({ "iw", "reg", "set", reg }, nullopt, RunPrint::NO_PRINT) != 0) {
 			log(LogLevel::ERROR, "Failed to set regulatory domain {}, NO_IR restrictions may apply", reg);
 		} else {
 			interruptible_sleep(chrono::milliseconds(100));

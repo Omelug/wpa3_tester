@@ -33,9 +33,9 @@ void Actor_config::cleanup() const{
 	hw_capabilities::pkill_wait("hostapd.*" + iface);
 
 	run({"rm", "-f", "/var/run/wpa_supplicant/" + iface});
-	run({"iw", "dev", get_ap_iface(), "del"}, false);
-	run({"iw", "dev", get_mon_iface(), "del"}, false);
-	run({"iw", "dev", get(SK::iface).substr(0, 11) + "_owe", "del"}, false);
+	run({"iw", "dev", get_ap_iface(), "del"}, RunPrint::NO_PRINT);
+	run({"iw", "dev", get_mon_iface(), "del"}, RunPrint::NO_PRINT);
+	run({"iw", "dev", get(SK::iface).substr(0, 11) + "_owe", "del"}, RunPrint::NO_PRINT);
 	if((*this)[BK::sniff_iface].has_value() && (*this)[BK::sniff_iface].value() == true){
 		hw_capabilities::pkill_wait("wpa_supplicant.*" + get_mon_iface());
 		hw_capabilities::pkill_wait("hostapd.*" + get_mon_iface());
@@ -57,7 +57,7 @@ void Actor_config::create_sniff_iface() const{
 		throw not_implemented_err("External cant have sniff_iface");
 	}
 
-	if(run({"ip", "link", "show", sniff_iface}, false) == 0){
+	if(run({"ip", "link", "show", sniff_iface}, RunPrint::NO_PRINT) == 0){
 		log(LogLevel::INFO, "Sniff interface {} already exists", sniff_iface);
 		return;
 	}
@@ -126,7 +126,7 @@ void Actor_config::set_mac_address(const Tins::HWAddress<6> &mac){
 	set(SK::mac, mac);
 	if((*this)[BK::sniff_iface]){
 		const string mon = get_mon_iface();
-		if(run({"ip", "link", "show", mon}, false) == 0)
+		if(run({"ip", "link", "show", mon}, RunPrint::NO_PRINT) == 0)
 			hw_capabilities::set_mac_address(mon, mac, (*this)[SK::netns]);
 	}
 }
@@ -154,7 +154,7 @@ void Actor_config::set_monitor_mode(const bool add_flags) const{
 
 // -------- hw_capabilities wrappers
 
-int Actor_config::run(const vector<string> &argv, const bool print) const{
+int Actor_config::run(const vector<string> &argv, const RunPrint print) const{
 	return hw_capabilities::run_cmd(argv, (*this)[SK::netns], print);
 }
 

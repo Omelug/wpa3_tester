@@ -86,7 +86,7 @@ InjectionSuiteResult hw_capabilities::run_injection_tests(
 		add(test_injection_txack(s_out, s_in, ap_mac, tx_mac, ch));
 
 		rs->process_manager.stop(ap_vif + "_hostapd");
-		run_cmd({ "iw", "dev", ap_vif, "del" }, actor_rx[SK::netns], false);
+		run_cmd({ "iw", "dev", ap_vif, "del" }, actor_rx[SK::netns], RunPrint::NO_PRINT);
 	}
 
 	return suite;

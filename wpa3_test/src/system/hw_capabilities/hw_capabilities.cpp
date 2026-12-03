@@ -175,7 +175,7 @@ vector<InterfaceInfo> hw_capabilities::list_interfaces(const optional<InterfaceT
 }
 
 void hw_capabilities::create_netns(const string &ns_name){
-	run_cmd({"ip", "netns", "add", ns_name}, nullopt, false); // ok if exists
+	run_cmd({"ip", "netns", "add", ns_name}, nullopt, RunPrint::NO_PRINT); // ok if exists
 	run_cmd({"ip", "netns", "exec", ns_name, "ip", "link", "set", "lo", "up"});
 }
 
@@ -202,7 +202,13 @@ bool hw_capabilities::move_to_netns(const string &iface, const string &netns){
 		throw run_err("Interface {} not in default netns (and not already in target {}). "
 		              "Likely left in a wrong netns by a failed previous run.", iface, netns);
 	log(LogLevel::DEBUG, "Moving {} ({}) to netns {}", iface, phy_name, netns);
-	return run_cmd({"iw", "phy", phy_name, "set", "netns", "name", netns}, nullopt) == 0;
+	if(run_cmd({"iw", "phy", phy_name, "set", "netns", "name", netns}, nullopt) != 0)
+		return false;
+	if(const auto res = netlink_helper::wait_for_iface_appear(iface, netns, 2000); res) {
+		log(LogLevel::ERROR, "move_to_netns: {} not visible in {} after move (phy {}): {}", iface, netns, phy_name, res.message());
+		return false;
+	}
+	return true;
 }
 
 string hw_capabilities::get_iface(const string &ip_address, const optional<string> &netns){
@@ -303,7 +309,7 @@ string get_iface_type(const string &iface, const optional<string> &netns){
 
 void hw_capabilities::set_iface_down(const string &iface, const optional<string> &netns){
 	if(run_cmd({"ip", "link", "set", iface, "down"}, netns) != 0){
-		if(run_cmd({"ip", "link", "show", iface}, netns, false) != 0) return; // interface gone (e.g. USB driver race)
+		if(run_cmd({"ip", "link", "show", iface}, netns, RunPrint::NO_PRINT) != 0) return; // interface gone (e.g. USB driver race)
 		throw run_err("Failed to set '{}' down", iface);
 	}
 	if(const auto res = netlink_helper::wait_for_link_flags(iface, netns, false); res)
@@ -335,7 +341,7 @@ void hw_capabilities::set_wifi_type(const string_view iface, const nl80211_iftyp
 		// del + recreate is required for ath9k_htc (in-place set type corrupts state first)
 		// fall back to set type if del fails (e.g. iface already gone)
 		const string phy = get_phy(string(iface), netns);
-		if(run_cmd({"iw", "dev", iface.data(), "del"}, netns, false) == 0) {
+		if(run_cmd({"iw", "dev", iface.data(), "del"}, netns, RunPrint::NO_PRINT) == 0) {
 			if(run_cmd({"iw", phy, "interface", "add", iface.data(), "type", "__ap"}, netns) != 0)
 				throw run_err("iw {} interface add {} type __ap failed", phy, iface);
 		} else {

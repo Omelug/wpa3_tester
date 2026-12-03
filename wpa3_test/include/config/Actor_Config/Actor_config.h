@@ -7,6 +7,7 @@
 #include <string>
 #include <tins/tins.h>
 #include "actor_keys.h"
+#include "logger/log.h"
 #include "system/hw_info.h"
 #include "system/wifi_channel.h"
 
@@ -87,7 +88,7 @@ public:
 	void real_actor_setup_base_keys(const ActorPtr &real_actor);
 
 	// Interface control
-	int run(const std::vector<std::string> &argv, bool print = true) const;
+	int run(const std::vector<std::string> &argv, RunPrint print = RunPrint::PRINT) const;
 	void disconnect();
 	virtual void cleanup() const;
 	virtual void create_sniff_iface() const;

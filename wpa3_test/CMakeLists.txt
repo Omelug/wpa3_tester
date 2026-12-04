@@ -1,5 +1,4 @@
 cmake_minimum_required(VERSION 3.20)
-project(wpa3_tester)
 
 if (POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)

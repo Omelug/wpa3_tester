@@ -1,7 +1,7 @@
-#include "attacks/mc_mitm/mc_mitm.h"
 #include <tins/tins.h>
 #include <utility>
 #include "attacks/DoS_soft/channel_switch/channel_switch.h"
+#include "attacks/mc_mitm/mc_mitm.h"
 #include "attacks/mc_mitm/wifi_util.h"
 #include "logger/log.h"
 #include "net_parser/dot11_defs.h"
@@ -19,7 +19,7 @@ static uint16_t get_seq_num(const Dot11 &frame) {
 }
 string McMitm::frame_to_str(const Dot11 &frame) {
 	const uint8_t type = frame.type();
-	const uint8_t sub  = frame.subtype();
+	const uint8_t sub = frame.subtype();
 	const auto name = dot11::to_string(type, sub);
 	if(name[0] != '<') {
 		auto s = string(name);
@@ -47,17 +47,16 @@ void McMitm::print_rx(const LogLevel level, const string &prefix, const Dot11 &f
 //TODO keep parsing again?
 void McMitm::display_traffic(const frame_raw_t &raw, const string &prefix, const string &suffix) {
 	const uint16_t rt_len = radiotap::get_rt_len(raw);
-	const size_t hdr = (rt_len >= sizeof(ieee80211_radiotap_header) && raw.size() >= rt_len
-	                    && raw[0] == PKTHDR_RADIOTAP_VERSION) ? rt_len : 0;
+	const size_t hdr =
+		(rt_len >= radiotap::RT_HDR_SIZE && raw.size() >= rt_len && raw[0] == radiotap::VERSION) ? rt_len : 0;
 	if(hdr + dot11::MGMT_HDR_SIZE > raw.size()) return;
-	const uint8_t fc0  = raw[hdr + dot11::FC_OFFSET];
+	const uint8_t fc0 = raw[hdr + dot11::FC_OFFSET];
 	const uint8_t type = (fc0 >> dot11::FC_TYPE_SHIFT) & dot11::FC_TYPE_MASK;
-	const uint8_t sub  = (fc0 >> dot11::FC_SUBTYPE_SHIFT) & dot11::FC_SUBTYPE_MASK;
+	const uint8_t sub = (fc0 >> dot11::FC_SUBTYPE_SHIFT) & dot11::FC_SUBTYPE_MASK;
 	if(type == dot11::TYPE_CTRL) return;
 	const HWAddress<6> addr1(raw.data() + hdr + dot11::ADDR1_OFFSET);
 	const HWAddress<6> addr2(raw.data() + hdr + dot11::ADDR2_OFFSET);
-	const bool is_null = type == dot11::TYPE_DATA
-	    && (sub == dot11::DATA_NULL || sub == dot11::QOS_NULL);
+	const bool is_null = type == dot11::TYPE_DATA && (sub == dot11::DATA_NULL || sub == dot11::QOS_NULL);
 	static constexpr uint8_t snap_eapol[] = { eap::ETHERTYPE_EAPOL_HI, eap::ETHERTYPE_EAPOL_LO };
 	const bool eapol = std::ranges::search(raw, snap_eapol).begin() != raw.end();
 	const EapolMsg eapol_msg = eapol ? get_eapol_msg_num(raw) : EapolMsg::Unknown;
@@ -68,13 +67,12 @@ void McMitm::display_traffic(const frame_raw_t &raw, const string &prefix, const
 		eap = " [" + (it != eapol_msg_labels.end() ? string(it->second) : "EAPOL") + "]";
 	}
 	// SeqCtl: 16-bit LE, bits 15:4 = sequence number
-	const uint16_t seqctl = static_cast<uint16_t>(raw[hdr + dot11::SEQCTL_OFFSET])
-	                      | (static_cast<uint16_t>(raw[hdr + dot11::SEQCTL_OFFSET + 1]) << 8);
+	const uint16_t seqctl = static_cast<uint16_t>(raw[hdr + dot11::SEQCTL_OFFSET]) |
+		(static_cast<uint16_t>(raw[hdr + dot11::SEQCTL_OFFSET + 1]) << 8);
 	const uint16_t seq = seqctl >> dot11::SEQCTL_SEQ_SHIFT;
 	const auto name = dot11::to_string(type, sub);
-	const string frame_str = name[0] != '<'
-	    ? string(name) + "(seq=" + to_string(seq) + ")"
-	    : "Frame(type=" + to_string(type) + ",sub=" + to_string(sub) + ")";
+	const string frame_str = name[0] != '<' ? string(name) + "(seq=" + to_string(seq) + ")"
+											: "Frame(type=" + to_string(type) + ",sub=" + to_string(sub) + ")";
 	log(level, prefix + ": " + addr2.to_string() + " -> " + addr1.to_string() + ": " + frame_str + eap + suffix);
 }
 void McMitm::display_traffic(const PDU &pdu, const string &prefix, const string &suffix) {
@@ -88,9 +86,7 @@ void McMitm::display_traffic(const PDU &pdu, const string &prefix, const string 
 	if(eapol) {
 		const auto raw = const_cast<PDU &>(pdu).serialize();
 		const auto it = eapol_msg_labels.find(get_eapol_msg_num(raw));
-		eap = it != eapol_msg_labels.end()
-			? " [" + string(it->second) + "]"
-			: " [" + eap_description(pdu) + "]";
+		eap = it != eapol_msg_labels.end() ? " [" + string(it->second) + "]" : " [" + eap_description(pdu) + "]";
 	}
 	print_rx(level, prefix, *dot11, eap + suffix);
 }

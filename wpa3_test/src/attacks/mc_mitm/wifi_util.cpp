@@ -1,15 +1,11 @@
 #include "attacks/mc_mitm/wifi_util.h"
-#include "net_parser/channel_defs.h"
-#include "net_parser/dot11_defs.h"
-#include "net_parser/eap_defs.h"
-#include "net_parser/radiotap_defs.h"
 #include <fstream>
-#include <span>
 #include <iomanip>
 #include <linux/nl80211.h>
 #include <net/if.h>
 #include <netlink/genl/ctrl.h>
 #include <netlink/netlink.h>
+#include <span>
 #include <sstream>
 #include "attacks/two_iface/TwoIfaceActive.h"
 #include "config/Actor_Config/actor_keys.h"
@@ -17,6 +13,10 @@
 #include "interrupt.h"
 #include "logger/error_log.h"
 #include "logger/log.h"
+#include "net_parser/channel_defs.h"
+#include "net_parser/dot11_defs.h"
+#include "net_parser/eap_defs.h"
+#include "net_parser/radiotap_defs.h"
 #include "system/hw_capabilities.h"
 #include "system/netlink_guards.h"
 #include "system/netlink_helper.h"
@@ -90,14 +90,18 @@ EapolMsg get_eapol_msg_num(const frame_raw_t &raw, const bool print) {
 	const uint8_t ki_hi = raw[off + eap::EAPOL_KEY_OFF_KI_HI];
 	const uint8_t ki_lo = raw[off + eap::EAPOL_KEY_OFF_KI_LO];
 	const bool key_type = ki_lo & eap::KI_LO_TYPE;
-	const bool key_ack  = ki_lo & eap::KI_LO_ACK;
-	const bool install  = ki_lo & eap::KI_LO_INSTALL;
-	const bool key_mic  = ki_hi & eap::KI_HI_MIC;
-	const bool secure   = ki_hi & eap::KI_HI_SECURE;
+	const bool key_ack = ki_lo & eap::KI_LO_ACK;
+	const bool install = ki_lo & eap::KI_LO_INSTALL;
+	const bool key_mic = ki_hi & eap::KI_HI_MIC;
+	const bool secure = ki_hi & eap::KI_HI_SECURE;
 	if(print) {
 		log(LogLevel::DEBUG,
 			"EAPOL key_info bits: type={} mic={} ack={} install={} secure={}",
-			key_type, key_mic, key_ack, install, secure);
+			key_type,
+			key_mic,
+			key_ack,
+			install,
+			secure);
 	}
 	if(!key_type) {
 		log(LogLevel::DEBUG, "EAPOL: Group Key Handshake frame");
@@ -105,9 +109,9 @@ EapolMsg get_eapol_msg_num(const frame_raw_t &raw, const bool print) {
 	}
 	if(!key_mic && key_ack && !install && !secure) return EapolMsg::Msg1;
 	if(key_mic && !key_ack && !install && !secure) return EapolMsg::Msg2;
-	if(key_mic && key_ack && install && secure)    return EapolMsg::Msg3;
+	if(key_mic && key_ack && install && secure) return EapolMsg::Msg3;
 	// NOLINTNEXTLINE(clang-diagnostic-tautological-overlap-compare)
-	if(key_mic && !key_ack && !install && secure)  return EapolMsg::Msg4;
+	if(key_mic && !key_ack && !install && secure) return EapolMsg::Msg4;
 	return EapolMsg::Unknown;
 }
 string eap_description(const PDU &pdu) {
@@ -126,11 +130,9 @@ string eap_description(const PDU &pdu) {
 	return "EAP code=" + std::to_string(raw[EAP_CODE_OFF]);
 }
 vector<uint8_t> ensure_radiotap(const frame_raw_t &raw) {
-	if(raw.size() < sizeof(ieee80211_radiotap_header))
-		throw run_err("ensure_radiotap: frame too short ({} bytes)", raw.size());
+	if(raw.size() < radiotap::RT_HDR_SIZE) throw run_err("ensure_radiotap: frame too short ({} bytes)", raw.size());
 	const uint16_t rt_len = radiotap::get_rt_len(raw);
-	if(raw[0] == PKTHDR_RADIOTAP_VERSION && rt_len >= sizeof(ieee80211_radiotap_header) && raw.size() >= rt_len)
-		return raw;
+	if(raw[0] == radiotap::VERSION && rt_len >= radiotap::RT_HDR_SIZE && raw.size() >= rt_len) return raw;
 	if(((raw[0] >> dot11::FC_TYPE_SHIFT) & dot11::FC_TYPE_MASK) > dot11::TYPE_DATA)
 		throw run_err("ensure_radiotap: not a valid 802.11 frame, FC=0x{:02x}", raw[0]);
 	vector<uint8_t> result;
@@ -186,7 +188,9 @@ void start_ap(RunStatus &rs, const string &ap_iface, const ActorPtr &base_actor,
 	base_actor->set_wifi_type(NL80211_IFTYPE_MONITOR, {}); //FIXME duplicate?
 	// add AP virtual interface
 	hw_capabilities::run_cmd(
-		{ "iw", "dev", base_actor.get(SK::iface), "interface", "add", ap_iface, "type", "managed" }, netns, RunPrint::PRINT);
+		{ "iw", "dev", base_actor.get(SK::iface), "interface", "add", ap_iface, "type", "managed" },
+		netns,
+		RunPrint::PRINT);
 	if(netlink_helper::wait_for_iface_appear(ap_iface, netns)) throw setup_err("Interface {} did not appear", ap_iface);
 	interruptible_sleep(2000ms); //FIXME not nice , but stable
 	hw_capabilities::set_iface_down(ap_iface, netns);
@@ -222,7 +226,8 @@ void start_ap(RunStatus &rs, const string &ap_iface, const ActorPtr &base_actor,
 	hw_capabilities::set_iface_up(ap_iface, netns);
 	//hw_capabilities::run_cmd({"iw", "dev", ap_iface, "set", "power_save", "off"}, netns); //TODO disable for test ?
 }
-void start_ap_hostapd(RunStatus &rs, const string &ap_iface, const ActorPtr &base_actor, const Channel &channel, optional<HWAddress<6>> bssid) {
+void start_ap_hostapd(RunStatus &rs, const string &ap_iface, const ActorPtr &base_actor, const Channel &channel,
+	optional<HWAddress<6>> bssid) {
 	if(ap_iface.size() >= IFNAMSIZ)
 		throw std::runtime_error("start_ap_hostapd: iface name '" + ap_iface + "' is " +
 			std::to_string(ap_iface.size()) + " chars, exceeds IFNAMSIZ-1=" + std::to_string(IFNAMSIZ - 1));
@@ -259,13 +264,14 @@ void stop_ap(const string &iface, const optional<string> &netns) {
 	log(LogLevel::INFO, "Stopping AP: iw dev {} del", iface);
 	hw_capabilities::run_cmd({ "iw", "dev", iface, "del" }, netns, RunPrint::PRINT);
 }
-bool setup_ack_iface(RunStatus &rs, const ActorPtr &actor, const HWAddress<6> &mac,
-	const Channel &channel, const bool prefer_active,
-	const string &ap_iface, const Dot11Beacon &beacon) {
+bool setup_ack_iface(RunStatus &rs, const ActorPtr &actor, const HWAddress<6> &mac, const Channel &channel,
+	const bool prefer_active, const string &ap_iface, const Dot11Beacon &beacon) {
 	if(prefer_active) {
 		if(const auto needs_active = TwoIfaceActive::find_cache_needs_active(actor)) {
-			if(*needs_active) actor->set(BK::active_monitor, true);
-			else log(LogLevel::INFO, "prefer_active: active monitor works without active_monitor hw flag");
+			if(*needs_active)
+				actor->set(BK::active_monitor, true);
+			else
+				log(LogLevel::INFO, "prefer_active: active monitor works without active_monitor hw flag");
 			// mode change first; some drivers reset MAC on type switch so set MAC after
 			actor->set_monitor_mode(true);
 			actor->set_mac_address(mac);
@@ -288,14 +294,14 @@ bool setup_ack_iface(RunStatus &rs, const ActorPtr &actor, const HWAddress<6> &m
 // Returns raw.size() on error (frame too short or unrecognised).
 static size_t mgmt_ie_start(const frame_raw_t &raw) {
 	const uint16_t rt_len = radiotap::get_rt_len(raw);
-	const size_t hdr = (rt_len >= sizeof(ieee80211_radiotap_header) && raw.size() >= rt_len && raw[0] == PKTHDR_RADIOTAP_VERSION) ? rt_len : 0;
+	const size_t hdr =
+		(rt_len >= radiotap::RT_HDR_SIZE && raw.size() >= rt_len && raw[0] == radiotap::VERSION) ? rt_len : 0;
 	if(hdr >= raw.size()) return raw.size();
 	const uint8_t sub = (raw[hdr] >> dot11::FC_SUBTYPE_SHIFT) & dot11::FC_SUBTYPE_MASK;
-	const size_t fixed =
-		(sub == dot11::MGMT_REASSOC_REQ)                                        ? dot11::REASSOC_REQ_FIXED :
-		(sub == dot11::MGMT_PROBE_RESP || sub == dot11::MGMT_BEACON)            ? dot11::BEACON_FIXED      :
-		(sub == dot11::MGMT_ASSOC_RESP || sub == dot11::MGMT_REASSOC_RESP)      ? dot11::ASSOC_RESP_FIXED  :
-			dot11::ASSOC_REQ_FIXED;
+	const size_t fixed = (sub == dot11::MGMT_REASSOC_REQ)					 ? dot11::REASSOC_REQ_FIXED
+		: (sub == dot11::MGMT_PROBE_RESP || sub == dot11::MGMT_BEACON)		 ? dot11::BEACON_FIXED
+		: (sub == dot11::MGMT_ASSOC_RESP || sub == dot11::MGMT_REASSOC_RESP) ? dot11::ASSOC_RESP_FIXED
+																			 : dot11::ASSOC_REQ_FIXED;
 	return hdr + dot11::MGMT_HDR_SIZE + fixed;
 }
 // return mutable span over the data bytes of the first IE matching tag
@@ -305,8 +311,7 @@ static std::span<uint8_t> find_ie_data(frame_raw_t &raw, const dot11::IE tag) {
 	for(size_t i = ie_start; i + 1 < raw.size();) {
 		const uint8_t ie_len = raw[i + 1];
 		if(i + dot11::IE_HDR_SIZE + ie_len > raw.size()) break;
-		if(raw[i] == static_cast<uint8_t>(tag))
-			return { raw.data() + i + dot11::IE_HDR_SIZE, ie_len };
+		if(raw[i] == static_cast<uint8_t>(tag)) return { raw.data() + i + dot11::IE_HDR_SIZE, ie_len };
 		i += dot11::IE_HDR_SIZE + ie_len;
 	}
 	return {};
@@ -356,21 +361,27 @@ void strip_pmkid_from_rsn_ie(frame_raw_t &raw) {
 			// version+group+pw_count+pw(4n)+akm_count+akm(4n)+caps+pmkid_count
 			size_t off = dot11::RSN_VERSION_SIZE + dot11::RSN_GROUP_SIZE;
 			if(off + dot11::RSN_COUNT_SIZE > ie_len) return;
-			off += dot11::RSN_COUNT_SIZE + (static_cast<uint16_t>(raw[i+dot11::IE_HDR_SIZE+off]) |
-			       (static_cast<uint16_t>(raw[i+dot11::IE_HDR_SIZE+off+1]) << 8)) * dot11::RSN_SUITE_SIZE;
+			off += dot11::RSN_COUNT_SIZE +
+				(static_cast<uint16_t>(raw[i + dot11::IE_HDR_SIZE + off]) |
+					(static_cast<uint16_t>(raw[i + dot11::IE_HDR_SIZE + off + 1]) << 8)) *
+					dot11::RSN_SUITE_SIZE;
 			if(off + dot11::RSN_COUNT_SIZE > ie_len) return;
-			off += dot11::RSN_COUNT_SIZE + (static_cast<uint16_t>(raw[i+dot11::IE_HDR_SIZE+off]) |
-			       (static_cast<uint16_t>(raw[i+dot11::IE_HDR_SIZE+off+1]) << 8)) * dot11::RSN_SUITE_SIZE;
+			off += dot11::RSN_COUNT_SIZE +
+				(static_cast<uint16_t>(raw[i + dot11::IE_HDR_SIZE + off]) |
+					(static_cast<uint16_t>(raw[i + dot11::IE_HDR_SIZE + off + 1]) << 8)) *
+					dot11::RSN_SUITE_SIZE;
 			off += dot11::RSN_CAPS_SIZE;
 			if(off + dot11::RSN_COUNT_SIZE > ie_len) return;
-			const uint16_t pmkid_cnt = static_cast<uint16_t>(raw[i+dot11::IE_HDR_SIZE+off]) |
-			                           static_cast<uint16_t>(raw[i + dot11::IE_HDR_SIZE + off + 1]) << 8;
+			const uint16_t pmkid_cnt = static_cast<uint16_t>(raw[i + dot11::IE_HDR_SIZE + off]) |
+				static_cast<uint16_t>(raw[i + dot11::IE_HDR_SIZE + off + 1]) << 8;
 			if(pmkid_cnt == 0) return;
-			raw[i+dot11::IE_HDR_SIZE+off] = 0; raw[i+dot11::IE_HDR_SIZE+off+1] = 0;
+			raw[i + dot11::IE_HDR_SIZE + off] = 0;
+			raw[i + dot11::IE_HDR_SIZE + off + 1] = 0;
 			const size_t pmkid_bytes = pmkid_cnt * dot11::RSN_PMKID_SIZE;
-			raw.erase(raw.begin() + static_cast<ptrdiff_t>(i+dot11::IE_HDR_SIZE+off+dot11::RSN_COUNT_SIZE),
-			          raw.begin() + static_cast<ptrdiff_t>(i+dot11::IE_HDR_SIZE+off+dot11::RSN_COUNT_SIZE+pmkid_bytes));
-			raw[i+1] = static_cast<uint8_t>(ie_len - pmkid_bytes);
+			raw.erase(raw.begin() + static_cast<ptrdiff_t>(i + dot11::IE_HDR_SIZE + off + dot11::RSN_COUNT_SIZE),
+				raw.begin() +
+					static_cast<ptrdiff_t>(i + dot11::IE_HDR_SIZE + off + dot11::RSN_COUNT_SIZE + pmkid_bytes));
+			raw[i + 1] = static_cast<uint8_t>(ie_len - pmkid_bytes);
 			return;
 		}
 		i += dot11::IE_HDR_SIZE + ie_len;
@@ -380,21 +391,21 @@ void strip_pmkid_from_rsn_ie(frame_raw_t &raw) {
 // works on both directions (STA->AP and AP->STA)
 void strip_power_mgmt_caps(frame_raw_t &raw) {
 	const uint16_t rt_len = radiotap::get_rt_len(raw);
-	const size_t hdr = rt_len >= sizeof(ieee80211_radiotap_header) && raw.size() >= rt_len && raw[0] == PKTHDR_RADIOTAP_VERSION
-		? rt_len : 0;
+	const size_t hdr =
+		rt_len >= radiotap::RT_HDR_SIZE && raw.size() >= rt_len && raw[0] == radiotap::VERSION ? rt_len : 0;
 	// capability information is always the first fixed field in Assoc{Req,Resp} (2 bytes)
 	const size_t cap_off = hdr + dot11::MGMT_HDR_SIZE;
 	if(cap_off + sizeof(uint16_t) <= raw.size())
 		raw[cap_off + 1] &= static_cast<uint8_t>(~static_cast<uint8_t>(dot11::CAP_APSD >> 8)); // clear APSD (B11)
 	const size_t ie_start = mgmt_ie_start(raw);
 	for(size_t i = ie_start; i + 1 < raw.size();) {
-		const uint8_t ie_id  = raw[i];
+		const uint8_t ie_id = raw[i];
 		const uint8_t ie_len = raw[i + 1];
 		if(i + dot11::IE_HDR_SIZE + ie_len > raw.size()) break;
 		// S-APSD: remove TSPEC IE entirely
 		if(ie_id == dot11::IE_TSPEC) {
 			raw.erase(raw.begin() + static_cast<ptrdiff_t>(i),
-			          raw.begin() + static_cast<ptrdiff_t>(i + dot11::IE_HDR_SIZE + ie_len));
+				raw.begin() + static_cast<ptrdiff_t>(i + dot11::IE_HDR_SIZE + ie_len));
 			continue; // i unchanged - now points to next IE
 		}
 		// U-APSD: QoS Capability IE - clear per-AC U-APSD bits
@@ -405,7 +416,7 @@ void strip_power_mgmt_caps(frame_raw_t &raw) {
 		else if(ie_id == dot11::IE_VENDOR_SPECIFIC && ie_len >= dot11::WME_MIN_LEN) {
 			const uint8_t *d = &raw[i + dot11::IE_HDR_SIZE];
 			if(std::equal(dot11::WME_OUI_TYPE.begin(), dot11::WME_OUI_TYPE.end(), d) &&
-			   (d[4] == dot11::WME_SUBTYPE_INFO || d[4] == dot11::WME_SUBTYPE_PARAM)) {
+				(d[4] == dot11::WME_SUBTYPE_INFO || d[4] == dot11::WME_SUBTYPE_PARAM)) {
 				raw[i + dot11::IE_HDR_SIZE + dot11::WME_QOS_INFO_OFF] &=
 					static_cast<uint8_t>(~(dot11::QOS_INFO_UAPSD_AC_MASK | 0x80u));
 			}
@@ -417,7 +428,7 @@ void strip_power_mgmt_caps(frame_raw_t &raw) {
 		}
 		// TWT: clear Requester/Responder bits in HE Capabilities Extended IE
 		else if(ie_id == dot11::IE_EXT_TAG && ie_len >= 2 &&
-		        raw[i + dot11::IE_HDR_SIZE] == static_cast<uint8_t>(dot11::IE_EXT_HE_CAPS)) {
+			raw[i + dot11::IE_HDR_SIZE] == static_cast<uint8_t>(dot11::IE_EXT_HE_CAPS)) {
 			raw[i + dot11::IE_HDR_SIZE + 1] &=
 				static_cast<uint8_t>(~(dot11::HE_MAC_TWT_REQUESTER | dot11::HE_MAC_TWT_RESPONDER));
 		}
@@ -426,7 +437,8 @@ void strip_power_mgmt_caps(frame_raw_t &raw) {
 }
 void rewrite_bssid_in_frame(frame_raw_t &raw, const HWAddress<6> &bssid) {
 	const uint16_t rt_len = radiotap::get_rt_len(raw);
-	const size_t hdr = (rt_len >= sizeof(ieee80211_radiotap_header) && raw.size() >= rt_len && raw[0] == PKTHDR_RADIOTAP_VERSION) ? rt_len : 0;
+	const size_t hdr =
+		(rt_len >= radiotap::RT_HDR_SIZE && raw.size() >= rt_len && raw[0] == radiotap::VERSION) ? rt_len : 0;
 	if(hdr + dot11::ADDR3_END > raw.size()) return;
 	ranges::copy(bssid, raw.begin() + static_cast<ptrdiff_t>(hdr + dot11::ADDR2_OFFSET));
 	ranges::copy(bssid, raw.begin() + static_cast<ptrdiff_t>(hdr + dot11::ADDR3_OFFSET));

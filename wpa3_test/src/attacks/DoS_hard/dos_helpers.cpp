@@ -2,11 +2,7 @@
 #include <logger/error_log.h>
 
 #include "ex_program/external_actors/ExternalConn.h"
-
-extern "C" {
-#include "radiotap.h"
-#include "radiotap_iter.h"
-}
+#include "net_parser/radiotap_defs.h"
 
 #include "logger/log.h"
 
@@ -20,9 +16,10 @@ vector<HWAddress<6>> get_connected_stas(RunStatus &rs) {
 	vector<HWAddress<6>> result;
 
 	const string ap_mac = ap.get(SK::mac);
-	const string out = ap->conn->exec(
-		"iw dev | awk '/Interface/{iface=$2} /type AP/{print iface}' | "
-		"while read i; do iw dev \"$i\" info | grep -qi '" + ap_mac + "' && echo \"$i\" && break; done | "
+	const string out = ap->conn->exec("iw dev | awk '/Interface/{iface=$2} /type AP/{print iface}' | "
+									  "while read i; do iw dev \"$i\" info | grep -qi '" +
+		ap_mac +
+		"' && echo \"$i\" && break; done | "
 		"xargs -r -I{} iw dev {} station dump 2>/dev/null");
 
 	istringstream ss(out);
@@ -40,18 +37,8 @@ vector<HWAddress<6>> get_connected_stas(RunStatus &rs) {
 }
 
 bool check_fcs_present(const frame_raw_t &frame) {
-	ieee80211_radiotap_iterator it{};
-
-	if(ieee80211_radiotap_iterator_init(&it,
-		   reinterpret_cast<ieee80211_radiotap_header *>(const_cast<uint8_t *>(frame.data())),
-		   static_cast<int>(frame.size()),
-		   nullptr) != 0)
-		return false;
-
-	while(ieee80211_radiotap_iterator_next(&it) == 0) {
-		if(it.this_arg_index == IEEE80211_RADIOTAP_FLAGS && it.this_arg != nullptr) return (*it.this_arg & 0x10) != 0;
-	}
-
-	return false;
+	const uint16_t rt_len = radiotap::get_rt_len(frame);
+	const auto field_off = radiotap::flags_offset(frame, rt_len);
+	return field_off && (frame[*field_off] & radiotap::F_FCS);
 }
 }

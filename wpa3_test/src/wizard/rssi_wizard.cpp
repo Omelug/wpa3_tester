@@ -13,7 +13,6 @@
 #include <net/if.h>
 #include <optional>
 #include <pcap.h>
-#include <radiotap.h>
 #include <set>
 #include <string>
 #include <sys/socket.h>
@@ -26,14 +25,11 @@
 #include "config/Actor_Config/Actor_Config_internal.h"
 #include "interrupt.h"
 #include "logger/log.h"
+#include "net_parser/radiotap_defs.h"
 #include "setup/requirement_validation.h"
 #include "system/hw_capabilities.h"
 #include "system/netlink_guards.h"
 #include "wizard/rssi_condition.h"
-
-extern "C" {
-#include <radiotap_iter.h>
-}
 
 using namespace std;
 using namespace wpa3_tester;
@@ -173,14 +169,9 @@ static void transmit_probe(const WifiSender &sender, const string &mac_str, bool
 // ---- RSSI extraction ----
 
 static optional<int8_t> extract_rssi(const frame_raw_t &frame) {
-	ieee80211_radiotap_iterator iter{};
-	auto *hdr = reinterpret_cast<ieee80211_radiotap_header *>(const_cast<uint8_t *>(frame.data()));
-	if(ieee80211_radiotap_iterator_init(&iter, hdr, static_cast<int>(frame.size()), nullptr) != 0) return nullopt;
-	while(ieee80211_radiotap_iterator_next(&iter) == 0) {
-		if(iter.is_radiotap_ns && iter.this_arg_index == IEEE80211_RADIOTAP_DBM_ANTSIGNAL && iter.this_arg)
-			return *reinterpret_cast<const int8_t *>(iter.this_arg);
-	}
-	return nullopt;
+	const auto field_off = radiotap::field_offset(frame, radiotap::get_rt_len(frame), radiotap::DBM_ANTSIGNAL);
+	if(!field_off || *field_off >= frame.size()) return nullopt;
+	return static_cast<int8_t>(frame[*field_off]);
 }
 
 // ---- RSSI cache ----
@@ -348,14 +339,17 @@ static void watcher_loop(NetworkSetup &setup) {
 		for(auto it = setup.adapters.begin(); it != setup.adapters.end();) {
 			const string iface = it->actor.get(SK::iface);
 			const optional<string> netns = it->actor[SK::netns];
-			const bool alive = hw_capabilities::run_cmd({ "ip", "link", "show", iface }, netns, RunPrint::NO_PRINT) == 0;
+			const bool alive =
+				hw_capabilities::run_cmd({ "ip", "link", "show", iface }, netns, RunPrint::NO_PRINT) == 0;
 
 			if(!alive) {
 				log(LogLevel::INFO, "[*] Adapter removed: {} (netns: {})", iface, netns.value_or("-"));
 				it->sniffer->stop();
 				setup.nodes.erase(it->actor.get(SK::mac));
 
-				if(netns.has_value()) { hw_capabilities::run_cmd({ "ip", "netns", "del", *netns }, nullopt, RunPrint::NO_PRINT); }
+				if(netns.has_value()) {
+					hw_capabilities::run_cmd({ "ip", "netns", "del", *netns }, nullopt, RunPrint::NO_PRINT);
+				}
 				it = setup.adapters.erase(it);
 			} else {
 				++it;

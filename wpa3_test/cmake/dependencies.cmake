@@ -1,7 +1,6 @@
 find_package(OpenSSL REQUIRED)
 
 add_library(wpa3_deps INTERFACE)
-target_link_libraries(wpa3_deps INTERFACE radiotap_lib)
 
 # NixOS cross-gcc only knows its own nix-store lib dirs; the Debian Pi sysroot uses FHS paths
 # (usr/lib/aarch64-linux-gnu).  Tell the linker where to search for bare -l<name> flags.
@@ -49,7 +48,6 @@ target_include_directories(wpa3_deps INTERFACE
         ${reproc_SOURCE_DIR}/reproc++/include
         ${LIBNL_INCLUDE_DIRS}
         ${LIBSSH_INCLUDE_DIRS}
-        ${radiotap_SOURCE_DIR}
         ${WIFI_HEADERS_DIR}
         $<IF:$<BOOL:${SYSTEM_BOOST_PFR_INCLUDE}>,${SYSTEM_BOOST_PFR_INCLUDE},${boost_pfr_SOURCE_DIR}/include>
         ${pugixml_SOURCE_DIR}/src

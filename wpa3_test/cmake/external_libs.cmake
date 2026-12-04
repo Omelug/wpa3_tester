@@ -146,12 +146,6 @@ FetchContent_Declare(linux_headers_wifi
         DOWNLOAD_NAME nl80211.h
 )
 
-FetchContent_Declare(
-        radiotap
-        GIT_REPOSITORY https://github.com/radiotap/radiotap-library.git
-        GIT_TAG c21ba1e6fc6cc7723bd02faf000dd6d3d345abfa
-)
-
 FetchContent_Declare(yaml-cpp
         GIT_REPOSITORY https://github.com/jbeder/yaml-cpp.git
         GIT_TAG 0.8.0
@@ -175,24 +169,10 @@ endif ()
 
 set(nlohmann_json_VERSION "3.12.0")
 FetchContent_MakeAvailable(reproc libtins doctest argparse yaml-cpp json
-        json_schema_validator linux_headers_wifi radiotap boost_pfr pugixml)
-
-if (CMAKE_CROSSCOMPILING AND TARGET radiotap_check)
-    set_target_properties(radiotap_check PROPERTIES EXCLUDE_FROM_ALL TRUE)
-endif ()
-
-# Suppress packed member warning from radiotap library
-target_compile_options(radiotap PRIVATE -Wno-address-of-packed-member)
+        json_schema_validator linux_headers_wifi boost_pfr pugixml)
 
 target_compile_options(tins PRIVATE -Wno-deprecated-declarations)
 set_target_properties(tins PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED OFF)
-
-add_library(radiotap_lib STATIC "${radiotap_SOURCE_DIR}/radiotap.c")
-target_include_directories(radiotap_lib PUBLIC ${radiotap_SOURCE_DIR})
-set_source_files_properties("${radiotap_SOURCE_DIR}/radiotap.c" PROPERTIES
-        SKIP_PRECOMPILE_HEADERS ON
-        COMPILE_OPTIONS "-Wno-address-of-packed-member"
-)
 
 add_library(doctest_headers INTERFACE)
 target_include_directories(doctest_headers SYSTEM INTERFACE
@@ -215,4 +195,3 @@ if (NOT LIBSSH_FOUND)
 else ()
     list(APPEND CMAKE_BUILD_RPATH ${LIBSSH_LIBRARY_DIRS})
 endif ()
-

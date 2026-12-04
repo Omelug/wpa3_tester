@@ -5,36 +5,9 @@
 
 namespace wpa3_tester::components {
 
-//TODO test
 bool radiotap_bad_fcs(const frame_raw_t &p, const uint16_t rt_len) {
-	// ieee80211_radiotap_iterator mishandles the 3-word NS_NEXT+Ext present-flags
-	// format produced by FullMAC drivers (e.g. rtw88_8821au), causing bad-FCS frames
-	// to slip through. Parse the Flags field directly instead.
-	if(rt_len < radiotap::RT_HDR_SIZE + sizeof(radiotap::PresentFlags) || p.size() < rt_len) return false;
-
-	// Count present-flags words: follow Ext bit until clear
-	size_t n_words = 0, off = radiotap::RT_HDR_SIZE;
-	while(off + sizeof(radiotap::PresentFlags) <= rt_len) {
-		const uint32_t w = radiotap::read_le32(p.data() + off);
-		++n_words;
-		off += sizeof(radiotap::PresentFlags);
-		if(!(w & radiotap::RT_EXT)) break; // last word
-	}
-
-	// Flags field must be present in the first word
-	const uint32_t first = radiotap::read_le32(p.data() + radiotap::RT_HDR_SIZE);
-	if(!(first & radiotap::RT_FLAGS)) return false;
-
-	// Fields start right after all present-flags words
-	size_t field_off = radiotap::RT_HDR_SIZE + n_words * sizeof(radiotap::PresentFlags);
-
-	// TSFT comes before Flags if present
-	if(first & radiotap::RT_TSFT) {
-		field_off = (field_off + radiotap::RT_TSFT_SIZE - 1) & ~(radiotap::RT_TSFT_SIZE - 1);
-		field_off += radiotap::RT_TSFT_SIZE;
-	}
-
-	return field_off < rt_len && p[field_off] & IEEE80211_RADIOTAP_F_BADFCS;
+	const auto field_off = field_offset(p, rt_len, FLAGS);
+	return field_off && (p[*field_off] & radiotap::F_BADFCS);
 }
 
 std::string eap_description_raw(const frame_raw_t &raw) {

@@ -1,10 +1,10 @@
 #include "attacks//mc_mitm/MonitorSocket.h"
-#include "net_parser/dot11_defs.h"
 #include <memory>
 #include <pcap/pcap.h>
 #include <string>
 #include <sys/poll.h>
 #include <tins/tins.h>
+#include "net_parser/dot11_defs.h"
 
 #include "attacks/mc_mitm/wifi_util.h"
 #include "logger/error_log.h"
@@ -16,7 +16,7 @@ using namespace std;
 using namespace Tins;
 
 namespace wpa3_tester {
-MonitorSocket::MonitorSocket(const string &iface, const optional<string> &netns){
+MonitorSocket::MonitorSocket(const string &iface, const optional<string> &netns) {
 	netlink_helper::NetNSContext ns_guard(netns);
 	sniffer_ = make_unique<Sniffer>(iface, make_sniff_cfg());
 	char errbuf[PCAP_ERRBUF_SIZE];
@@ -78,13 +78,15 @@ void MonitorSocket::send(PDU &pdu, const Channel &, const uint16_t tx_flags) con
 	pcap_inject(sniffer_->get_pcap_handle(), frame_raw.data(), frame_raw.size());
 }
 
-frame_raw_t MonitorSocket::build_inject_frame(
-	const frame_raw_t &frame_raw, const Channel &) {
+frame_raw_t MonitorSocket::build_inject_frame(const frame_raw_t &frame_raw, const Channel &) {
 	const uint16_t init_rt_len = radiotap::get_rt_len(frame_raw);
 	if(!init_rt_len) return {};
 	// guard against malformed it_len when frame is a radiotap capture
-	if(frame_raw[0] == PKTHDR_RADIOTAP_VERSION && init_rt_len >= frame_raw.size()) {
-		log(LogLevel::WARNING, "build_inject_frame: malformed RadioTap rt_len={} >= frame size={}, dropping", init_rt_len, frame_raw.size());
+	if(frame_raw[0] == radiotap::VERSION && init_rt_len >= frame_raw.size()) {
+		log(LogLevel::WARNING,
+			"build_inject_frame: malformed RadioTap rt_len={} >= frame size={}, dropping",
+			init_rt_len,
+			frame_raw.size());
 		return {};
 	}
 
@@ -126,9 +128,9 @@ MonitorSocket::RecvResult MonitorSocket::parse_frame(const frame_raw_t &frame) {
 			const uint8_t fc0 = frame[rt_len];
 			const uint8_t fc1 = frame[rt_len + 1];
 			if((fc0 >> dot11::FC_TYPE_SHIFT & dot11::FC_TYPE_MASK) == dot11::TYPE_DATA) {
-				const bool qos     = (fc0 & 0x80) != 0;
+				const bool qos = (fc0 & 0x80) != 0;
 				const bool has_4addr = (fc1 & 0x03) == 0x03;
-				const size_t hdr  = dot11::MGMT_HDR_SIZE + (qos ? 2u : 0u) + (has_4addr ? 6u : 0u);
+				const size_t hdr = dot11::MGMT_HDR_SIZE + (qos ? 2u : 0u) + (has_4addr ? 6u : 0u);
 				const size_t trunc = rt_len + hdr;
 				if(trunc <= frame.size()) {
 					try {
@@ -139,7 +141,9 @@ MonitorSocket::RecvResult MonitorSocket::parse_frame(const frame_raw_t &frame) {
 							const RadioTap rt2(frame.data(), rt_len);
 							if(rt2.present() & RadioTap::FLAGS && (rt2.flags() & RadioTap::FCS)) strip = 4;
 						} catch(...) {}
-						log(LogLevel::DEBUG, "SNAP/EAPOL inner PDU, type=0x{:02x}", trunc < frame.size() ? frame[trunc + 1] : 0xFF);
+						log(LogLevel::DEBUG,
+							"SNAP/EAPOL inner PDU, type=0x{:02x}",
+							trunc < frame.size() ? frame[trunc + 1] : 0xFF);
 						return { std::move(pdu), vector(frame.begin(), frame.end() - strip) };
 					} catch(...) {
 						log(LogLevel::ERROR, "parse_frame: SNAP/EAPOL inner PDU");
@@ -149,9 +153,7 @@ MonitorSocket::RecvResult MonitorSocket::parse_frame(const frame_raw_t &frame) {
 			}
 		}
 		log(LogLevel::DEBUG, "parse_frame: {}", e.what());
-	} catch(...) {
-		log(LogLevel::DEBUG, "parse_frame: unknown exception");
-	}
+	} catch(...) { log(LogLevel::DEBUG, "parse_frame: unknown exception"); }
 	return {};
 }
 
@@ -206,20 +208,16 @@ uint32_t MonitorSocket::log_drops(const char *tag) const {
 void MonitorSocket::set_filter(const string &bpf) const {
 	if(!sniffer_) throw run_err("set_filter: not supported on remote socket");
 	pcap_t *handle = sniffer_->get_pcap_handle();
-	if (!handle) {
-		throw run_err("set_filter: pcap handle is null or not initialized");
-	}
+	if(!handle) { throw run_err("set_filter: pcap handle is null or not initialized"); }
 
 	const int dlt = pcap_datalink(handle);
-	if (dlt != DLT_IEEE802_11_RADIO) {
-		throw run_err("set_filter: no DLT_IEEE802_11_RADIO (got dlt = {})", dlt);
-	}
+	if(dlt != DLT_IEEE802_11_RADIO) { throw run_err("set_filter: no DLT_IEEE802_11_RADIO (got dlt = {})", dlt); }
 
 	if(!bpf.empty()) {
 		bpf_program prog{};
 		if(pcap_compile(handle, &prog, bpf.c_str(), 1, PCAP_NETMASK_UNKNOWN) != 0) {
-			throw invalid_argument("set_filter: pcap_compile failed (dlt=" + to_string(pcap_datalink(handle)) + "): " +
-			                       pcap_geterr(handle));
+			throw invalid_argument("set_filter: pcap_compile failed (dlt=" + to_string(pcap_datalink(handle)) +
+				"): " + pcap_geterr(handle));
 		}
 		if(prog.bf_len <= 1)
 			log(LogLevel::WARNING, "set_filter: '{}' compiled to {} instruction(s) - DLT mismatch?", bpf, prog.bf_len);
@@ -232,7 +230,7 @@ void MonitorSocket::set_filter(const string &bpf) const {
 SnifferConfiguration MonitorSocket::make_sniff_cfg() {
 	SnifferConfiguration cfg;
 	cfg.set_immediate_mode(true); // deliver each packet immediately, timeout is irrelevant
-	cfg.set_timeout(10); // immediate_mode don't work on really old kernels (< 3.2), for sure //TODO hardocded
+	cfg.set_timeout(10);		  // immediate_mode don't work on really old kernels (< 3.2), for sure //TODO hardocded
 	return cfg;
 }
 
@@ -246,8 +244,8 @@ void MonitorSocket::fill_rx_buf() {
 MonitorSocket::RecvResult MonitorSocket::parse_remote_recv() {
 	// pcap file format: global header followed by packet records
 	// pcap_pkthdr uses struct timeval (16B on 64-bit), so its sizeof != wire format; use explicit constants
-	constexpr size_t PCAP_PKT_HDR    = 16; // wire: ts_sec(4)+ts_usec(4)+caplen(4)+len(4)
-	constexpr size_t PCAP_CAPLEN_OFF =  8; // offset of caplen within wire packet record
+	constexpr size_t PCAP_PKT_HDR = 16;	  // wire: ts_sec(4)+ts_usec(4)+caplen(4)+len(4)
+	constexpr size_t PCAP_CAPLEN_OFF = 8; // offset of caplen within wire packet record
 
 	const uint8_t *buf = rx_buf_.data() + rx_head_;
 	size_t avail = rx_buf_.size() - rx_head_;
@@ -255,8 +253,8 @@ MonitorSocket::RecvResult MonitorSocket::parse_remote_recv() {
 		constexpr size_t PCAP_GLOBAL_HDR = sizeof(pcap_file_header);
 		if(avail < PCAP_GLOBAL_HDR) return {};
 		rx_head_ += PCAP_GLOBAL_HDR;
-		buf      += PCAP_GLOBAL_HDR;
-		avail    -= PCAP_GLOBAL_HDR;
+		buf += PCAP_GLOBAL_HDR;
+		avail -= PCAP_GLOBAL_HDR;
 		pcap_hdr_done_ = true;
 	}
 	if(avail < PCAP_PKT_HDR) return {};

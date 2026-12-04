@@ -15,10 +15,10 @@ namespace wpa3_tester {
 using namespace std;
 using namespace Tins;
 using namespace chrono;
+using radiotap::TX_DEFAULT;
 using radiotap::TX_NOACK;
 using radiotap::TX_NOSEQ;
 using radiotap::TX_ORDER;
-using radiotap::TX_DEFAULT;
 
 // label to identification  in result
 static vector<uint8_t> make_label() {
@@ -31,9 +31,8 @@ static vector<uint8_t> make_label() {
 	return label;
 }
 
-vector<frame_raw_t> hw_capabilities::inject_and_capture(
-	const MonitorSocket &sout, MonitorSocket &sin, PDU &pdu, const Channel &ch, const int count, const int retries,
-	const uint16_t tx_flags) {
+vector<frame_raw_t> hw_capabilities::inject_and_capture(const MonitorSocket &sout, MonitorSocket &sin, PDU &pdu,
+	const Channel &ch, const int count, const int retries, const uint16_t tx_flags) {
 	const auto label = make_label();
 
 	const auto frame = unique_ptr<PDU>(pdu.clone());
@@ -109,7 +108,7 @@ InjectionTestResult hw_capabilities::test_injection_more_fragments(
 	Dot11QoSData p(ref.addr1, ref.addr2);
 	if(ref.from_ds) p.from_ds(1);
 	if(ref.to_ds) p.to_ds(1);
-	p.seq_num(33); //TODO remove magic numbers (but defferent in multiple tests)
+	p.seq_num(33);	  //TODO remove magic numbers (but defferent in multiple tests)
 	p.qos_control(2); //TODO add description
 	p.more_frag(1);
 
@@ -118,8 +117,8 @@ InjectionTestResult hw_capabilities::test_injection_more_fragments(
 }
 
 InjectionTestResult hw_capabilities::test_packet_injection(const MonitorSocket &sout, MonitorSocket &sin, PDU &pdu,
-	const function<bool(const frame_raw_t &)> &test_func, const string &name, const string &msgfail,
-	const Channel &ch, const uint16_t tx_flags) {
+	const function<bool(const frame_raw_t &)> &test_func, const string &name, const string &msgfail, const Channel &ch,
+	const uint16_t tx_flags) {
 	const auto frames = inject_and_capture(sout, sin, pdu, ch, 1, 1, tx_flags);
 	if(frames.empty()) return { name, NOCAPTURE, "no capture" };
 	if(!ranges::all_of(frames, test_func)) return { name, FAIL, msgfail };
@@ -139,15 +138,17 @@ InjectionTestResult hw_capabilities::test_injection_fields(
 	it_test_result result = PASSED;
 	string failed;
 
-	auto run =
-		[&](auto &pdu, const function<bool(const frame_raw_t &)> &fn, const string &name, const string &msg,
-			const uint16_t tx_flags = TX_DEFAULT) {
-			const auto r = test_packet_injection(sout, sin, pdu, fn, name, msg, ch, tx_flags);
-			if(r.result() != PASSED) {
-				if(result == PASSED) result = r.result();
-				failed += name + " ";
-			}
-		};
+	auto run = [&](auto &pdu,
+				   const function<bool(const frame_raw_t &)> &fn,
+				   const string &name,
+				   const string &msg,
+				   const uint16_t tx_flags = TX_DEFAULT) {
+		const auto r = test_packet_injection(sout, sin, pdu, fn, name, msg, ch, tx_flags);
+		if(r.result() != PASSED) {
+			if(result == PASSED) result = r.result();
+			failed += name + " ";
+		}
+	};
 
 	// delivery
 	Dot11Data p1;
@@ -188,7 +189,7 @@ InjectionTestResult hw_capabilities::test_injection_fields(
 		},
 		"frag_num",
 		"fragment number overwritten",
-		 TX_DEFAULT|TX_NOSEQ);
+		TX_DEFAULT | TX_NOSEQ);
 
 	// QoS TID preserved
 	Dot11QoSData p4;
@@ -252,7 +253,7 @@ InjectionTestResult hw_capabilities::test_injection_order(MonitorSocket &sout, M
 
 		sin.recv_loop(steady_clock::now() + milliseconds(2500), [&](auto r) -> bool {
 			if(ranges::search(r.raw, label).empty()) return false;
-			if(r.raw.size() < sizeof(ieee80211_radiotap_header)) return false;
+			if(r.raw.size() < radiotap::RT_HDR_SIZE) return false;
 
 			const RadioTap rt(r.raw.data(), r.raw.size());
 			const auto *q = rt.find_pdu<Dot11QoSData>();

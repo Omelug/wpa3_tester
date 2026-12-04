@@ -24,8 +24,6 @@ inline DirStamp dir_stamp(const std::filesystem::path &dir) {
 	}
 	return s;
 }
-// ponytail: kept for two-source overload compatibility
-inline time_t newest_mtime(const std::filesystem::path &dir) { return dir_stamp(dir).newest; }
 inline DirStamp read_data_stamp(const std::filesystem::path &page_dir) {
 	std::ifstream f(page_dir / ".data_stamp");
 	if(!f) return {};

@@ -97,7 +97,6 @@ void RunStatus::add_actors_by_radio(vector<ActorPtr> &options, const ActorPtr &c
 // return <string radio_name; external_actor >
 vector<ActorPtr> RunStatus::external_wb_options(){
 	vector<ActorPtr> options;
-	//option1: whitebox_host -> whitebox_ip
 	const path conn_table = absolute(
 		root_dir() / "attack_config" / get_global_config().at("actors").at("conn_table").get<string>());
 

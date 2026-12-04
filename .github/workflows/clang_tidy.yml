@@ -27,14 +27,26 @@ jobs:
 
       - name: Run clang-tidy
         run: |
-          CHECKS=$(python3 -c "
-          import yaml, sys
-          for doc in yaml.safe_load_all(open('.clangd')):
-              ct = (doc or {}).get('Diagnostics', {}).get('ClangTidy', {})
-              if 'Checks' in ct:
-                  print(','.join(ct['Checks']))
-                  sys.exit(0)
-          ")
+          CONFIG="$RUNNER_TEMP/clang-tidy.yaml"
+          python3 -c '
+          import sys
+          import yaml
+
+          for doc in yaml.safe_load_all(open(".clangd")):
+              ct = (doc or {}).get("Diagnostics", {}).get("ClangTidy", {})
+              if ct:
+                  config = {
+                      "Checks": ",".join(ct.get("Checks", [])),
+                      "WarningsAsErrors": ct.get("WarningsAsErrors", ""),
+                      "HeaderFilterRegex": ct.get("HeaderFilterRegex", ""),
+                      "CheckOptions": ct.get("CheckOptions", {}),
+                  }
+                  with open(sys.argv[1], "w") as out:
+                      yaml.safe_dump(config, out, sort_keys=False)
+                  break
+          else:
+              raise SystemExit("ClangTidy configuration not found in .clangd")
+          ' "$CONFIG"
 
           # Only C/C++ source files tracked by git
           mapfile -t FILES < <(git ls-files -- '*.cpp' '*.cc' '*.cxx' '*.c')
@@ -49,5 +61,4 @@ jobs:
           print('|'.join(re.escape(line.strip()) for line in sys.stdin if line.strip()))
           ")
 
-          REPO_ROOT=$(git rev-parse --show-toplevel)
-          run-clang-tidy-18 -p build -j$(nproc) -checks="$CHECKS" -header-filter="$REPO_ROOT/(wpa3_test|result_overview|tests|tests_manual)/" "$FILTER"
+          run-clang-tidy-18 -p build -j$(nproc) -config-file="$CONFIG" "$FILTER"

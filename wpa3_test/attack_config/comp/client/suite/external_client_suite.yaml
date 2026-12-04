@@ -1,7 +1,13 @@
 config_type: test_suite
 vars:
-  client_name: [ nixos_L15_PCI_internal , kali_T580_PCI ]
-  client_mac: [ "f0:a6:54:d0:ff:ed" , "30:24:32:f7:83:48" ]
+  client_name: [ 
+    nixos_L15_PCI_internal ,
+    kali_T580_PCI
+  ]
+  client_mac: [
+    "f0:a6:54:d0:ff:ed" , 
+    "30:24:32:f7:83:48" 
+  ]
 name: external_client_suite
 tests:
   csa_ex:

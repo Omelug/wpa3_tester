@@ -84,8 +84,14 @@ void Actor_config::set_channel(const Channel &ch) const{
 }
 
 void Actor_config::set_mon_channel(const Channel &ch) const{
-	set_iface_down();
-	hw_capabilities::set_channel(get_mon_iface(), ch, (*this)[SK::netns]);
+	const bool separate_sniff_iface = get_or(BK::sniff_iface, false);
+	const string target = separate_sniff_iface ? get_mon_iface() : get(SK::iface);
+	if(separate_sniff_iface){
+		set_iface_down();
+	}else {
+		set_iface_up();
+	}
+	hw_capabilities::set_channel(target, ch, (*this)[SK::netns]);
 }
 
 //------------------ get status info functions

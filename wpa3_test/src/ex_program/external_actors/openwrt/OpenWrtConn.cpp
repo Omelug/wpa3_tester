@@ -451,13 +451,20 @@ void OpenWrtConn::setup_ap(const RunStatus &rs, ActorPtr &actor){
 			cmds.push_back(format("set wireless.{}.{}={}", section, key, value));
 		}
 	}
-	cmds.push_back("commit wireless");
+	cmds.emplace_back("commit wireless");
 	int ret = 0;
 	const string commit_out = uci_batch(cmds, false, &ret);
 	if(ret != 0) log(LogLevel::WARNING, "setup_ap uci batch failed (rc={}): {}", ret, commit_out);
 	ret = 0;
 	exec("wifi reload 2>&1", false, &ret);
 	if(ret != 0) log(LogLevel::WARNING, "wifi reload returned non-zero ({}) after setup_ap - AP may not be configured correctly", ret);
+
+	const string current_iface = wait_for_ifname(section);
+	if(current_iface != wifi_iface){
+		log(LogLevel::INFO, "OpenWrt AP interface changed after reload: {} -> {}", wifi_iface, current_iface);
+		actor->set(SK::iface, current_iface);
+		actor->set(SK::mac, get_mac_address(current_iface));
+	}
 
 	const string actor_name = actor.get(SK::actor_name);
 	auto try_download = [&](const path &remote, const path &local){
@@ -470,7 +477,7 @@ void OpenWrtConn::setup_ap(const RunStatus &rs, ActorPtr &actor){
 		}
 	};
 
-	try_download("/var/run/hostapd-" + actor.get(SK::iface) + ".conf",
+	try_download("/var/run/hostapd-" + current_iface + ".conf",
 				 rs.run_folder() / (actor_name + "_hostapd.conf"));
 	try_download("/etc/config/wireless",
 				 rs.run_folder() / (actor_name + "_wireless_uci.conf"));

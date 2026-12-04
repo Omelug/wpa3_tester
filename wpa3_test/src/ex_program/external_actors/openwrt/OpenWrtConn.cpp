@@ -333,19 +333,59 @@ void OpenWrtConn::set_managed_mode(const string &iface) const{
 }
 
 auto OpenWrtConn::set_ip(const string &iface, const string &ip_addr) const->void{
-	int rc;
-	const string master = exec("ip link show dev " + iface + " 2>/dev/null", false, &rc);
+	int rc = 0;
+	const string link_info = exec("ip link show dev " + iface + " 2>/dev/null", false, &rc, true);
+	if(rc != 0) throw ex_conn_err("Cannot find OpenWrt interface {}: {}", iface, link_info);
+
 	string target = iface;
-	if(rc == 0){
-		const auto pos = master.find("master ");
-		if(pos != string::npos){
-			target = master.substr(pos + 7);
-			target = target.substr(0, target.find_first_of(" \t\n\r"));
+	const auto master_pos = link_info.find("master ");
+	if(master_pos != string::npos){
+		target = link_info.substr(master_pos + 7);
+		target = target.substr(0, target.find_first_of(" \t\n\r"));
+	}
+
+	const string addresses = exec("ip -o -4 addr show", false, &rc, true);
+	if(rc != 0) throw ex_conn_err("Cannot inspect OpenWrt IPv4 addresses: {}", addresses);
+
+	vector<pair<string, string>> stale_addresses;
+	istringstream address_lines(addresses);
+	string line;
+	while(getline(address_lines, line)){
+		istringstream fields(line);
+		string index, device, family, cidr;
+		if(!(fields >> index >> device >> family >> cidr) || family != "inet") continue;
+		const auto slash = cidr.find('/');
+		if(cidr.substr(0, slash) == ip_addr) stale_addresses.emplace_back(device, cidr);
+	}
+
+	for(const auto &[device, cidr] : stale_addresses){
+		const string removed = exec("ip addr del " + cidr + " dev " + device, false, &rc, true);
+		if(rc != 0)
+			throw ex_conn_err("Failed to remove stale test address {} from {}: {}", cidr, device, removed);
+		if(device != target)
+			log(LogLevel::INFO, "Removed stale test address {} from {}", cidr, device);
+	}
+
+	const string configured = exec("ip addr replace " + ip_addr + "/24 dev " + target, false, &rc, true);
+	if(rc != 0)
+		throw ex_conn_err("Failed to configure test address {}/24 on {}: {}", ip_addr, target, configured);
+
+	const string verified = exec("ip -o -4 addr show dev " + target, false, &rc, true);
+	if(rc != 0) throw ex_conn_err("Cannot verify IPv4 address on {}: {}", target, verified);
+	istringstream verified_lines(verified);
+	bool address_found = false;
+	while(getline(verified_lines, line)){
+		istringstream fields(line);
+		string index, device, family, cidr;
+		if(fields >> index >> device >> family >> cidr; family == "inet" && cidr == ip_addr + "/24"){
+			address_found = true;
+			break;
 		}
 	}
-	//TODO hardcoded mask
-	exec("ip addr del " + ip_addr + "/24 dev " + target + " 2>/dev/null; ip addr add " + ip_addr + "/24 dev " + target);
-	log(LogLevel::INFO, "set_ip: added {}/24 to {} (master of {})", ip_addr, target, iface);
+	if(!address_found)
+		throw ex_conn_err("OpenWrt did not retain test address {}/24 on {}: {}", ip_addr, target, verified);
+
+	log(LogLevel::INFO, "set_ip: configured and verified {}/24 on {} (master of {})", ip_addr, target, iface);
 }
 
 string OpenWrtConn::get_radio(const string &iface) const{

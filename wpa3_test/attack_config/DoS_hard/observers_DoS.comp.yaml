@@ -30,7 +30,7 @@ observers:
     actor: ap
     program: tcpdump
     program_config:
-      filter: "udp port 5201"
+      filter: "tcp port 5201"
   ap_resources:
     actor: ap
     program: resource_checker

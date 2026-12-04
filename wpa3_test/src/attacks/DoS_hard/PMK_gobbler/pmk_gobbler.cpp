@@ -84,8 +84,8 @@ pair<ACMCookie, int> trigger_acm(const string &iface, const string &sniff_iface,
 			milliseconds(acm_pause_millisec),
 			[&](const frame_raw_t &res_frame) -> optional<ACMCookie> {
 				if(const auto sae = sae_helper::parse_sae_commit(res_frame)) {
-					const uint16_t rt_len = res_frame.size() >= 4u
-						? static_cast<uint16_t>(res_frame[2] | (res_frame[3] << 8)) : 0;
+					const uint16_t rt_len =
+						res_frame.size() >= 4u ? static_cast<uint16_t>(res_frame[2] | (res_frame[3] << 8)) : 0;
 					if(res_frame.size() >= static_cast<size_t>(rt_len) + 16u) {
 						const HWAddress<6> from(res_frame.data() + rt_len + 10);
 						if(++any_frames <= 3)

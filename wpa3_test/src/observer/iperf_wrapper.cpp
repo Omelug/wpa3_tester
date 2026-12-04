@@ -8,10 +8,13 @@
 #include "visual/result_helper.h"
 
 #include <cassert>
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <optional>
+#include <thread>
+#include <utility>
 
 namespace wpa3_tester::observer {
 using namespace std;
@@ -162,6 +165,73 @@ static void kill_iperf3_port(const RunStatus &rs, const string &actor_name) {
 void start_iperf3(RunStatus &rs, const string &actor_name, const string &src_name, const string &dst_name) {
 	kill_iperf3_port(rs, src_name);
 	rs.process_manager.stop(actor_name);
+	const string src_ip = rs.config().at("actors").at(src_name).at("ip_addr").get<string>();
+	const string dst_ip = rs.config().at("actors").at(dst_name).at("ip_addr").get<string>();
+	optional<string> netns;
+	const auto &src_config = rs.config().at("actors").at(src_name);
+	if(src_config.contains("netns") && src_config.at("netns").is_string())
+		netns = src_config.at("netns").get<string>();
+	const string iface = rs.get_actor(src_name).get(SK::iface);
+	log(LogLevel::INFO,
+		"Starting iperf3 baseline: {} {} ({}) -> {} ({})",
+		src_name,
+		iface,
+		src_ip,
+		dst_name,
+		dst_ip);
+	for(const auto &[label, command]: vector<pair<string, vector<string>>>{
+			{ "interface addresses", { "ip", "-4", "addr", "show", "dev", iface } },
+			{ "route to server", { "ip", "route", "get", dst_ip } },
+			{ "neighbor entry for server", { "ip", "neigh", "show", "to", dst_ip } },
+		}) {
+		const string output = hw_capabilities::run_cmd_output(command, netns);
+		log(LogLevel::INFO,
+			"iperf3 diagnostic {} ({}): {}",
+			label,
+			src_name,
+			output.empty() ? "<no output>" : output);
+	}
+
+	vector<string> probe = {};
+	add_nets_header(rs, probe, src_name);
+	probe.insert(probe.end(),
+		{ program_name, "-B", src_ip, "-c", dst_ip, "--bidir", "-b", "10M", "-t", "1", "--connect-timeout", "1000" });
+	constexpr int probe_attempts = 10;
+	int probe_status = -1;
+	for(int attempt = 1; attempt <= probe_attempts; ++attempt) {
+		probe_status = hw_capabilities::run_cmd(probe, nullopt, RunPrint::NO_PRINT);
+		if(probe_status == 0) {
+			log(LogLevel::INFO, "iperf3 connectivity to {} verified", dst_ip);
+			break;
+		}
+		log(LogLevel::WARNING,
+			"iperf3 connectivity attempt {}/{} to {} failed (exit {})",
+			attempt,
+			probe_attempts,
+			dst_ip,
+			probe_status);
+		if(attempt < probe_attempts) this_thread::sleep_for(chrono::seconds(1));
+	}
+	if(probe_status != 0) {
+		for(const auto &[label, command]: vector<pair<string, vector<string>>>{
+				{ "addresses", { "ip", "-4", "addr", "show", "dev", iface } },
+				{ "route", { "ip", "route", "get", dst_ip } },
+				{ "neighbor", { "ip", "neigh", "show", "to", dst_ip } },
+			}) {
+			const string output = hw_capabilities::run_cmd_output(command, netns);
+			log(LogLevel::ERROR,
+				"iperf3 diagnostic {} ({}): {}",
+				label,
+				src_name,
+				output.empty() ? "<no output>" : output);
+		}
+		throw run_err("iperf3 connectivity probe failed from {} to {} after {} attempts (last exit {})",
+			src_ip,
+			dst_ip,
+			probe_attempts,
+			probe_status);
+	}
+
 	vector<string> command = {};
 	add_nets_header(rs, command, src_name);
 	command.insert(command.end(),
@@ -171,9 +241,9 @@ void start_iperf3(RunStatus &rs, const string &actor_name, const string &src_nam
 			"-eL", // disable buffering for immediate output
 			program_name,
 			"-B",
-			rs.config().at("actors").at(src_name).at("ip_addr"),
+			src_ip,
 			"-c",
-			rs.config().at("actors").at(dst_name).at("ip_addr"),
+			dst_ip,
 			//"-u", //UDP, but TCP is needed for tests
 			"--bidir",
 			"-b",

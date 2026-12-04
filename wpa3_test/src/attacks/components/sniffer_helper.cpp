@@ -6,7 +6,7 @@
 namespace wpa3_tester::components {
 
 bool radiotap_bad_fcs(const frame_raw_t &p, const uint16_t rt_len) {
-	const auto field_off = field_offset(p, rt_len, FLAGS);
+	const auto field_off = radiotap::field_offset(p, rt_len, radiotap::FLAGS);
 	return field_off && (p[*field_off] & radiotap::F_BADFCS);
 }
 

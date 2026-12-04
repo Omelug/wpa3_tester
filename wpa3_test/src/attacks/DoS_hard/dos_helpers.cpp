@@ -38,7 +38,7 @@ vector<HWAddress<6>> get_connected_stas(RunStatus &rs) {
 
 bool check_fcs_present(const frame_raw_t &frame) {
 	const uint16_t rt_len = radiotap::get_rt_len(frame);
-	const auto field_off = radiotap::flags_offset(frame, rt_len);
+	const auto field_off = radiotap::field_offset(frame, rt_len, radiotap::FLAGS);
 	return field_off && (frame[*field_off] & radiotap::F_FCS);
 }
 }

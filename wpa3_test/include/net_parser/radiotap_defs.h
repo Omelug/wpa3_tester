@@ -181,10 +181,6 @@ inline std::optional<size_t> field_offset(
 	return std::nullopt;
 }
 
-inline std::optional<size_t> flags_offset(const std::vector<uint8_t> &raw, const size_t rt_len) {
-	return field_offset(raw, rt_len, FLAGS);
-}
-
 // Returns the radiotap header length from raw frame bytes (little-endian it_len at offset 2).
 // Returns 0 if raw is too short to hold a radiotap header.
 inline uint16_t get_rt_len(const std::vector<uint8_t> &raw) {

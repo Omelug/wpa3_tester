@@ -107,25 +107,48 @@ void run_attack(RunStatus &rs) {
 	// ----- channel switch timing -----
 	{
 		using namespace chrono;
+		const string mon_iface = scanner.get_mon_iface();
 		Channel from_ch{ 11, WifiBand::BAND_2_4, nullopt };
 		Channel test_ch{ 6, WifiBand::BAND_2_4, nullopt };
-		// pre-switch so we're guaranteed to measure a real transition
-		if(!netlink_helper::set_channel_nl(iface, netns, from_ch)) { log(LogLevel::ERROR, "set_channel_nl failed"); }
-		if(auto ec = netlink_helper::wait_for_channel(iface, netns, from_ch)) {
-			result["channel_switch"]["ok"] = !ec;
-			result["channel_switch"]["error"] = "wait_for_channel error: " + ec.message();
+		const bool was_up = netlink_helper::iface_is_up(iface, netns);
+		try {
+			// isolate the monitor VIF from the active managed VIF while tuning the shared PHY
+			scanner->set_iface_down();
+			scanner->create_sniff_iface();
+			scanner->up_sniff_iface();
+			const auto set_and_wait = [&](const Channel &ch) {
+				if(const auto ec = netlink_helper::set_channel_nl(mon_iface, netns, ch)) return ec;
+				return netlink_helper::wait_for_channel(mon_iface, netns, ch);
+			};
+			if(auto ec = set_and_wait(from_ch)) {
+				result["channel_switch"]["ok"] = false;
+				result["channel_switch"]["error"] = "pre-switch failed: " + ec.message();
+			} else {
+				const auto t0 = steady_clock::now();
+				ec = set_and_wait(test_ch);
+				result["channel_switch"]["us"] = duration_cast<microseconds>(steady_clock::now() - t0).count();
+				result["channel_switch"]["ok"] = !ec;
+				if(ec) result["channel_switch"]["error"] = ec.message();
+			}
+		} catch(const exception &e) {
+			result["channel_switch"]["ok"] = false;
+			result["channel_switch"]["error"] = e.what();
 		}
-		const auto t0 = steady_clock::now();
-		const auto ec = netlink_helper::set_channel_nl(iface, netns, test_ch);
-		if(!ec) {
-			if(!netlink_helper::wait_for_channel(iface, netns, test_ch)) {
-				log(LogLevel::ERROR, "wait_for_channel failed");
+		try {
+			hw_capabilities::run_cmd({ "iw", "dev", mon_iface, "del" }, netns, RunPrint::NO_PRINT);
+		} catch(const exception &e) {
+			log(LogLevel::WARNING, "channel switch cleanup for {} failed: {}", mon_iface, e.what());
+		}
+		if(was_up) {
+			try {
+				scanner->set_iface_up();
+			} catch(const exception &e) {
+				log(LogLevel::ERROR,
+					"Failed to restore scanner interface {} after channel switch: {}",
+					iface,
+					e.what());
 			}
 		}
-		const auto us = duration_cast<microseconds>(steady_clock::now() - t0).count();
-		result["channel_switch"]["ok"] = !ec;
-		result["channel_switch"]["us"] = us;
-		if(ec) result["channel_switch"]["error"] = ec.message();
 	}
 	// ----- netns round-trip timing (move + wait via nl, then delete + wait for return) -----
 	try {
@@ -156,7 +179,23 @@ void run_attack(RunStatus &rs) {
 		try { hw_capabilities::run_cmd({ "iw", "dev", scanner.get_mon_iface(), "del" }, netns); } catch(...) {}
 	}
 	// ----- start_ap (iw) timing -----
-	const string ap_bench = iface + "_bench";
+	const string ap_bench = scanner.get_mon_iface();
+	const bool ap_restore_iface_up = netlink_helper::iface_is_up(iface, netns);
+	const auto cleanup_ap_bench = [&] {
+		rs.process_manager.stop(ap_bench + "_start");
+		rs.process_manager.stop(ap_bench + "_hostapd");
+		try {
+			hw_capabilities::run_cmd({ "iw", "dev", ap_bench, "del" }, netns, RunPrint::NO_PRINT);
+		} catch(const exception &e) {
+			log(LogLevel::WARNING, "AP benchmark interface cleanup for {} failed: {}", ap_bench, e.what());
+		}
+		try {
+			scanner->set_managed_mode();
+			if(ap_restore_iface_up) scanner->set_iface_up();
+		} catch(const exception &e) {
+			log(LogLevel::ERROR, "Failed to restore scanner interface {} after AP benchmark: {}", iface, e.what());
+		}
+	};
 	try {
 		using namespace chrono;
 		Channel bench_ch{ 6, WifiBand::BAND_2_4, nullopt };
@@ -172,13 +211,12 @@ void run_attack(RunStatus &rs) {
 		start_ap(rs, ap_bench, scanner, bench_ch, bench_beacon, bench_mac, 100, 1);
 		result["start_ap_iw"]["ok"] = true;
 		result["start_ap_iw"]["ms"] = duration_cast<milliseconds>(steady_clock::now() - t0).count();
-		stop_ap(ap_bench, netns);
-		hw_capabilities::run_cmd({ "iw", "dev", ap_bench, "del" }, netns);
-	} catch(...) {
+	} catch(const exception &e) {
 		result["start_ap_iw"]["ok"] = false;
-		try { stop_ap(ap_bench, netns); } catch(...) {}
-		try { hw_capabilities::run_cmd({ "iw", "dev", ap_bench, "del" }, netns); } catch(...) {}
+		result["start_ap_iw"]["error"] = e.what();
+		log(LogLevel::ERROR, "start_ap (iw) benchmark failed: {}", e.what());
 	}
+	cleanup_ap_bench();
 	// ----- start_ap_hostapd timing -----
 	try {
 		using namespace chrono;
@@ -187,13 +225,12 @@ void run_attack(RunStatus &rs) {
 		start_ap_hostapd(rs, ap_bench, scanner, bench_ch, nullopt);
 		result["start_ap_hostapd"]["ok"] = true;
 		result["start_ap_hostapd"]["ms"] = duration_cast<milliseconds>(steady_clock::now() - t0).count();
-		rs.process_manager.stop(ap_bench + "_hostapd");
-		hw_capabilities::run_cmd({ "iw", "dev", ap_bench, "del" }, netns);
-	} catch(...) {
+	} catch(const exception &e) {
 		result["start_ap_hostapd"]["ok"] = false;
-		try { rs.process_manager.stop(ap_bench + "_hostapd"); } catch(...) {}
-		try { hw_capabilities::run_cmd({ "iw", "dev", ap_bench, "del" }, netns); } catch(...) {}
+		result["start_ap_hostapd"]["error"] = e.what();
+		log(LogLevel::ERROR, "start_ap (hostapd) benchmark failed: {}", e.what());
 	}
+	cleanup_ap_bench();
 	// ----- BPF filter test -----
 	test_bpf_filter(scanner, netns, result);
 	rs.save_result(result);

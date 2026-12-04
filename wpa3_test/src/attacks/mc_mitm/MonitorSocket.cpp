@@ -218,14 +218,15 @@ void MonitorSocket::set_filter(const string &bpf) const {
 	if(!bpf.empty()) {
 		bpf_program prog{};
 		if(pcap_compile(handle, &prog, bpf.c_str(), 1, PCAP_NETMASK_UNKNOWN) != 0) {
-			throw run_err("set_filter: pcap_compile failed (dlt={}): {}", pcap_datalink(handle), pcap_geterr(handle));
+			throw invalid_argument("set_filter: pcap_compile failed (dlt=" + to_string(pcap_datalink(handle)) + "): " +
+			                       pcap_geterr(handle));
 		}
 		if(prog.bf_len <= 1)
 			log(LogLevel::WARNING, "set_filter: '{}' compiled to {} instruction(s) - DLT mismatch?", bpf, prog.bf_len);
 		pcap_freecode(&prog);
 	}
 
-	if(!sniffer_->set_filter(bpf))  throw run_err("set_filter: compilation error");
+	if(!sniffer_->set_filter(bpf)) throw invalid_argument("set_filter: compilation error");
 }
 
 SnifferConfiguration MonitorSocket::make_sniff_cfg() {

@@ -47,6 +47,12 @@ table {
     width: 100%;
 }
 
+.table-scroll {
+    width: 100%;
+    overflow-x: auto;
+    padding-bottom: 16px;
+}
+
 th, td {
     border: 1px solid #cbd5e0;
     padding: 8px 12px;

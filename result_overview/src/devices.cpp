@@ -344,6 +344,7 @@ static void emit_section(HtmlGuard &f, const vector<DeviceInfo> &devices,
 		f << "<p>No devices recorded. Run " << t_name << "</p>";
 		return;
 	}
+	f << "<div class=\"table-scroll\">";
 	#define COL(h, expr) col(h, [&]([[maybe_unused]] const DeviceInfo &d){ f << (expr); })
 	HtmlPathTable(f, rows, t_name).build([&](auto col){
 		col("MAC", [&](const DeviceInfo &d){
@@ -374,6 +375,7 @@ static void emit_section(HtmlGuard &f, const vector<DeviceInfo> &devices,
 		COL("SAE",         d.caps.WPA3_SAE);
 		COL("OWE",         d.caps.OWE);
 	})->render();
+	f << "</div>";
 #undef COL
 }
 void generate_devices(const path &output_dir, const path &data_dir){

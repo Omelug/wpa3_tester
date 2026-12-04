@@ -11,6 +11,7 @@
 
 #include "overview/html_guard.h"
 #include "system/utils.h"
+#include "visual/DoS_hard/no_connect/no_connect_entry.h"
 #include "visual/DoS_hard/sae_dos/sae_dos_entry.h"
 #include "visual/DoS_soft/bl0ck/bl0ck_test_suites.h"
 #include "visual/DoS_soft/channel_switch/channel_switch_rogueAP.h"
@@ -54,9 +55,9 @@ static const std::vector<std::pair<std::string, RenderFunc>> registry = {
 	{ "memory_omnivore", make_renderer<sae_dos::SaeDosFolderEntry>() },
 	{ "pmk_gobbler", make_renderer<sae_dos::SaeDosFolderEntry>() },
 	{ "sae_dos_wrapper", make_renderer<sae_dos::SaeDosFolderEntry>() },
-	{ "peer_deceiver", make_renderer<sae_dos::SaeDosFolderEntry>() },
-	{ "bad_token", make_renderer<sae_dos::SaeDosFolderEntry>() },
-	{ "ghost_attack", make_renderer<sae_dos::SaeDosFolderEntry>() },
+	{ "peer_deceiver", make_renderer<no_connect::NoConnectEntry>() },
+	{ "bad_token", make_renderer<no_connect::NoConnectEntry>() },
+	{ "ghost_attack", make_renderer<no_connect::NoConnectEntry>() },
 };
 
 static size_t registry_index(const string &mod) {

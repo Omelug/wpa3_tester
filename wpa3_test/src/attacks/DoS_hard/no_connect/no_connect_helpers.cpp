@@ -9,13 +9,32 @@
 #include "attacks/components/sniffer_helper.h"
 #include "ex_program/hostapd/hostapd_helper.h"
 #include "interrupt.h"
+#include "logger/error_log.h"
 #include "logger/log.h"
 #include "observer/graph/graph_elements.h"
 #include "observer/resource_checker.h"
 using namespace std;
 using namespace chrono;
 namespace wpa3_tester::no_connect {
+
+void setup_or_prompt_client(RunStatus &rs, const ActorPtr &client, const ActorPtr &ap) {
+	if(client->is(SK::source, "external")) {
+		if(ap->is(SK::source, "internal")) {
+			log(LogLevel::INFO,
+				"Connect external client to AP - ssid='{}' password='{}'",
+				hostapd::get_ssid(rs, "ap"),
+				hostapd::get_password(rs, "ap"));
+		} else {
+			log(LogLevel::INFO, "Connect the external client to the AP manually before the attack");
+		}
+		return;
+	}
+	if(!client->is_WB()) throw setup_err("No-connect attacks require an internal, simulation, or external client");
+	components::setup_STA(rs, "client");
+}
+
 void run_attack(RunStatus &rs, const string &filter, const string &log_msg, InjectFn inject_fn) {
+	const ActorPtr client = rs.get_actor("client");
 	const auto &att_cfg   = rs.config().at("attack_config");
 	const int attack_time = att_cfg.at("attack_time_sec").get<int>();
 	const ActorPtr attacker = rs.get_actor("attacker");
@@ -40,17 +59,7 @@ void run_attack(RunStatus &rs, const string &filter, const string &log_msg, Inje
 	interruptible_sleep(seconds(att_cfg.at("sleep_before_sec")));
 	rs.process_manager.write_log_all(ATTACK_START_tag);
 	log(LogLevel::INFO, "{} on {}", log_msg, mon_iface);
-	const ActorPtr client = rs.get_actor("client");
-	if(client->is_WB()) {
-		components::setup_STA(rs, "client");
-	} else if(client->is(SK::source, "external") && ap->is(SK::source, "internal")) {
-		log(LogLevel::INFO,
-			"Connect external client to AP - ssid='{}' password='{}'",
-			hostapd::get_ssid(rs, "ap"),
-			hostapd::get_password(rs, "ap"));
-	} else {
-		throw setup_err("Cannot start client connection for source '" + client.get(SK::source) + "'");
-	}
+	setup_or_prompt_client(rs, client, ap);
 	const auto end_time = steady_clock::now() + seconds(attack_time);
 	while(steady_clock::now() < end_time) {
 		const auto remaining_ms = duration_cast<milliseconds>(end_time - steady_clock::now()).count();
@@ -71,6 +80,7 @@ void run_attack(RunStatus &rs, const string &filter, const string &log_msg, Inje
 	ap->disconnect();
 }
 int run_flood_attack(RunStatus &rs, const string &log_msg, FloodFrameFn make_frame) {
+	const ActorPtr client = rs.get_actor("client");
 	const auto &att_cfg   = rs.config().at("attack_config");
 	const int attack_time = att_cfg.at("attack_time_sec").get<int>();
 	const int burst_size  = att_cfg.at("burst_size").get<int>();
@@ -85,7 +95,7 @@ int run_flood_attack(RunStatus &rs, const string &log_msg, FloodFrameFn make_fra
 	interruptible_sleep(seconds(att_cfg.at("sleep_before_sec")));
 	rs.process_manager.write_log_all(ATTACK_START_tag);
 	log(LogLevel::INFO, "{} on {}", log_msg, mon_iface);
-	components::setup_STA(rs, "client");
+	setup_or_prompt_client(rs, client, ap);
 
 	auto bytes = make_frame();
 	// Sequence Control is at rt_len+22 (FC+Dur+Addr1+Addr2+Addr3).

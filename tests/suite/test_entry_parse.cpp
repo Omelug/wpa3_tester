@@ -7,6 +7,7 @@
 #include "default.h"
 #include "root_dir_helper.h"
 
+#include "visual/DoS_hard/no_connect/no_connect_entry.h"
 #include "visual/DoS_hard/sae_dos/sae_dos_entry.h"
 #include "visual/DoS_soft/bl0ck/bl0ck_test_suites.h"
 #include "visual/DoS_soft/malformed_eapol1/malformed_eapol1_suite.h"
@@ -76,6 +77,15 @@ TEST_CASE("SaeDosFolderEntry::parse - detects existing png") {
 	ofstream(png) << "";
 	const auto e = visual::sae_dos::SaeDosFolderEntry::parse(d);
 	CHECK_EQ(e.ap_res_png, png);
+}
+
+TEST_CASE("NoConnectEntry::parse - reads client_connected") {
+	const auto d = setup_dir("no_connect_client_connected");
+	write_result(d, {{"client_connected", true}});
+	const auto e = visual::no_connect::NoConnectEntry::parse(d);
+	CHECK_EQ(e.name, d.filename().string());
+	REQUIRE(e.client_connected.has_value());
+	CHECK_EQ(e.client_connected.value(), true);
 }
 
 TEST_CASE("ApInfoWpa3TestEntry::parse - no result.json returns empty strings") {
@@ -299,4 +309,3 @@ TEST_CASE("MalformedEapol1TestEntry::parse - reads drivers and disconnect_count"
 	REQUIRE(e.rogue_ap_connected.has_value());
 	CHECK_EQ(e.rogue_ap_connected.value(), true);
 }
-

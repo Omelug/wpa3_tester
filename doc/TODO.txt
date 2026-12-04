@@ -4,6 +4,7 @@ t: test, d: documentation,  l: logging, ch: change, ?: what?
 v: visualization
 
 Version  v 0.0.0.0:
++ : after no_connect attack try if client will connect
 +: add DNS on channel switch attack for external attacks
 +: add mixed mode to deauth_filler (client - WPA2 only, AP - SAE WPA)
 +: Vendor-specific attack from Dos today

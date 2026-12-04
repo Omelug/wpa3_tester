@@ -61,6 +61,11 @@ Actor_config::Actor_config(const json &actor_j, string source){
 	if(actor_j.contains("source")) set(SK::source, actor_j.at("source").get<string>());
 	if(actor_j.contains("ip_addr")) set(SK::ip_addr, actor_j.at("ip_addr").get<string>());
 	if(actor_j.contains("sniff_iface")) set(BK::sniff_iface, actor_j.at("sniff_iface").get<bool>());
+
+	if((*this)[SK::source].has_value() && !is_WB() && !(*this)[SK::mac].has_value() &&
+		(*this)[SK::permanent_mac].has_value()) {
+		set(SK::mac, (*this)[SK::permanent_mac]);
+	}
 }
 
 Actor_config::~Actor_config(){

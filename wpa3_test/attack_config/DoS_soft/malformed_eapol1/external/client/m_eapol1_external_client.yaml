@@ -21,7 +21,7 @@ actors:
         ieee80211n: 1
         ieee80211w: 2
         wpa_key_mgmt: SAE
-        # s ieee80211w: 1 OnePlus funguje (i když je to nevalidní podle WPA3)
+        # s ieee80211w: 1 OnePlus works? (no WPA3 valid) 
         #ieee80211w: 1
         #wpa_key_mgmt: SAE WPA-PSK
         rsn_pairwise: CCMP

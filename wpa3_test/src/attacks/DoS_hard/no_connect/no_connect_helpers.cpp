@@ -7,6 +7,7 @@
 #include "attacks/DoS_soft/bl0ck/bl0ck.h"
 #include "attacks/components/setup_connections.h"
 #include "attacks/components/sniffer_helper.h"
+#include "ex_program/hostapd/hostapd_helper.h"
 #include "interrupt.h"
 #include "logger/log.h"
 #include "observer/graph/graph_elements.h"
@@ -39,7 +40,17 @@ void run_attack(RunStatus &rs, const string &filter, const string &log_msg, Inje
 	interruptible_sleep(seconds(att_cfg.at("sleep_before_sec")));
 	rs.process_manager.write_log_all(ATTACK_START_tag);
 	log(LogLevel::INFO, "{} on {}", log_msg, mon_iface);
-	components::setup_STA(rs, "client");
+	const ActorPtr client = rs.get_actor("client");
+	if(client->is_WB()) {
+		components::setup_STA(rs, "client");
+	} else if(client->is(SK::source, "external") && ap->is(SK::source, "internal")) {
+		log(LogLevel::INFO,
+			"Connect external client to AP - ssid='{}' password='{}'",
+			hostapd::get_ssid(rs, "ap"),
+			hostapd::get_password(rs, "ap"));
+	} else {
+		throw setup_err("Cannot start client connection for source '" + client.get(SK::source) + "'");
+	}
 	const auto end_time = steady_clock::now() + seconds(attack_time);
 	while(steady_clock::now() < end_time) {
 		const auto remaining_ms = duration_cast<milliseconds>(end_time - steady_clock::now()).count();

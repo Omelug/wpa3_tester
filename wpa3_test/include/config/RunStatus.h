@@ -187,6 +187,8 @@ public:
 	void setup_test();
 	void run_test();
 	void stats_test() const;
+	void teardown_test();
+	void disable_external_aps();
 	void save_actor_interface_mapping() const;
 	void load_actor_interface_mapping();
 	void write_done() const;

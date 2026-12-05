@@ -26,11 +26,6 @@ observers:
     program: tshark
     program_config:
       filter: "special_filter:actors_5_bytes"
-  program_config_ap:
-    actor: ap
-    program: tcpdump
-    program_config:
-      filter: "tcp port 5201"
   ap_resources:
     actor: ap
     program: resource_checker

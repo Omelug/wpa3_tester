@@ -34,6 +34,7 @@ public:
 	void get_hw_capabilities(const ActorPtr &actor) override;
 	void get_router_info(RunStatus &rs, const std::string &actor_name) override;
 	void disable_actor(const ActorPtr &a) override;
+	void disable_all_aps() override;
 	static void parse_hw_capabilities(const ActorPtr &actor, const std::string &output);
 };
 }

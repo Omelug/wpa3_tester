@@ -525,6 +525,14 @@ void OpenWrtConn::disable_actor(const ActorPtr &a) {
 	log(LogLevel::INFO, "delete_actor: wifi down {} (actor {})", radio, a.get(SK::actor_name));
 }
 
+void OpenWrtConn::disable_all_aps() {
+	if(!is_connected()) return;
+	// no radio argument: OpenWrt's wifi script takes down every radio/hostapd instance on this whitebox
+	// dedicated test router, so this is desired.
+	exec("wifi down 2>/dev/null; true");
+	log(LogLevel::INFO, "disable_all_aps: wifi down (all radios)");
+}
+
 void OpenWrtConn::get_hw_capabilities(const ActorPtr &actor){
 	const string phy = "phy" + actor.get(SK::radio).substr(5);
 	int ret = 0;

@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_set>
 #include <yaml-cpp/yaml.h>
 #include "attacks/attacks.h"
 #include "config/Observer_config.h"
@@ -44,6 +45,10 @@ RunStatus::RunStatus(const path &config_path, string testName, const string &sub
 }
 void RunStatus::clean() {
 	process_manager.stop_all();
+	// Disable every AP radio while the shared whitebox SSH session is still
+	// open.  This covers Ctrl+C / exception paths where the normal
+	// run_test() teardown does not execute.
+	disable_external_aps();
 	actors.clear();
 	observers.clear();
 }
@@ -196,6 +201,25 @@ void RunStatus::get_or_create_connection(const ActorPtr &actor) {
 	if(!conn->connect(actor)) { throw config_err("Failed to connect to external actor"); }
 	actor->conn = conn;
 }
+void RunStatus::disable_external_aps() {
+	// whitebox may own several AP actors (ap + ap_5GHZ/ap_2_4GHZ) sharing ExternalConn
+	// disable all its AP radios once, while SSH is alive
+	unordered_set<ExternalConn *> seen;
+	for(const auto &[name, actor]: actors) {
+		if(!actor->conn || !actor->conn->is_connected()) continue;
+		if(!seen.insert(actor->conn.get()).second) continue;
+		try {
+			actor->conn->disable_all_aps();
+		} catch(const exception &e) {
+			log(LogLevel::WARNING, "disable_all_aps failed for actor {}: {}", name, e.what());
+		}
+	}
+}
+
+void RunStatus::teardown_test() {
+	disable_external_aps();
+	for(const auto &val: actors | views::values) val->disconnect();
+}
 void RunStatus::run_test() {
 	process_manager.write_log_all(START_tag);
 	const auto module_name = config().at("attacker_module");
@@ -204,7 +228,7 @@ void RunStatus::run_test() {
 	} else {
 		log(LogLevel::DEBUG, "run function not set for {}", module_name.get<string>());
 	}
-	for(const auto &val: actors | views::values) val->disconnect();
+	teardown_test();
 	process_manager.write_log_all(END_tag);
 	process_manager.stop_all();
 }

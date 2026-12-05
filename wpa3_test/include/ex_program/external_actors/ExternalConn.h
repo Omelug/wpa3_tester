@@ -60,6 +60,9 @@ public:
 	virtual void get_router_info(RunStatus &, const std::string &) {}
 	virtual void disable_actor(const ActorPtr &) {}
 	void on_disconnect(DisconnectCallback cb);
+	// run and clear registered stop/download callbacks without closing SSH session
+	// (used when stats must read remote logs but the AP has to stay up until after stats)
+	void flush_disconnect_callbacks();
 	void disconnect();
 
 	// Persistent SSH channel running "tcpdump -i <iface> -U -w -"; caller owns and must close it.

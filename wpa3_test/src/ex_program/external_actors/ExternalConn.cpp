@@ -289,6 +289,18 @@ void ExternalConn::on_disconnect(DisconnectCallback cb){
 	disconnect_callbacks.push_back(std::move(cb));
 }
 
+void ExternalConn::flush_disconnect_callbacks(){
+	if(!session) return;
+	for(auto &disconnect_callback: ranges::reverse_view(disconnect_callbacks)){
+		try{
+			if(disconnect_callback) disconnect_callback();
+		} catch(const exception &e){
+			log(LogLevel::ERROR, "Error in flush callback: {}", e.what());
+		}
+	}
+	disconnect_callbacks.clear();
+}
+
 void ExternalConn::disconnect(){
 	if(!session) return;
 

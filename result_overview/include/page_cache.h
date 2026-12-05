@@ -42,18 +42,21 @@ inline void write_data_stamp(const std::filesystem::path &page_dir,
 	std::ofstream f(page_dir / ".data_stamp");
 	f << std::max(s1.newest, s2.newest) << ' ' << (s1.sum + s2.sum);
 }
-inline bool data_unchanged(const std::filesystem::path &page_dir, const std::filesystem::path &data_dir) {
-	const auto cur = dir_stamp(data_dir);
+inline bool data_unchanged_impl(const std::filesystem::path &page_dir, const DirStamp &cur) {
 	if(cur.newest == 0) return false;
 	const auto saved = read_data_stamp(page_dir);
-	return saved.newest == cur.newest && saved.sum == cur.sum;
+	if(saved.newest != 0) return saved.newest == cur.newest && saved.sum == cur.sum;
+	// no stamp yet: fall back to comparing against index.html mtime
+	struct stat st{};
+	if(stat((page_dir / "index.html").c_str(), &st) != 0) return false;
+	return cur.newest <= st.st_mtime;
+}
+inline bool data_unchanged(const std::filesystem::path &page_dir, const std::filesystem::path &data_dir) {
+	return data_unchanged_impl(page_dir, dir_stamp(data_dir));
 }
 inline bool data_unchanged(const std::filesystem::path &page_dir,
 	const std::filesystem::path &d1, const std::filesystem::path &d2) {
 	const auto s1 = dir_stamp(d1), s2 = dir_stamp(d2);
-	const DirStamp cur{ std::max(s1.newest, s2.newest), s1.sum + s2.sum };
-	if(cur.newest == 0) return false;
-	const auto saved = read_data_stamp(page_dir);
-	return saved.newest == cur.newest && saved.sum == cur.sum;
+	return data_unchanged_impl(page_dir, DirStamp{ std::max(s1.newest, s2.newest), s1.sum + s2.sum });
 }
 }

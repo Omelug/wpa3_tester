@@ -15,10 +15,10 @@ namespace {
 const string test_name = "integration_no_module_test";
 
 bool hwsim_available() {
-	if(hw_capabilities::run_cmd({ "modprobe", "mac80211_hwsim", "radios=1" }, nullopt, false) != 0) return false;
-	hw_capabilities::run_cmd({ "udevadm", "settle" }, nullopt, false);
+	if(hw_capabilities::run_cmd({ "modprobe", "mac80211_hwsim", "radios=1" }, nullopt, RunPrint::NO_PRINT) != 0) return false;
+	hw_capabilities::run_cmd({ "udevadm", "settle" }, nullopt, RunPrint::NO_PRINT);
 	const bool ok = !hw_capabilities::list_interfaces(InterfaceType::WifiVirtualHwsim, nullopt).empty();
-	hw_capabilities::run_cmd({ "modprobe", "-r", "mac80211_hwsim" }, nullopt, false);
+	hw_capabilities::run_cmd({ "modprobe", "-r", "mac80211_hwsim" }, nullopt, RunPrint::NO_PRINT);
 	return ok;
 }
 
@@ -61,5 +61,5 @@ TEST_CASE("RunStatus::execute - attacker_module not present in any map still com
 	CHECK(fs::exists(run_folder / DONE_FILE));
 	CHECK_FALSE(fs::exists(run_folder / ERROR_FILE));
 
-	hw_capabilities::run_cmd({ "modprobe", "-r", "mac80211_hwsim" }, nullopt, false);
+	hw_capabilities::run_cmd({ "modprobe", "-r", "mac80211_hwsim" }, nullopt, RunPrint::NO_PRINT);
 }

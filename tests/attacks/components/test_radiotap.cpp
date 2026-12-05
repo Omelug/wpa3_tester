@@ -9,12 +9,12 @@ namespace {
 using wpa3_tester::frame_raw_t;
 
 frame_raw_t make_radiotap(const std::vector<uint32_t> &present_words, const size_t extra_field_bytes = 1) {
-	const size_t rt_len = wpa3_tester::radiotap::RT_HDR_SIZE +
+	const size_t rt_len = wpa3_tester::radiotap::RT_PRESENT_OFFSET +
 		present_words.size() * sizeof(wpa3_tester::radiotap::PresentFlags) + extra_field_bytes;
 	frame_raw_t frame(rt_len, 0);
 	frame[2] = static_cast<uint8_t>(rt_len & 0xff);
 	frame[3] = static_cast<uint8_t>((rt_len >> 8) & 0xff);
-	size_t offset = wpa3_tester::radiotap::RT_HDR_SIZE;
+	size_t offset = wpa3_tester::radiotap::RT_PRESENT_OFFSET;
 	for(const uint32_t word: present_words) {
 		for(unsigned byte = 0; byte < 4; ++byte) frame[offset++] = static_cast<uint8_t>((word >> (byte * 8)) & 0xff);
 	}
@@ -22,8 +22,8 @@ frame_raw_t make_radiotap(const std::vector<uint32_t> &present_words, const size
 }
 
 size_t expected_flags_offset(const std::vector<uint32_t> &present_words) {
-	size_t offset =
-		wpa3_tester::radiotap::RT_HDR_SIZE + present_words.size() * sizeof(wpa3_tester::radiotap::PresentFlags);
+	size_t offset = wpa3_tester::radiotap::RT_PRESENT_OFFSET +
+		present_words.size() * sizeof(wpa3_tester::radiotap::PresentFlags);
 	if(present_words.front() & wpa3_tester::radiotap::RT_TSFT) {
 		offset = (offset + wpa3_tester::radiotap::RT_TSFT_SIZE - 1) & ~(wpa3_tester::radiotap::RT_TSFT_SIZE - 1);
 		offset += wpa3_tester::radiotap::RT_TSFT_SIZE;
@@ -52,11 +52,11 @@ TEST_CASE("radiotap_bad_fcs accounts for TSFT alignment") {
 }
 
 TEST_CASE("radiotap_bad_fcs follows extended present words and namespace switches") {
-	const std::vector present = { wpa3_tester::radiotap::RT_FLAGS | wpa3_tester::radiotap::RT_EXT,
+	const std::vector<uint32_t> present = { wpa3_tester::radiotap::RT_FLAGS | wpa3_tester::radiotap::RT_EXT,
 		wpa3_tester::radiotap::RT_VENDOR_NS | wpa3_tester::radiotap::RT_EXT,
 		wpa3_tester::radiotap::RT_RADIOTAP_NS };
 	auto frame = make_radiotap(present, 8);
-	frame[expected_flags_offset(present)] = wpa3_tester::radiotap::F_BADFCS;
+	frame[expected_flags_offset(present)] = wpa3_tester::radiotap::F_BADFCS | wpa3_tester::radiotap::F_FCS;
 
 	CHECK(wpa3_tester::components::radiotap_bad_fcs(frame, static_cast<uint16_t>(frame.size())));
 	CHECK(wpa3_tester::dos_helpers::check_fcs_present(frame));

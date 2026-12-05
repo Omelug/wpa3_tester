@@ -31,17 +31,17 @@ static void load_hwsim() {
 	for(const auto &[name, radio, type]: hw_capabilities::list_interfaces(InterfaceType::Wifi, nullopt))
 		before.insert(name);
 
-	if(hw_capabilities::run_cmd({ "modprobe", "mac80211_hwsim", "radios=2" }, nullopt, false) != 0) return;
+	if(hw_capabilities::run_cmd({ "modprobe", "mac80211_hwsim", "radios=2" }, nullopt, RunPrint::NO_PRINT) != 0) return;
 
-	hw_capabilities::run_cmd({ "udevadm", "settle" }, nullopt, false);
+	hw_capabilities::run_cmd({ "udevadm", "settle" }, nullopt, RunPrint::NO_PRINT);
 	// only rename interfaces newly created by modprobe above - never touch pre-existing (real) Wi-Fi cards
 	for(const auto &[name, radio, type]: hw_capabilities::list_interfaces(InterfaceType::Wifi, nullopt))
 		if(!before.contains(name))
-			hw_capabilities::run_cmd({ "ip", "link", "set", name, "name", HWSIM_IFACE_PREFIX + name }, nullopt, false);
-	hw_capabilities::run_cmd({ "udevadm", "settle" }, nullopt, false);
+			hw_capabilities::run_cmd({ "ip", "link", "set", name, "name", HWSIM_IFACE_PREFIX + name }, nullopt, RunPrint::NO_PRINT);
+	hw_capabilities::run_cmd({ "udevadm", "settle" }, nullopt, RunPrint::NO_PRINT);
 
 	g_hwsim_ok = !hw_capabilities::list_interfaces(InterfaceType::WifiVirtualHwsim, nullopt).empty();
-	if(g_hwsim_ok) atexit([] { hw_capabilities::run_cmd({ "modprobe", "-r", "mac80211_hwsim" }, nullopt, false); });
+	if(g_hwsim_ok) atexit([] { hw_capabilities::run_cmd({ "modprobe", "-r", "mac80211_hwsim" }, nullopt, RunPrint::NO_PRINT); });
 }
 
 struct HwsimFixture {
@@ -77,8 +77,8 @@ struct HwsimFixture {
 	}
 
 	void reset() const {
-		hw_capabilities::run_cmd({ "ip", "link", "set", iface, "down" }, nullopt, false);
-		hw_capabilities::run_cmd({ "iw", "dev", iface, "set", "type", "managed" }, nullopt, false);
+		hw_capabilities::run_cmd({ "ip", "link", "set", iface, "down" }, nullopt, RunPrint::NO_PRINT);
+		hw_capabilities::run_cmd({ "iw", "dev", iface, "set", "type", "managed" }, nullopt, RunPrint::NO_PRINT);
 	}
 
 	[[nodiscard]] ActorPtr make_actor(const string &name = "test") const {
@@ -193,7 +193,7 @@ TEST_CASE("hwsim setup_actor - set managed mode") {
 	HwsimFixture f;
 	if(f.skip()) return;
 	// start from monitor so the switch is meaningful
-	hw_capabilities::run_cmd({ "iw", "dev", f.iface, "set", "type", "monitor" }, nullopt, false);
+	hw_capabilities::run_cmd({ "iw", "dev", f.iface, "set", "type", "monitor" }, nullopt, RunPrint::NO_PRINT);
 
 	auto actor = f.make_actor();
 	actor->set(BK::managed, true);
@@ -241,5 +241,5 @@ TEST_CASE("hwsim setup_actor - create sniff iface") {
 	const string sniff = actor->get_mon_iface();
 	CHECK(fs::exists("/sys/class/net/" + sniff));
 
-	hw_capabilities::run_cmd({ "iw", "dev", sniff, "del" }, nullopt, false);
+	hw_capabilities::run_cmd({ "iw", "dev", sniff, "del" }, nullopt, RunPrint::NO_PRINT);
 }

@@ -50,7 +50,8 @@ enum Flags : uint8_t {
 };
 
 constexpr uint8_t VERSION = 0;
-constexpr size_t RT_HDR_SIZE = 8;
+constexpr size_t RT_HDR_SIZE = 8; // version + pad + it_len + first it_present word
+constexpr size_t RT_PRESENT_OFFSET = 4; // first it_present word starts right after it_len
 constexpr size_t RT_TSFT_SIZE = sizeof(uint64_t);
 
 inline const std::map<int, std::string_view> field_names = {
@@ -134,10 +135,10 @@ inline std::optional<std::pair<size_t, size_t>> field_layout(const unsigned fiel
 inline std::optional<size_t> field_offset(
 	const std::vector<uint8_t> &raw, const size_t rt_len, const unsigned target_field) {
 	constexpr size_t present_word_size = sizeof(PresentFlags);
-	if(rt_len < RT_HDR_SIZE + present_word_size || raw.size() < rt_len || raw[0] != VERSION) return std::nullopt;
+	if(rt_len < RT_HDR_SIZE || raw.size() < rt_len || raw[0] != VERSION) return std::nullopt;
 
 	std::vector<uint32_t> present_words;
-	size_t present_off = RT_HDR_SIZE;
+	size_t present_off = RT_PRESENT_OFFSET;
 	while(true) {
 		if(present_off > rt_len || rt_len - present_off < present_word_size) return std::nullopt;
 		const uint32_t word = read_le32(raw.data() + present_off);

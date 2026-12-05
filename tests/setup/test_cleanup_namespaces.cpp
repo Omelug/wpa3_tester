@@ -178,7 +178,7 @@ TEST_CASE("delete_ns_and_wait - hwsim interface returns to root ns") {
 	const auto before = hw_capabilities::list_interfaces(InterfaceType::Wifi);
 
 	hw_capabilities::run_cmd({ "modprobe", "mac80211_hwsim", "radios=1" });
-	hw_capabilities::run_cmd({ "udevadm", "settle" }, nullopt, false);
+	hw_capabilities::run_cmd({ "udevadm", "settle" }, nullopt, RunPrint::NO_PRINT);
 
 	const auto after = hw_capabilities::list_interfaces(InterfaceType::Wifi);
 
@@ -198,7 +198,7 @@ TEST_CASE("delete_ns_and_wait - hwsim interface returns to root ns") {
 
 	if(hwsim_iface.empty()) {
 		MESSAGE("No new wifi interface appeared after loading mac80211_hwsim - skipping");
-		hw_capabilities::run_cmd({ "modprobe", "-r", "mac80211_hwsim" }, nullopt, false);
+		hw_capabilities::run_cmd({ "modprobe", "-r", "mac80211_hwsim" }, nullopt, RunPrint::NO_PRINT);
 		return;
 	}
 
@@ -218,5 +218,5 @@ TEST_CASE("delete_ns_and_wait - hwsim interface returns to root ns") {
 	// Kernel moves the interface synchronously on ns deletion - should be well under 1 s
 	CHECK_LT(elapsed, 1000);
 
-	hw_capabilities::run_cmd({ "modprobe", "-r", "mac80211_hwsim" }, nullopt, false);
+	hw_capabilities::run_cmd({ "modprobe", "-r", "mac80211_hwsim" }, nullopt, RunPrint::NO_PRINT);
 }

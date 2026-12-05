@@ -21,15 +21,15 @@ TEST_CASE("RunStatus::internal_options - discovers a real hwsim Wifi interface")
 	const test_helpers::IsolatedRootDir isolated("internal_options_test");
 	const auto before = wifi_iface_names();
 
-	if(hw_capabilities::run_cmd({ "modprobe", "mac80211_hwsim", "radios=1" }, nullopt, false) != 0) {
+	if(hw_capabilities::run_cmd({ "modprobe", "mac80211_hwsim", "radios=1" }, nullopt, RunPrint::NO_PRINT) != 0) {
 		MESSAGE("Skipping: mac80211_hwsim not available on this kernel");
 		return;
 	}
-	hw_capabilities::run_cmd({ "udevadm", "settle" }, nullopt, false);
+	hw_capabilities::run_cmd({ "udevadm", "settle" }, nullopt, RunPrint::NO_PRINT);
 
 	// deliberately not renamed to hwsim_* here:
 	// internal_options() scans plain InterfaceType::Wifi,
-	// which is exactly what a freshly loaded, unrenamed hwsim radio shows up as
+	// which is exactly what a freshly loaded, renamed hwsim radio shows up as
 	const auto after = wifi_iface_names();
 	string new_iface;
 	for(const auto &name: after) {
@@ -38,7 +38,7 @@ TEST_CASE("RunStatus::internal_options - discovers a real hwsim Wifi interface")
 
 	if(new_iface.empty()) {
 		MESSAGE("Skipping: no new Wifi interface appeared after loading mac80211_hwsim");
-		hw_capabilities::run_cmd({ "modprobe", "-r", "mac80211_hwsim" }, nullopt, false);
+		hw_capabilities::run_cmd({ "modprobe", "-r", "mac80211_hwsim" }, nullopt, RunPrint::NO_PRINT);
 		return;
 	}
 
@@ -52,5 +52,5 @@ TEST_CASE("RunStatus::internal_options - discovers a real hwsim Wifi interface")
 	CHECK_EQ(opt.get(SK::driver_name), "mac80211_hwsim");
 	CHECK_FALSE(opt.get(SK::permanent_mac).empty());
 
-	hw_capabilities::run_cmd({ "modprobe", "-r", "mac80211_hwsim" }, nullopt, false);
+	hw_capabilities::run_cmd({ "modprobe", "-r", "mac80211_hwsim" }, nullopt, RunPrint::NO_PRINT);
 }

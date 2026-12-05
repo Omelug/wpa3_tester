@@ -25,7 +25,7 @@ TEST_CASE("RunStatus::create_simulation - loads hwsim and returns simulation act
 		CHECK_FALSE(opt.get(SK::radio).empty());
 	}
 
-	hw_capabilities::run_cmd({ "modprobe", "-r", "mac80211_hwsim" }, nullopt, false);
+	hw_capabilities::run_cmd({ "modprobe", "-r", "mac80211_hwsim" }, nullopt, RunPrint::NO_PRINT);
 }
 
 TEST_CASE("RunStatus::create_simulation - creates one interface per requested radio") {
@@ -40,5 +40,5 @@ TEST_CASE("RunStatus::create_simulation - creates one interface per requested ra
 
 	CHECK_EQ(options.size(), 2);
 
-	hw_capabilities::run_cmd({ "modprobe", "-r", "mac80211_hwsim" }, nullopt, false);
+	hw_capabilities::run_cmd({ "modprobe", "-r", "mac80211_hwsim" }, nullopt, RunPrint::NO_PRINT);
 }

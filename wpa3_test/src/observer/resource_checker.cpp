@@ -71,7 +71,7 @@ vector<ResourceRecord> parse_resource_log(const string &filepath){
 		r.core_percents.resize(n_cores);
 		for(int i = 0; i < n_cores; ++i)
 			if(!(iss >> r.core_percents[i])) return nullopt;
-		if(!(iss >> r.mem_free_kb)) return nullopt;
+		if(!(iss >> r.mem_available_kb)) return nullopt;
 		if(!(iss >> r.airtime_pct)) return nullopt;
 		if(!(iss >> r.rx_drops)) return nullopt;
 		return r;
@@ -199,7 +199,7 @@ void generate_resource_graph(const path &data_filepath, const path &output_image
 	g.gpcmd("set y2tics");
 	g.gpcmd("set ylabel 'CPU Usage (%)' ");
 	g.gpcmd("set yrange [0:100]");
-	g.gpcmd("set y2label 'Free Memory (MB)'");
+	g.gpcmd("set y2label 'Available Memory (MB)'");
 	g.gpcmd("set y2range [0:*]");
 	g.gpcmd("set grid");
 	g.gpcmd("set key outside");
@@ -212,7 +212,7 @@ void generate_resource_graph(const path &data_filepath, const path &output_image
 
 	g.plot_parts.push_back(
 		"'" + data_filepath.string() + "' using ($1-START):($" + to_string(ram_col) + "/1024.0)" +
-		" with lines lw 2 dt 2 lc rgb 'blue' title 'Free RAM' axes x1y2");
+		" with lines lw 2 dt 2 lc rgb 'blue' title 'Available RAM' axes x1y2");
 
 	g.add_graph_elements(elements);
 	g.render();

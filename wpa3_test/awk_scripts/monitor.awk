@@ -4,7 +4,7 @@ BEGIN {
     close("cat /proc/cpuinfo | grep -c processor")
     printf "# timestamp"
     for (I = 1; I <= ncores; I++) printf " cpu%d", I
-    print " mem_free_kb airtime_pct rx_drops"
+    print " mem_available_kb airtime_pct rx_drops"
     fflush()
 
     #print "DEBUG: Monitoring started..." > "/deProcessManager.cppv/stderr";
@@ -26,9 +26,14 @@ BEGIN {
         } close("/proc/stat")
 
         # Memory info
+        # MemAvailable excludes reclaimable page cache, iperf/pcap baseline does not look like a memory leak
+        # Fall back to MemFree on very old kernels where MemAvailable is missing.
+        Mem = -1; MemFree = -1
         while ((getline < "/proc/meminfo") > 0) {
-            if ($1 == "MemFree:") { Mem = $2 }
+            if ($1 == "MemAvailable:") { Mem = $2 }
+            if ($1 == "MemFree:") { MemFree = $2 }
         } close("/proc/meminfo")
+        if (Mem < 0) Mem = MemFree
 
         # Network drops
         RxDrops = 0

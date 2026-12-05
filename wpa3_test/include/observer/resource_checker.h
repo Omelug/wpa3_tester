@@ -10,7 +10,7 @@ const std::string SUFFIX_res = "_res";
 struct ResourceRecord {
 	long long timestamp{};
 	std::vector<int> core_percents{};
-	long long mem_free_kb{};
+	long long mem_available_kb{};
 	int airtime_pct{};
 	int rx_drops{};
 };

@@ -10,7 +10,8 @@
 namespace wpa3_tester::observer {
 struct IperfData {
 	std::vector<double> intervals;
-	std::vector<double> bandwidths;
+	std::vector<double> tx_bandwidths;
+	std::vector<double> rx_bandwidths;
 };
 
 void iperf3_graph(const std::filesystem::path &log_path, const std::string &actor_tag, const std::string &output_png);

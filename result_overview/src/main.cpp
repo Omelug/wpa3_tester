@@ -3,12 +3,12 @@
 #include <sstream>
 #include <string>
 #include <unistd.h>
-
 #include "attacks/DoS_soft/bl0ck.h"
 #include "attacks/DoS_soft/channel_switch.h"
 #include "attacks/DoS_soft/deauth.h"
 #include "attacks/DoS_soft/expected_vht_beacon.h"
 #include "attacks/DoS_soft/malformed_eapol1.h"
+#include "attacks/DoS_hard/vendor_specific.h"
 #include "attacks/downgrade/owe_trans.h"
 #include "attacks/downgrade/wpa3_trans_downgrade.h"
 #include "attacks/enterprise/invalid_curve.h"
@@ -22,17 +22,14 @@
 #include "observer/observers_showcase.h"
 #include "system/utils.h"
 #include "target.h"
-
 using namespace std;
 using namespace filesystem;
-
 static path project_root() {
 	char buf[4096]{};
 	const ssize_t len = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
 	if(len <= 0) return current_path();
 	return path(buf).parent_path().parent_path().parent_path();
 }
-
 static void print_usage(const char *argv0) {
 	fprintf(stderr,
 		"Usage: %s [--data_dir <path>] [--output_dir <path>]\n"
@@ -40,12 +37,10 @@ static void print_usage(const char *argv0) {
 		"  --output_dir  path to output directory (default: <project_root>/build/result_overview)\n",
 		argv0);
 }
-
 struct Args {
 	path data_dir;
 	path output_dir;
 };
-
 static Args parse_args(const int argc, char *argv[]) {
 	const path root = project_root();
 	Args a{ root / DATA_DIR, root / "build" / "result_overview" };
@@ -65,7 +60,6 @@ static Args parse_args(const int argc, char *argv[]) {
 	}
 	return a;
 }
-
 static string html_page(const vector<string> &targets) {
 	ostringstream out;
 	out << R"html(<!DOCTYPE html>
@@ -78,7 +72,6 @@ static string html_page(const vector<string> &targets) {
 </head>
 <body>
 	<h1>WPA3 Tester - Results Overview </h1>
-
 	<div class="card">
 		<h2>Attack Categories</h2>
 		<h3>DoS_soft</h3>
@@ -88,25 +81,25 @@ static string html_page(const vector<string> &targets) {
 			<li><a href="attacks/DoS_soft/malformed_eapol1/index.html">malformed EAPOL-1</a></li>
 			<li><a href="attacks/DoS_soft/expected_vht_beacon/index.html">fake legacy(no HT/VHT) beacon DoS </a></li>
 		</ul>
-
 		<h3>downgrade</h3>
 		<ul>
 			<li><a href="attacks/downgrade/owe_trans/index.html">OWE Transition Probe Leak</a></li>
 			<li><a href="attacks/downgrade/wpa3_trans_downgrade/index.html">WPA3 Transition to WPA2-PSK</a></li>
 		</ul>
-
+		<h3>DoS_hard</h3>
+		<ul>
+			<li><a href="attacks/DoS_hard/vendor_specific/index.html">WPA3-SAE vendor-specific (paper Section 6)</a></li>
+		</ul>
 		<h3>enterprise</h3>
 		<ul>
 			<li><a href="attacks/enterprise/invalid_curve/index.html">invalid curve</a></li>
 			<li><a href="attacks/enterprise/reflection_attack/index.html">reflection attack</a></li>
 		</ul>
-
 		<h3>two_iface</h3>
 		<ul>
 			<li><a href="attacks/two_iface/active_monitor/index.html">active_monitor</a></li>
 			<li><a href="attacks/two_iface/injection/index.html">two_iface - injection test cache</a></li>
 		</ul>
-
 		<h3>mc_mitm</h3>
 		<ul>
 			<li><a href="attacks/mc_mitm/mc_mitm/index.html">multi-channel MitM</a></li>
@@ -117,11 +110,9 @@ static string html_page(const vector<string> &targets) {
 			<li><a href="attacks/DoS_soft/deauth/index.html">WPA2 deauth</a></li>
 		</ul>
 	</div>
-
 	<div class="card">
 		<h2><a href="devices/index.html">Devices</a></h2>
 	</div>
-
 	<div class="card">
 		<h2>Targets</h2>
 		<ul>
@@ -130,35 +121,27 @@ static string html_page(const vector<string> &targets) {
 		out << "\t\t\t<li><a href=\"target/" << t << "/index.html\">" << t << "</a></li>\n";
 	out << R"html(		</ul>
 	</div>
-
 	<hr style="margin: 32px 0; border: none; border-top: 2px solid #3498db;">
 	<h2> Tester Info (debug only)</h2>
-
 	<div class="card">
 		<h2>
 			<a href="observer/showcase/index.html">observer graphs showcase</a>
 		</h2>
 	</div>
-
 </body>
 </html>
 )html";
 	return out.str();
 }
-
 int main(int argc, char *argv[]) {
 	const Args args = parse_args(argc, argv);
 	const path output_dir = args.output_dir;
 	const path data_dir = absolute(args.data_dir);
 	const path attacks_dir = project_root() / DATA_TEST / "src" / "attacks";
-
 	wpa3_tester::create_public_dirs(output_dir);
-
 	const path static_src = project_root() / "result_overview" / "static";
 	if(exists(static_src)) copy(static_src, output_dir, copy_options::recursive | copy_options::overwrite_existing);
-
 	wpa3_tester::overview::generate_devices(output_dir, data_dir); // before for device links
-
 	wpa3_tester::overview::generate_channel_switch(output_dir, data_dir);
 	wpa3_tester::overview::generate_bl0ck(output_dir, data_dir);
 	wpa3_tester::overview::generate_deauth(output_dir, data_dir);
@@ -166,9 +149,9 @@ int main(int argc, char *argv[]) {
 	wpa3_tester::overview::generate_expected_vht_beacon(output_dir, data_dir);
 	wpa3_tester::overview::generate_owe_trans(output_dir, data_dir);
 	wpa3_tester::overview::generate_wpa3_trans_downgrade(output_dir, data_dir);
+	wpa3_tester::overview::generate_vendor_specific(output_dir, data_dir);
 	const auto targets = wpa3_tester::overview::generate_targets(output_dir, data_dir);
 	wpa3_tester::overview::generate_invalid_curve_attack(output_dir, data_dir);
-
 	const path index = output_dir / "index.html";
 	ofstream f(index);
 	f << html_page(targets);
@@ -180,6 +163,5 @@ int main(int argc, char *argv[]) {
 	wpa3_tester::overview::generate_mc_mitm(output_dir, data_dir);
 	wpa3_tester::overview::generate_ssid_confusion(output_dir, data_dir);
 	wpa3_tester::overview::generate_observers_showcase(output_dir, data_dir);
-
 	return 0;
 }

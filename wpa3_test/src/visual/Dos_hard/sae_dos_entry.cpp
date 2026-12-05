@@ -1,20 +1,17 @@
 #include "visual/DoS_hard/sae_dos/sae_dos_entry.h"
-
 #include <filesystem>
 #include <set>
 #include "default.h"
 #include "overview/html_guard.h"
 #include "overview/html_utils.h"
 #include "visual/suite_helper.h"
-
 namespace wpa3_tester::visual::sae_dos {
 using namespace std;
 using namespace filesystem;
-
 static const set<string> k_sae_dos_modules = {
 	"sae_dos_wrapper", "cookie_guzzler", "memory_omnivore", "pmk_gobbler", "bad_status_code", "double_decker", "bad_seq",
+	"vendor_specific",
 };
-
 SaeDosFolderEntry SaeDosFolderEntry::parse(const path &test_folder) {
 	SaeDosFolderEntry e;
 	e.test_folder = test_folder;
@@ -23,7 +20,6 @@ SaeDosFolderEntry SaeDosFolderEntry::parse(const path &test_folder) {
 	if(exists(png)) e.ap_res_png = png;
 	return e;
 }
-
 std::vector<SaeDosFolderEntry> SaeDosFolderEntry::collect_results(
 	const path &suite_data_dir, const string &module_filter) {
 	vector<SaeDosFolderEntry> entries;
@@ -40,10 +36,8 @@ std::vector<SaeDosFolderEntry> SaeDosFolderEntry::collect_results(
 	}
 	return entries;
 }
-
 void SaeDosFolderEntry::render_table(overview::HtmlGuard &f, const string &module, const path &suite_data_dir,
 	const path &page_dir, const string &t_name) {
-
 	helper::div_card<SaeDosFolderEntry>(
 		f, module, suite_data_dir, [&](overview::HtmlGuard &hg, const std::vector<SaeDosFolderEntry> &entries) {
 			HtmlPathTable t(hg, entries, t_name);
@@ -60,5 +54,4 @@ void SaeDosFolderEntry::render_table(overview::HtmlGuard &f, const string &modul
 #undef COL
 		});
 }
-
 }

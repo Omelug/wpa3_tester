@@ -1,0 +1,42 @@
+name: vendor_case13_radio_confusion_MTK_Dlink_2_4GHz
+attacker_module: vendor_specific
+$validator: vendor_specific.schema.yaml
+actors:
+  ap:
+    $extends: ../../comp/Dlink/Dlink_wb.comp.yaml
+  ap_5GHZ:
+    $extends: ../../comp/Dlink/Dlink_wb_5Ghz.comp.yaml
+  client:
+    $extends: ../../comp/Dlink/mixed_client_2_4.comp.yaml
+    setup:
+      program_config:
+        version: 2_11
+        ssid: test_wpa3_tester_Dlink
+        sae_password: password123
+    selection:
+      driver: [ mt76x2u, mt76x2u_git ]
+    sniff_iface: true
+  attacker:
+    source: internal
+    selection:
+      # 5 GHz injection: AR9271/ath9k_htc is 2.4 GHz only.  Use an MT7612U
+      # (or an RTL8812AU if the MT7612U injection is unreliable).
+      permanent_mac: "90:de:80:6c:90:92"
+      driver: [ mt76x2u, mt76x2u_git ]
+      condition: [ monitor, 5GHz ]
+      channel: 36
+$extends: [ ../observers_DoS.comp.yaml ]
+attack_config:
+  sleep_before_sec: 30
+  # Case XIII - Radio confusion revisited (MediaTek MT7603/MT7615).
+  # STAs are on 2.4 GHz, the injector is on 5 GHz and sends SAE Commits
+  # addressed to the 2.4 GHz BSSID with the victim STA MAC.
+  case: 13
+  attack_time_sec: 60
+  burst_size: 64
+  frames_per_second_limit: 1000
+  attacker_channel: 36
+  use_connected_stas: true
+  capture_sae: false
+  sae_group: 19
+rewrite: errors

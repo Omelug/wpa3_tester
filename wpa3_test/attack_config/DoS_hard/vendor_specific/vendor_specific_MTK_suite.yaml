@@ -1,0 +1,13 @@
+name: vendor_specific_MTK_suite
+suite_functions: ap_res_list
+config_type: test_suite
+tests:
+  # MediaTek / MT76 targets -- D-Link DIR-2150 A1 (MT7621DAT + MT7603EN + MT7615N)
+  case12_bursty_auth:
+    test_name: vendor_case12_bursty_auth_MTK_Dlink
+  case13_radio_confusion_2_4GHz:
+    test_name: vendor_case13_radio_confusion_MTK_Dlink_2_4GHz
+  case13_radio_confusion_5GHz:
+    test_name: vendor_case13_radio_confusion_MTK_Dlink_5GHz
+
+wait_between_tests_sec: 10

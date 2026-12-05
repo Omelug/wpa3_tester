@@ -1,0 +1,45 @@
+name: vendor_case6_radio_confusion_Dlink
+attacker_module: vendor_specific
+$validator: vendor_specific.schema.yaml
+actors:
+  ap:
+    $extends: ../../comp/Dlink/Dlink_wb.comp.yaml
+  ap_5GHZ:
+    $extends: ../../comp/Dlink/Dlink_wb_5Ghz.comp.yaml
+  client:
+    $extends: ../../comp/Dlink/mixed_client_2_4.comp.yaml
+    setup:
+      program_config:
+        version: 2_11
+        ssid: test_wpa3_tester_Dlink
+        sae_password: password123
+    selection:
+      driver: [ mt76x2u, mt76x2u_git ]
+    sniff_iface: true
+  attacker:
+    source: internal
+    selection:
+      # 5 GHz injection: AR9271/ath9k_htc is 2.4 GHz only.  Use an MT7612U
+      # (or an RTL8812AU if the MT7612U injection is unreliable).
+      permanent_mac: "90:de:80:6c:90:92"
+      driver: [ mt76x2u, mt76x2u_git ]
+      condition: [ monitor, 5GHz ]
+      channel: 36
+$extends: [ ../observers_DoS.comp.yaml ]
+attack_config:
+  sleep_before_sec: 30
+  # Case VI - Radio confusion (Broadcom, two-phase in the paper).
+  # Phase 1 stresses the AP on its own band, phase 2 injects the same SAE
+  # Commit towards the BSSID from the other band.  Set target_mac if the
+  # second radio uses a different BSSID from the AP actor.
+  case: 6
+  attack_time_sec: 120
+  burst_size: 128
+  frames_per_second_limit: 1000
+  attacker_channel: 36
+  phase1_channel: 6
+  phase1_sec: 30
+  use_connected_stas: true
+  capture_sae: false
+  sae_group: 19
+rewrite: errors

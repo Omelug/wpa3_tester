@@ -1,0 +1,39 @@
+name: vendor_specific_all_suite
+suite_functions: ap_res_list
+config_type: test_suite
+tests:
+  # Full paper Section 6 coverage (cases I-XIII).
+  # NB: cases VI and XIII are cross-band and need BOTH AP radios enabled;
+  #     case VII expects a WPA2-only AP with PMF required.
+  case1_denial_of_internet:
+    test_name: vendor_case1_denial_of_internet_Dlink
+  case2_bad_auth_algo:
+    test_name: vendor_case2_bad_auth_algo_Dlink
+  case3_bad_status_code:
+    test_name: vendor_case3_bad_status_code_Dlink
+  case4_bad_send_confirm:
+    test_name: vendor_case4_bad_send_confirm_Dlink
+  case5_empty_frame:
+    test_name: vendor_case5_empty_frame_Dlink
+  case6_radio_confusion:
+    test_name: vendor_case6_radio_confusion_Dlink
+  case7_back_to_the_future:
+    test_name: vendor_case7_back_to_the_future_Dlink
+  case8_bad_auth_algo_qualcomm:
+    test_name: vendor_case8_bad_auth_algo_Qualcomm_Dlink
+  case9_bad_seq_qualcomm:
+    test_name: vendor_case9_bad_seq_Qualcomm_Dlink
+  case10a_bad_auth_body_empty:
+    test_name: vendor_case10a_bad_auth_body_empty_Qualcomm_Dlink
+  case10_bad_auth_body_payload:
+    test_name: vendor_case10_bad_auth_body_Qualcomm_Dlink
+  case11_seq_status_fuzz:
+    test_name: vendor_case11_seq_status_fuzz_Qualcomm_Dlink
+  case12_bursty_auth_mediatek:
+    test_name: vendor_case12_bursty_auth_MTK_Dlink
+  case13_radio_confusion_2_4GHz:
+    test_name: vendor_case13_radio_confusion_MTK_Dlink_2_4GHz
+  case13_radio_confusion_5GHz:
+    test_name: vendor_case13_radio_confusion_MTK_Dlink_5GHz
+
+wait_between_tests_sec: 10

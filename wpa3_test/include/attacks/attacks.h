@@ -13,6 +13,7 @@
 #include "attacks/DoS_hard/no_connect/ghost_attack/ghost_attack.h"
 #include "attacks/DoS_hard/no_connect/peer_deceiver/peer_deceiver.h"
 #include "attacks/DoS_hard/memory_omnivore/memory_omnivore.h"
+#include "attacks/DoS_hard/vendor_specific/vendor_specific.h"
 #include "attacks/DoS_soft/bl0ck/bl0ck.h"
 #include "attacks/DoS_soft/bl0ck/test_monitor_bl0ck/test_sae_commit_monitor.h"
 #include "attacks/DoS_soft/channel_switch/channel_switch.h"
@@ -35,7 +36,6 @@
 #include "scanner/external_info.h"
 #include "scanner/iface_info.h"
 #include "scanner/sta_info.h"
-
 namespace wpa3_tester::attack_module_maps {
 /* map of attacker_module->attack setup function*/
 inline std::map<std::string, std::function<void(RunStatus &)>> setup_map = {
@@ -48,6 +48,7 @@ inline std::map<std::string, std::function<void(RunStatus &)>> setup_map = {
 	{ "cookie_guzzler", components::client_ap_setup_t },
 	{ "pmk_gobbler", components::client_ap_setup_t },
 	{ "memory_omnivore", components::client_ap_setup_t },
+	{ "vendor_specific", vendor_specific::setup_attack },
 	{ "double_decker", components::client_ap_setup_t },
 	{ "bad_token", bad_token::setup_attack },
 	{ "ghost_attack", ghost_attack::setup_attack },
@@ -66,7 +67,6 @@ inline std::map<std::string, std::function<void(RunStatus &)>> setup_map = {
 	{ "wpa3_trans_downgrade", wpa3_trans_downgrade::setup_attack },
 	{ "sta_info", sta_info::setup_attack },
 };
-
 /* map of attacker_module->attack run function*/
 inline std::map<std::string, std::function<void(RunStatus &)>> run_map = {
 	// --------------- scans/ sanity checks
@@ -85,6 +85,7 @@ inline std::map<std::string, std::function<void(RunStatus &)>> run_map = {
 	{ "cookie_guzzler", cookie_guzzler::run_attack },
 	{ "pmk_gobbler", pmk_gobbler::run_attack },
 	{ "memory_omnivore", memory_omnivore::run_attack },
+	{ "vendor_specific", vendor_specific::run_attack },
 	{ "double_decker", double_decker::run_attack },
 	{ "bad_token", bad_token::run_attack },
 	{ "ghost_attack", ghost_attack::run_attack },
@@ -103,7 +104,6 @@ inline std::map<std::string, std::function<void(RunStatus &)>> run_map = {
 	{ "owe_trans", owe_trans::run_attack },
 	{ "wpa3_trans_downgrade", wpa3_trans_downgrade::run_attack },
 };
-
 /* map of attacker_module->stats run function*/
 inline std::map<std::string, std::function<void(const RunStatus &)>> stats_map = {
 	{ "channel_switch", CSA_attack::stats_attack },
@@ -116,6 +116,7 @@ inline std::map<std::string, std::function<void(const RunStatus &)>> stats_map =
 	{ "cookie_guzzler", cookie_guzzler::stats_attack },
 	{ "pmk_gobbler", pmk_gobbler::stats_attack },
 	{ "memory_omnivore", memory_omnivore::stats_attack },
+	{ "vendor_specific", vendor_specific::stats_attack },
 	{ "double_decker", double_decker::stats_attack },
 	{ "bad_token", bad_token::stats_attack },
 	{ "ghost_attack", ghost_attack::stats_attack },

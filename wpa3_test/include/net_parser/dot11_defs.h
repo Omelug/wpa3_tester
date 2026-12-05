@@ -49,8 +49,11 @@ enum ReasonCode : uint16_t {
 };
 // IEEE 802.11-2024, Table 9-36 - NOTE: incomplete, only values used in this project
 enum AuthAlg : uint16_t {
-	AUTH_ALG_OPEN = 0, // Open System
-	AUTH_ALG_SAE  = 3, // Simultaneous Authentication of Equals
+	AUTH_ALG_OPEN       = 0, // Open System
+	AUTH_ALG_SHARED_KEY = 1, // Shared Key
+	AUTH_ALG_FT         = 2, // Fast BSS Transition
+	AUTH_ALG_SAE        = 3, // Simultaneous Authentication of Equals
+	AUTH_ALG_FILS       = 4, // Fast Initial Link Setup
 };
 // Authentication Transaction Sequence Number - IEEE 802.11-2024, Section 9.3.3.12
 enum AuthSeq : uint16_t {

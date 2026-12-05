@@ -1,0 +1,109 @@
+title: Vendor-specific WPA3-SAE DoS attacks (paper Section 6)
+$extends: ../dos_time.comp.schema.yaml
+type: object
+required:
+  - actors
+  - attack_config
+properties:
+  actors:
+    required:
+      - ap
+      - client
+      - attacker
+  attack_config:
+    type: object
+    required:
+      $UNION: [ case ]
+    additionalProperties: false
+    properties:
+      case:
+        type: integer
+        minimum: 1
+        maximum: 13
+        description: "Paper Section 6 case I-XIII"
+      variant:
+        type: string
+        enum: [ "", empty, payload ]
+        description: "case X: empty or payload; other cases ignore it"
+      burst_size:
+        type: integer
+        minimum: 1
+        description: "frames sent back-to-back per burst"
+      frames_per_second_limit:
+        type: integer
+        minimum: 1
+        description: "global injection rate cap"
+      inter_frame_gap_us:
+        type: integer
+        minimum: 0
+        default: 0
+        description: "optional delay between two injected frames (microseconds)"
+      pause_ms:
+        type: integer
+        minimum: 0
+        default: 0
+        description: "optional pause between bursts (milliseconds)"
+      target_mac:
+        type: string
+        pattern: '^$|^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$'
+        description: "override target BSSID; empty = AP actor MAC"
+      attacker_channel:
+        type: integer
+        minimum: 0
+        maximum: 196
+        default: 0
+        description: "channel the injector is tuned to; 0 = AP channel (cross-band cases need the other band)"
+      use_connected_stas:
+        type: boolean
+        default: true
+        description: "spoof all STAs reported by a whitebox AP, not only the client actor"
+      target_sta_mac:
+        type: string
+        pattern: '^$|^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$'
+        description: "explicit victim STA MAC; empty = auto (client + connected STAs)"
+      capture_sae:
+        type: boolean
+        default: true
+        description: "capture Scalar/Finite from a real failed SAE handshake; false = generated valid points"
+      sae_group:
+        type: integer
+        enum: [ 19, 20, 21 ]
+        default: 19
+        description: "SAE elliptic-curve group used for generated/captured commit values"
+      algo:
+        type: integer
+        minimum: 0
+        maximum: 65535
+        description: "case II/VIII: overrides the default invalid auth algorithm"
+      status_code:
+        type: integer
+        minimum: 0
+        maximum: 65535
+        description: "case III: invalid status code (default 77)"
+      send_confirm:
+        type: integer
+        minimum: 0
+        maximum: 65535
+        description: "case IV: invalid Send-Confirm counter (default 0x1111)"
+      send_interval_ms:
+        type: integer
+        minimum: 1
+        description: "case I: interval between two single-frame injections"
+      phase1_sec:
+        type: integer
+        minimum: 0
+        description: "case VI/VII: duration of the first (stressing/random-MAC) phase"
+      phase1_target_mac:
+        type: string
+        pattern: '^$|^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$'
+        description: "case VI: BSSID used during phase 1 (empty = target_mac/AP MAC)"
+      phase1_channel:
+        type: integer
+        minimum: 0
+        maximum: 196
+        default: 0
+        description: "case VI: channel used during phase 1 (0 = attacker_channel)"
+      phase2_interval_ms:
+        type: integer
+        minimum: 1
+        description: "case VII: gap between single victim-MAC frames in phase 2"

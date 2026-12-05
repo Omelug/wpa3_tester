@@ -33,7 +33,11 @@ void run_attack(RunStatus &rs) {
     attack.watch_inner_size   = cfg.value("watch_inner_size",   static_cast<size_t>(0));
     attack.inject_eapol_amsdu = cfg.value("inject_eapol_amsdu", false);
     attack.attacker_dns_v6    = cfg.value("attacker_dns_v6",    string("::1"));
-    attack.victim_ip          = cfg.value("victim_ip",          client.get(SK::ip_addr));
+    {
+        auto vip = cfg.value("victim_ip", string{});
+        if (vip.empty()) try { vip = client.get(SK::ip_addr); } catch (...) {}
+        attack.victim_ip = vip;
+    }
     attack.trigger_count      = cfg.value("trigger_count",      3);
 
     if(attack.watch_inner_size > 0)

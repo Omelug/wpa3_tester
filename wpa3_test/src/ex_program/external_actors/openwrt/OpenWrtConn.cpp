@@ -136,19 +136,14 @@ void OpenWrtConn::setup_iface(
 	// enable disabled radio
 	if(radio.value("disabled", false)) exec("uci set wireless." + radio_name + ".disabled=0");
 
-	// Remove stale sections left by old setup_ap runs (named phy\d+_ap\d+ or wpa3_tester_*).
-	// These pollute UCI ordering and cause subsequent Wi-Fi up to assign the wrong AP slot.
-	exec("for s in $(uci show wireless | grep '=wifi-iface' | sed 's/wireless\\.//;s/=.*//' | grep -E '^(phy[0-9]+_ap|wpa3_tester_)'); do uci delete wireless.$s 2>/dev/null; done; uci commit wireless 2>/dev/null; true");
+	// remove every BSS on this radio (stale wifinet*/phyX_ap/wpa3_tester_*)
+	// keeping only one tester BSS per radio
+	exec("for s in $(uci show wireless | grep '=wifi-iface' | sed 's/wireless\\.//;s/=.*//'); do "
+		 "dev=\"$(uci -q get wireless.$s.device)\"; "
+		 "[ \"$dev\" = \"" + radio_name + "\" ] && uci delete wireless.$s 2>/dev/null; "
+		 "done; uci commit wireless 2>/dev/null; true");
 
-	// find existing section or create new
-	string section;
-	for(const auto &iface: radio.at("interfaces")){
-		if(iface.contains("section")){
-			section = iface.at("section").get<string>();
-			break; // reuse existing
-		}
-	}
-	if(section.empty()) section = TESTER_NAME+"_" + radio_name; // create new
+	const string section = TESTER_NAME + "_" + radio_name;
 	log(LogLevel::DEBUG, "Setting up wifi-iface {} for {}", section, radio_name);
 
 	exec("uci delete wireless." + section + "_open 2>/dev/null");
@@ -458,6 +453,7 @@ void OpenWrtConn::setup_ap(const RunStatus &rs, ActorPtr &actor){
 	ret = 0;
 	exec("wifi reload 2>&1", false, &ret);
 	if(ret != 0) log(LogLevel::WARNING, "wifi reload returned non-zero ({}) after setup_ap - AP may not be configured correctly", ret);
+	exec("wifi up " + actor.get(SK::radio) + " 2>/dev/null; true");
 
 	const string current_iface = wait_for_ifname(section);
 	if(current_iface != wifi_iface){

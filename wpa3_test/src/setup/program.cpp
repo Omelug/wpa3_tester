@@ -26,7 +26,9 @@ void program::start(RunStatus &rs, const string &actor_name) {
 	if(program == "openwrt") {
 		if(actor->conn == nullptr) throw setup_err("openwrt have to have connection");
 		actor->conn.get()->setup_ap(rs, actor); // reload wifi -> show ENABLED again
-		actor->conn.get()->logger(rs, actor_name);
+		// router has one global syslog -> re-run would kill primary one
+		if(actor_name == "ap" || !rs.actor("ap"))
+			actor->conn.get()->logger(rs, actor_name);
 		return;
 	}
 	if(program == "hostapd-mana") {

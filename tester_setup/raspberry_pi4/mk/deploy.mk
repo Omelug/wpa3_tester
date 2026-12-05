@@ -3,7 +3,7 @@ TEST_SUITE ?= ssid_confusion_filler
 GDB_PORT ?= 1234
 
 # forward-declare targets from sibling mk files so CLion resolves them
-.PHONY: bootstrap run run_debug deploy-debug deploy-cross internet gdbserver-start
+.PHONY: bootstrap run run_debug deploy-debug deploy-cross internet gdbserver-start kill-unlock
 
 bootstrap: ath_masker
 	@test -n "$(PI)" || { echo "Error: PI is not set. Usage: make bootstrap PI=<address>"; exit 1; }
@@ -16,6 +16,21 @@ run: deploy-cross internet
 	$(SSH) -t "sudo $(REMOTE)/build/bin/wpa3_tester --test_suite $(TEST_SUITE)"
 run_test: deploy-cross internet
 	$(SSH) -t "sudo $(REMOTE)/build/bin/wpa3_tester --test $(TEST)"
+
+# kill a stuck tester on the raspberry and drop exclusive lock file
+kill-unlock:
+	@test -n "$(PI)" || { echo "Error: PI not set"; exit 1; }
+	@echo "==> Stopping wpa3_tester on $(PI) and removing /tmp/wpa3_tester.lock"
+	@printf '%s\n' \
+		"pkill -TERM -f '[w]pa3_tester/build/bin/wpa3_tester' 2>/dev/null || true" \
+		"sleep 2" \
+		"pkill -KILL -f '[w]pa3_tester/build/bin/wpa3_tester' 2>/dev/null || true" \
+		"rm -f /tmp/wpa3_tester.lock" \
+		"if pgrep -f '[w]pa3_tester/build/bin/wpa3_tester' >/dev/null; then" \
+		"    echo 'WARNING: wpa3_tester is still running'; exit 1" \
+		"else" \
+		"    echo 'wpa3_tester stopped, lock removed'" \
+		"fi" | $(SSH) "sudo sh -s"
 
 FORCE:
 

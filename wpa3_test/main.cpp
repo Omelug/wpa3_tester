@@ -1,5 +1,7 @@
 #include <iostream>
 #include <unistd.h>
+#include <fcntl.h>
+#include <sys/file.h>
 #include <argparse/argparse.hpp>
 #include <yaml-cpp/yaml.h>
 
@@ -110,6 +112,14 @@ int main(const int argc, char *argv[]){
 	setup_signals();
 	if(geteuid() != 0){
 		cerr << "Error: must be run as root (sudo)" << endl;
+		return 1;
+	}
+
+	// lock file for tester (to not run 2 testers at same time)
+	const int lock_fd = open("/tmp/wpa3_tester.lock", O_CREAT | O_RDWR | O_CLOEXEC, 0666);
+	if(lock_fd >= 0 && flock(lock_fd, LOCK_EX | LOCK_NB) != 0){
+		cerr << "Error: another wpa3_tester instance is already running "
+				"(lock /tmp/wpa3_tester.lock)" << endl;
 		return 1;
 	}
 

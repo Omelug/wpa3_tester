@@ -20,6 +20,7 @@ struct AmsduEntry {
 	std::optional<bool> got_mitm;
 	std::optional<bool> injected_26144;
 	std::optional<bool> flipped_24588;
+	std::optional<bool> client_got_ra;
 	std::optional<bool> dns_queried;
 	std::filesystem::path rel_path;
 	static AmsduEntry parse(const std::filesystem::path &test_folder);

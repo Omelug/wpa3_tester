@@ -64,6 +64,7 @@ void AmsduEntry::render_table(
 				COL("MitM",         e.got_mitm);
 				COL("26144 inject", e.injected_26144);
 				COL("24588 flip",   e.flipped_24588);
+				COL("RA at client", e.client_got_ra);
 				COL("DNS queried",  e.dns_queried);
 			})->render();
 #undef COL
@@ -81,8 +82,8 @@ void AmsduEntry::generate_report(RunSuiteStatus &rss) {
 		return;
 	}
 	report << "## Test Results\n\n";
-	report << "| Test | AP MAC | Client MAC | Client driver | rogue_client | rogue_ap | MitM | 26144 inject | 24588 flip | DNS queried |\n";
-	report << "|------|--------|------------|---------------|--------------|----------|:----:|:------------:|:----------:|:-----------:|\n";
+	report << "| Test | AP MAC | Client MAC | Client driver | rogue_client | rogue_ap | MitM | 26144 inject | 24588 flip | RA at client | DNS queried |\n";
+	report << "|------|--------|------------|---------------|--------------|----------|:----:|:------------:|:----------:|:------------:|:-----------:|\n";
 	for(const auto &e: entries) {
 		report << "| " << report::link(e.test_name, e.rel_path / REPORT_NAME)
 			<< " | " << e.ap_mac
@@ -93,6 +94,7 @@ void AmsduEntry::generate_report(RunSuiteStatus &rss) {
 			<< " | " << e.got_mitm
 			<< " | " << e.injected_26144
 			<< " | " << e.flipped_24588
+			<< " | " << e.client_got_ra
 			<< " | " << e.dns_queried
 			<< " |\n";
 	}

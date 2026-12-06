@@ -104,6 +104,11 @@ observers:
     program: tshark
     program_config:
       filter: "special_filter:actors"
+  client_cap:
+    actor: client
+    program: tshark
+    program_config:
+      filter: "icmp6 or udp port 53"
 
 attack_config:
   attack_time: 60
@@ -126,5 +131,9 @@ attack_config:
   victim_ip: ""
   trigger_count: 3
   watch_inner_size: 0   # 0 = auto-compute
+
+  # Delay the 26144 injection + 24588 trigger after GotMitm so tshark captures
+  # are already running and the flipped frame / client reaction are recorded.
+  hook_delay_ms: 3000
 
 rewrite: errors

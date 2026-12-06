@@ -1,0 +1,91 @@
+name: sa_query_dos
+attacker_module: sa_query_dos
+
+actors:
+  ap:
+    source: internal
+    selection:
+      channel: 11
+      permanent_mac: "90:de:80:4e:31:e6"
+      condition: [ AP, 2_4GHz, netns_change ]
+    setup:
+      program: hostapd
+      program_config:
+        other_options: -d
+        version: 2_11
+        driver: nl80211
+        ssid: test_sa_query
+        hw_mode: g
+        auth_algs: 1
+        wpa: 2
+        ieee80211n: 1
+        ieee80211w: 2
+        wpa_key_mgmt: SAE
+        rsn_pairwise: CCMP
+        sae_password: password123
+        channel: 11
+    ip_addr: "172.16.100.1"
+    netns: ap
+
+  client:
+    source: internal
+    selection:
+      permanent_mac: "24:ec:99:bf:c7:cf"
+      condition: [ managed, 2_4GHz, netns_change ]
+      channel: 11
+    setup:
+      program: wpa_supplicant
+      program_config:
+        version: 2_11
+        other_options: -d
+        ctrl_interface: /var/run/wpa_supplicant
+        group: CCMP
+        ieee80211w: 2
+        key_mgmt: SAE
+        pairwise: CCMP
+        proto: RSN
+        sae_password: password123
+        ssid: test_sa_query
+    netns: sta
+    ip_addr: "172.16.100.2"
+
+  # The only actor that captures and injects. Works with internal, external or
+  # otherwise "blackbox" AP/client, because it only needs its own monitor iface.
+  attacker:
+    source: internal
+    selection:
+      permanent_mac: "90:de:80:de:fd:b2"
+      driver: [ mt76x2u, mt76x2u_git ]
+      condition: [ monitor, 2_4GHz ]
+      channel: 11
+
+observers:
+  watch_client:
+    actor: client
+    program: wpa_cli
+    program_config:
+      interval: 2
+  tester_dmesg:
+    program: dmesg
+    program_config:
+      level: "emerg,alert,crit,err,warn,notice,info,debug"
+  # Captures the client's Association Request during setup (used as the replay
+  # template) and then the attack itself as evidence. The module does not spawn
+  # its own tshark process.
+  attacker_cap:
+    actor: attacker
+    program: tshark
+    program_config:
+      filter: "special_filter:actors"
+
+attack_config:
+  attack_time: 30
+  sleep_before_sec: 5
+  sleep_after_sec: 5
+  iperf: true
+  iperf_time_sec: 10
+  sa_query_timeout_ms: 1500
+  disconnect_wait_sec: 15
+  success_criterion: ap_removed
+
+rewrite: errors

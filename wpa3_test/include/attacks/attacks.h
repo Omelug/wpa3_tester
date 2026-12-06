@@ -20,6 +20,7 @@
 #include "attacks/DoS_soft/deauth/deauth.h"
 #include "attacks/DoS_soft/expected_vht_beacon/expected_vht_beacon.h"
 #include "attacks/DoS_soft/malformed_eapol1/malformed_eapol1.h"
+#include "attacks/DoS_soft/sa_query_dos/sa_query_dos.h"
 #include "attacks/components/setup_connections.h"
 #include "attacks/downgrade/owe_trans.h"
 #include "attacks/downgrade/wpa3_downgrade_filler.h"
@@ -44,6 +45,7 @@ inline std::map<std::string, std::function<void(RunStatus &)>> setup_map = {
 	{ "bl0ck", bl0ck_attack::setup_attack },
 	{ "deauth", deauth_attack::setup_attack },
 	{ "malformed_eapol1", eapol_logoff::setup_attack },
+	{ "sa_query_dos", sa_query_dos::setup_attack },
 	{ "expected_vht_beacon", expected_vht_beacon_attack::setup_attack },
 	{ "cookie_guzzler", components::client_ap_setup_t },
 	{ "pmk_gobbler", components::client_ap_setup_t },
@@ -81,6 +83,7 @@ inline std::map<std::string, std::function<void(RunStatus &)>> run_map = {
 	{ "sae_commit_monitor_test", test_sae_commit_monitor::run_attack },
 	{ "deauth", deauth_attack::run_attack },
 	{ "malformed_eapol1", eapol_logoff::run_attack },
+	{ "sa_query_dos", sa_query_dos::run_attack },
 	{ "expected_vht_beacon", expected_vht_beacon_attack::run_attack },
 	{ "cookie_guzzler", cookie_guzzler::run_attack },
 	{ "pmk_gobbler", pmk_gobbler::run_attack },
@@ -112,6 +115,7 @@ inline std::map<std::string, std::function<void(const RunStatus &)>> stats_map =
 	{ "bl0ck_monitor_test", test_monitor_bl0ck::stats_attack },
 	{ "sae_commit_monitor_test", test_sae_commit_monitor::stats_attack },
 	{ "malformed_eapol1", eapol_logoff::stats },
+	{ "sa_query_dos", sa_query_dos::stats_attack },
 	{ "expected_vht_beacon", expected_vht_beacon_attack::stats_attack },
 	{ "cookie_guzzler", cookie_guzzler::stats_attack },
 	{ "pmk_gobbler", pmk_gobbler::stats_attack },

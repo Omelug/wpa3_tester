@@ -6,7 +6,6 @@
 #include "overview/described.h"
 #include "system/hw_capabilities.h"
 #include "visual/result_helper.h"
-
 #include <cassert>
 #include <cctype>
 #include <chrono>
@@ -17,16 +16,13 @@
 #include <optional>
 #include <thread>
 #include <utility>
-
 namespace wpa3_tester::observer {
 using namespace std;
 using namespace filesystem;
-
 IperfData parse_iperf_log(const path &log_path, const string &actor_tag) {
 	IperfData data;
 	ifstream ifs(log_path);
 	if(!ifs.is_open()) return data;
-
 	// --bidir writes one TX-C and one RX-C line per interval
 	// Keep the two directions separate so the graph can draw two curves.
 	map<double, double> tx_kbps;
@@ -37,23 +33,19 @@ IperfData parse_iperf_log(const path &log_path, const string &actor_tag) {
 		if(line.find("[cmd]") != string::npos) continue;
 		if(line.find("- - - - - - - - - - -") != string::npos) break;
 		if(line.find("sender") != string::npos || line.find("receiver") != string::npos) continue;
-
 		const bool is_tx = line.find("[TX") != string::npos;
 		const bool is_rx = line.find("[RX") != string::npos;
 		if(!is_tx && !is_rx) continue;
-
 		auto pos_rate = line.find("Mbits/sec");
 		const bool is_mbits = pos_rate != string::npos;
 		if(!is_mbits) {
 			pos_rate = line.find("Kbits/sec");
 			if(pos_rate == string::npos) continue;
 		}
-
 		size_t end = pos_rate;
 		while(end > 0 && isspace(static_cast<unsigned char>(line[end - 1]))) --end;
 		size_t start = end;
 		while(start > 0 && (isdigit(static_cast<unsigned char>(line[start - 1])) || line[start - 1] == '.')) --start;
-
 		double bw = 0.0;
 		try {
 			bw = stod(line.substr(start, end - start));
@@ -62,7 +54,6 @@ IperfData parse_iperf_log(const path &log_path, const string &actor_tag) {
 			continue;
 		}
 		if(is_mbits) bw *= 1000.0;
-
 		const auto bracket = line.rfind(']');
 		if(bracket == string::npos) continue;
 		char *iv_end = nullptr;
@@ -73,11 +64,9 @@ IperfData parse_iperf_log(const path &log_path, const string &actor_tag) {
 		else
 			rx_kbps[static_cast<double>(iv_start)] += bw;
 	}
-
 	map<double, pair<double, double>> merged;
 	for(const auto &[iv, v]: tx_kbps) merged[iv].first = v;
 	for(const auto &[iv, v]: rx_kbps) merged[iv].second = v;
-
 	data.intervals.reserve(merged.size());
 	data.tx_bandwidths.reserve(merged.size());
 	data.rx_bandwidths.reserve(merged.size());
@@ -88,13 +77,10 @@ IperfData parse_iperf_log(const path &log_path, const string &actor_tag) {
 	}
 	return data;
 }
-
 static void render_graph(const IperfData &data, const string &label, const path &output_path) {
 	if(data.intervals.empty() || (data.tx_bandwidths.empty() && data.rx_bandwidths.empty())) return;
-
 	FILE *gp = popen("gnuplot", "w");
 	if(!gp) { throw run_err("Could not open pipe to gnuplot. Is it installed?"); }
-
 	const string ext = output_path.extension().string();
 	if(ext == ".png") {
 		fprintf(gp, "set terminal pngcairo size 800,600\n");
@@ -103,7 +89,6 @@ static void render_graph(const IperfData &data, const string &label, const path 
 	} else {
 		fprintf(gp, "set terminal pdf\n");
 	}
-
 	fprintf(gp, "set output '%s'\n", output_path.c_str());
 	fprintf(gp, "set title 'Iperf Throughput: %s'\n", label.c_str());
 	fprintf(gp, "set xlabel 'Time [s]'\n");
@@ -111,10 +96,8 @@ static void render_graph(const IperfData &data, const string &label, const path 
 	fprintf(gp, "set yrange [0:*]\n");
 	fprintf(gp, "set grid\n");
 	fprintf(gp, "set key outside\n");
-
 	fprintf(gp, "plot '-' with lines lw 2 lc rgb 'blue' title 'TX (client -> AP)', "
 			   "'-' with lines lw 2 lc rgb 'red' title 'RX (AP -> client)'\n");
-
 	for(size_t i = 0; i < data.tx_bandwidths.size(); ++i)
 		fprintf(gp, "%f %f\n", data.intervals[i], data.tx_bandwidths[i]);
 	fprintf(gp, "e\n");
@@ -123,44 +106,35 @@ static void render_graph(const IperfData &data, const string &label, const path 
 	fprintf(gp, "e\n");
 	pclose(gp);
 }
-
 void iperf3_graph(const path &log_path, const string &actor_tag, const string &output_png) {
 	if(!exists(log_path)) { throw config_err("iperf3 log file not found: " + log_path.string()); }
-
 	const IperfData data = parse_iperf_log(log_path, actor_tag);
 	if(data.tx_bandwidths.empty() && data.rx_bandwidths.empty()) {
 		log(LogLevel::WARNING, "No samples parsed for: {}", actor_tag);
 		return;
 	}
-
 	const path full_output_path = log_path.parent_path() / output_png;
 	try {
 		render_graph(data, actor_tag, full_output_path);
 		log(LogLevel::INFO, "Graph saved via {}", full_output_path.string());
 	} catch(const exception &e) { log(LogLevel::ERROR, "Rendering failed: {}", e.what()); }
 }
-
 constexpr string program_name = "iperf3";
-
 optional<GraphXYPoints> iperf_log_to_xy(const path &log_path, const string &label, const string &color) {
 	if(!exists(log_path)) return nullopt;
-
 	ifstream f(log_path);
 	string line;
 	vector<LogTimePoint> x_times;
 	vector<double> y_vals;
-
 	while(getline(f, line)) {
 		if(line.find("- - - -") != string::npos) break;
 		if(line.find("sender") != string::npos || line.find("receiver") != string::npos) continue;
 		if(line.find("sec") == string::npos) continue;
-
 		const auto bracket = line.find(']');
 		if(bracket == string::npos) continue;
 		char *iv_start_end = nullptr;
 		float iv_start = strtof(line.c_str() + bracket + 1, &iv_start_end);
 		if(iv_start_end == line.c_str() + bracket + 1) continue;
-
 		auto extract_bw = [&](const size_t unit_pos) -> double {
 			size_t end = unit_pos;
 			while(end > 0 && isspace(static_cast<unsigned char>(line[end - 1]))) --end;
@@ -172,7 +146,6 @@ optional<GraphXYPoints> iperf_log_to_xy(const path &log_path, const string &labe
 				return stod(line.substr(start, end - start));
 			} catch(...) { return -1.0; }
 		};
-
 		double bw_mbits;
 		if(const auto pos = line.rfind("Mbits/sec"); pos != string::npos) {
 			bw_mbits = extract_bw(pos);
@@ -181,18 +154,14 @@ optional<GraphXYPoints> iperf_log_to_xy(const path &log_path, const string &labe
 			bw_mbits = v < 0 ? v : v / 1000.0;
 		} else
 			continue;
-
 		if(bw_mbits < 0) continue;
-
 		const auto dur = chrono::duration_cast<chrono::nanoseconds>(chrono::duration<double>(iv_start));
 		x_times.emplace_back(dur);
 		y_vals.push_back(bw_mbits);
 	}
-
 	if(x_times.empty()) return nullopt;
 	return GraphXYPoints(x_times, y_vals, label, color, YAxis::Y2, 0.0, 15.0);
 }
-
 static void kill_iperf3_port(const RunStatus &rs, const string &actor_name) {
 	vector<string> kill_cmd;
 	add_nets_header(rs, kill_cmd, actor_name);
@@ -201,7 +170,6 @@ static void kill_iperf3_port(const RunStatus &rs, const string &actor_name) {
 	for(const auto &p: kill_cmd) cmd += p + " ";
 	system((cmd + "2>/dev/null").c_str());
 }
-
 void start_iperf3(RunStatus &rs, const string &actor_name, const string &src_name, const string &dst_name) {
 	kill_iperf3_port(rs, src_name);
 	rs.process_manager.stop(actor_name);
@@ -231,7 +199,6 @@ void start_iperf3(RunStatus &rs, const string &actor_name, const string &src_nam
 			src_name,
 			output.empty() ? "<no output>" : output);
 	}
-
 	vector<string> probe = {};
 	add_nets_header(rs, probe, src_name);
 	probe.insert(probe.end(),
@@ -271,7 +238,6 @@ void start_iperf3(RunStatus &rs, const string &actor_name, const string &src_nam
 			probe_attempts,
 			probe_status);
 	}
-
 	vector<string> command = {};
 	add_nets_header(rs, command, src_name);
 	command.insert(command.end(),
@@ -294,7 +260,6 @@ void start_iperf3(RunStatus &rs, const string &actor_name, const string &src_nam
 	const path obs = get_observer_folder(rs, program_name);
 	rs.process_manager.run(actor_name, command, obs, obs);
 }
-
 void start_iperf3_server(RunStatus &rs, const string &actor_name, const string &server_name) {
 	const auto server_actor = rs.get_actor(server_name);
 	if(server_actor->is_external_WB()) {
@@ -333,15 +298,12 @@ void start_iperf3_server(RunStatus &rs, const string &actor_name, const string &
 	rs.process_manager.run(actor_name, command, obs, obs);
 	rs.process_manager.after_stop(actor_name, [obs] { set_public_perms(obs); });
 }
-
 static constexpr int ZERO_STREAK_THRESHOLD = 5; // stable/down iperf
-
 described_str iperf_was_down(RunStatus &rs, const path &test_folder) {
 	const path dir = test_folder / "observer" / "iperf3";
 	const path ap = dir / "ap_iperf3_server.log";
 	const path cl = dir / "client_iperf3_gen.log";
 	if(!exists(ap) && !exists(cl)) return {};
-
 	const auto sev = [](const described_str &r) -> int {
 		return r.value() == "down" ? 2 : r.value() == "unstable" ? 1 : 0;
 	};
@@ -349,7 +311,21 @@ described_str iperf_was_down(RunStatus &rs, const path &test_folder) {
 	const auto ap_r = described_str{};
 	// const auto ap_r = iperf_log_has_zero_plain(ap,
 	// visual::helper::get_run_window(rs, rs.get_actor("ap")));
-	const auto cl_r = iperf_log_has_zero_plain(cl, visual::helper::get_run_window(rs, rs.get_actor("client")));
+	auto cl_r = iperf_log_has_zero_plain(cl, visual::helper::get_run_window(rs, rs.get_actor("client")));
+	if(cl_r.empty() && exists(cl)) {
+		ifstream f(cl);
+		string line;
+		bool has_data = false, has_error = false;
+		while(getline(f, line)) {
+			if(line.find("- - - -") != string::npos) break;
+			if(line.find("bits/sec") != string::npos) has_data = true;
+			if(line.find("iperf3: error") != string::npos || line.find("unable to connect") != string::npos ||
+				line.find("Connection refused") != string::npos)
+				has_error = true;
+		}
+		if(has_error) cl_r += { "down", "iperf3 error (no connectivity)" };
+		else if(!has_data) cl_r += { "error", "no iperf samples" };
+	}
 	// Add less severe first so value() (last pair) == worst
 	described_str result;
 	if(sev(ap_r) <= sev(cl_r)) {
@@ -362,7 +338,6 @@ described_str iperf_was_down(RunStatus &rs, const path &test_folder) {
 	if(result.empty()) result += { "ok", "iperf3 ok" };
 	return result;
 }
-
 described_str iperf_log_has_zero_plain(const path &log_path, const TimeWindow &window) {
 	if(!exists(log_path)) return {};
 	ifstream f(log_path);
@@ -372,7 +347,6 @@ described_str iperf_log_has_zero_plain(const path &log_path, const TimeWindow &w
 	float last_iv = -999.0f;
 	bool cur_iv_has_data = false;
 	bool cur_iv_nonzero = false;
-
 	// commit the accumulated zero-status of the previous interval and reset
 	// --bidir has a TX-C and an RX-C line for the same interval: an interval is
 	// zero only when both directions are zero (sum of the directions)
@@ -388,12 +362,10 @@ described_str iperf_log_has_zero_plain(const path &log_path, const TimeWindow &w
 		cur_iv_has_data = false;
 		cur_iv_nonzero = false;
 	};
-
 	while(get_line_in_window(f, line, window)) {
 		if(line.find("- - - -") != string::npos) break;
 		if(line.find("sender") != string::npos || line.find("receiver") != string::npos) continue;
 		if(line.find("bits/sec") == string::npos) continue;
-
 		// Use rfind(']') to skip timestamp/process-name prefix and find the
 		// stream role bracket
 		const auto bracket = line.rfind(']');
@@ -409,7 +381,6 @@ described_str iperf_log_has_zero_plain(const path &log_path, const TimeWindow &w
 		if(line.find("0.00 Bytes") == string::npos) cur_iv_nonzero = true;
 	}
 	commit();
-
 	described_str r;
 	if(max_streak >= ZERO_STREAK_THRESHOLD)
 		r += { "down", "iperf3 down (>=" + to_string(ZERO_STREAK_THRESHOLD) + "s)" };

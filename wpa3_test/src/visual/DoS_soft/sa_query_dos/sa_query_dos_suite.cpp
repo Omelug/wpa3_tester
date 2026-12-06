@@ -1,11 +1,13 @@
 #include "visual/DoS_soft/sa_query_dos/sa_query_dos_suite.h"
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include "config/RunStatus.h"
 #include "ex_program/hostapd/hostapd_helper.h"
+#include "logger/log_util.h"
 #include "logger/report.h"
+#include "observer/dmesg_wrapper.h"
 #include "observer/iperf_wrapper.h"
+#include "observer/tshark_wrapper.h"
 #include "overview/html_utils.h"
 #include "visual/result_helper.h"
 #include "visual/suite_helper.h"
@@ -28,36 +30,24 @@ SaQueryDosEntry SaQueryDosEntry::parse(const path &test_folder) {
 	const auto att = rs->get_actor("attacker");
 	e.attacker_mac = att->get(SK::mac);
 	e.attacker_driver = att[SK::driver_name];
-	e.client_mfp = helper::get_client_mfp(*rs, helper::get_run_window(*rs));
-	const string ap_view = e.ap_disconnected.value_or(false) ? "yes" : "no";
-	const string client_view = e.client_disconnected.value_or(false) ? "yes" : "no";
-	const string dropped = e.client_dropped_deauth.value_or(false) ? "yes" : "no";
-	e.disconnected += { ap_view, "AP view; client view=" + client_view + ", client dropped deauth=" + dropped };
-	const path iperf_log = test_folder / "observer" / "iperf3" / "client_iperf3_gen.log";
-	if(exists(iperf_log)) {
-		try {
-			const auto window = helper::get_run_window(*rs, rs->get_actor("client"));
-			e.iperf = observer::iperf_log_has_zero_plain(iperf_log, window);
-			if(e.iperf.empty()) {
-				ifstream f(iperf_log);
-				string line;
-				bool has_data = false;
-				bool has_error = false;
-				while(getline(f, line)) {
-					if(line.find("- - - -") != string::npos) break;
-					if(line.find("bits/sec") != string::npos) has_data = true;
-					if(line.find("iperf3: error") != string::npos || line.find("unable to connect") != string::npos ||
-						line.find("Connection refused") != string::npos)
-						has_error = true;
-				}
-				if(has_error) e.iperf += { "down", "iperf3 error (no connectivity)" };
-				else if(!has_data) e.iperf += { "error", "no iperf samples" };
-				else e.iperf += { "ok", "iperf3 ok" };
-			}
-		} catch(const exception &) {
-			e.iperf += { "error", "iperf evaluation failed" };
-		}
-	}
+	const auto window = helper::get_run_window(*rs);
+	e.client_mfp = helper::get_client_mfp(*rs, window);
+	const auto ap_log = test_folder / "logger" / "ap.log";
+	const auto pcap = test_folder / "observer" / "tshark" / "attacker_capture.pcap";
+	e.ap_disconnected = !get_time_logs(*rs, "ap", "AP-STA-DISCONNECTED", window).empty();
+	const auto client_disc = helper::get_client_disconnected(*rs, window);
+	e.client_disconnected = client_disc.value().value_or(false);
+	const auto client_log = test_folder / "logger" / "client.log";
+	e.client_dropped_deauth = exists(client_log) &&
+		!observer::dmesg::grep_log(client_log, "Unprotected Deauthentication frame dropped", window).empty();
+	const string sa_filter = "wlan.fc.type == 0 && wlan.fc.subtype == 13 && wlan.fc.protected == 1";
+	e.sa_query_seen = !observer::tshark::get_tshark_events(*rs, "attacker", sa_filter, {}, window).empty() ||
+		!observer::dmesg::grep_log(ap_log, "SA Query", window).empty();
+	e.sa_query_timed_out = !observer::dmesg::grep_log(ap_log, "timed out SA Query", window).empty();
+	e.disconnected += { e.ap_disconnected.value_or(false) ? "yes" : "no",
+		"AP view; client view=" + string(e.client_disconnected.value_or(false) ? "yes" : "no") +
+		", client dropped deauth=" + (e.client_dropped_deauth.value_or(false) ? "yes" : "no") };
+	e.iperf = observer::iperf_was_down(*rs, test_folder);
 	return e;
 }
 vector<SaQueryDosEntry> SaQueryDosEntry::collect_results(const path &suite_data_dir) {
@@ -108,9 +98,9 @@ void SaQueryDosEntry::generate_report(RunSuiteStatus &rss) {
 		report << "| " << report::link(e.test_name, e.rel_path / REPORT_NAME)
 			<< " | " << e.ap_mac << " (" << e.ap_source << ")"
 			<< " | " << e.client_mac << " (" << e.client_source << ")"
-			<< " | " << e.attacker_mac << " (" << e.attacker_driver.value_or("-") << ")"
-			<< " | " << e.sa_query_seen.value_or(false)
-			<< " | " << e.sa_query_timed_out.value_or(false)
+			<< " | " << e.attacker_mac << " (" << e.attacker_driver << ")"
+			<< " | " << e.sa_query_seen
+			<< " | " << e.sa_query_timed_out
 			<< " | " << e.disconnected
 			<< " | " << e.iperf
 			<< " |\n";

@@ -8,6 +8,7 @@
 #include "attacks/DoS_soft/deauth.h"
 #include "attacks/DoS_soft/expected_vht_beacon.h"
 #include "attacks/DoS_soft/malformed_eapol1.h"
+#include "attacks/DoS_soft/sa_query_dos.h"
 #include "attacks/DoS_hard/vendor_specific.h"
 #include "attacks/downgrade/owe_trans.h"
 #include "attacks/downgrade/wpa3_trans_downgrade.h"
@@ -80,6 +81,7 @@ static string html_page(const vector<string> &targets) {
 			<li><a href="attacks/DoS_soft/bl0ck/index.html">bl0ck attacks</a></li>
 			<li><a href="attacks/DoS_soft/malformed_eapol1/index.html">malformed EAPOL-1</a></li>
 			<li><a href="attacks/DoS_soft/expected_vht_beacon/index.html">fake legacy(no HT/VHT) beacon DoS </a></li>
+			<li><a href="attacks/DoS_soft/sa_query_dos/index.html">SA Query / power-save DoS</a></li>
 		</ul>
 		<h3>downgrade</h3>
 		<ul>
@@ -147,6 +149,7 @@ int main(int argc, char *argv[]) {
 	wpa3_tester::overview::generate_deauth(output_dir, data_dir);
 	wpa3_tester::overview::generate_malformed_eapol1(output_dir, data_dir);
 	wpa3_tester::overview::generate_expected_vht_beacon(output_dir, data_dir);
+	wpa3_tester::overview::generate_sa_query_dos(output_dir, data_dir);
 	wpa3_tester::overview::generate_owe_trans(output_dir, data_dir);
 	wpa3_tester::overview::generate_wpa3_trans_downgrade(output_dir, data_dir);
 	wpa3_tester::overview::generate_vendor_specific(output_dir, data_dir);

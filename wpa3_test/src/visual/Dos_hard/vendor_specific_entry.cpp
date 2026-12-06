@@ -1,11 +1,9 @@
 #include "visual/DoS_hard/vendor_specific/vendor_specific_entry.h"
 #include <algorithm>
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <tuple>
 #include <vector>
-#include "default.h"
 #include "observer/iperf_wrapper.h"
 #include "overview/html_guard.h"
 #include "overview/html_utils.h"
@@ -14,40 +12,6 @@
 namespace wpa3_tester::visual::vendor_specific {
 using namespace std;
 using namespace filesystem;
-static bool log_has_iperf_data(const path &log_path) {
-	ifstream f(log_path);
-	string line;
-	while(getline(f, line)) {
-		if(line.find("- - - -") != string::npos) break;
-		if(line.find("sender") != string::npos || line.find("receiver") != string::npos) continue;
-		if(line.find("bits/sec") != string::npos) return true;
-	}
-	return false;
-}
-// An iperf error after valid samples is usually the final "server terminated"
-// message; it does not invalidate the measured attack window.  Only report an
-// error when the client failed before producing any sample.  Return the full
-// reason so it is visible in the described_str tooltip.
-static optional<string> iperf_error_reason(const path &log_path) {
-	ifstream f(log_path);
-	string line;
-	while(getline(f, line)) {
-		if(line.find("- - - -") != string::npos) break;
-		if(line.find("sender") != string::npos || line.find("receiver") != string::npos) continue;
-		if(line.find("bits/sec") != string::npos) return nullopt;
-		auto trim = [](string s) {
-			const auto first = s.find_first_not_of(" \t\r\n");
-			if(first == string::npos) return string{};
-			const auto last = s.find_last_not_of(" \t\r\n");
-			return s.substr(first, last - first + 1);
-		};
-		if(const auto pos = line.find("iperf3: error"); pos != string::npos)
-			return trim(line.substr(pos));
-		if(line.find("unable to connect") != string::npos) return trim(line);
-		if(line.find("Connection refused") != string::npos) return trim(line);
-	}
-	return nullopt;
-}
 VendorSpecificEntry VendorSpecificEntry::parse(const path &test_folder) {
 	auto e = helper::load_result_default<VendorSpecificEntry>(test_folder);
 	e.test_folder = test_folder.string();
@@ -56,27 +20,10 @@ VendorSpecificEntry VendorSpecificEntry::parse(const path &test_folder) {
 	if(exists(ap_png)) e.ap_res_png = ap_png;
 	const path iperf_log = test_folder / "observer" / "iperf3" / "client_iperf3_gen.log";
 	if(exists(iperf_log)) {
-		try {
-			const auto rs = helper::load_test_rs(test_folder);
-			const auto window = helper::get_run_window(*rs, rs->get_actor("client"));
-			e.iperf = observer::iperf_log_has_zero_plain(iperf_log, window);
-			if(e.iperf.empty()) {
-				if(auto reason = iperf_error_reason(iperf_log))
-					e.iperf += { "error", *reason };
-				else if(!log_has_iperf_data(iperf_log))
-					e.iperf += { "error", "no iperf samples" };
-				else
-					e.iperf += { "ok", "iperf3 ok" };
-			}
-		} catch(const exception &) {
-			e.iperf += { "error", "iperf evaluation failed" };
-		}
+		const auto rs = helper::load_test_rs(test_folder);
+		e.iperf = observer::iperf_was_down(*rs, test_folder);
 		const path iperf_png = iperf_log.parent_path() / "client_iperf.png";
-		try {
-			observer::iperf3_graph(iperf_log, "client_iperf3_gen", "client_iperf.png");
-		} catch(const exception &) {
-			// gnuplot not available or no parseable samples - keep the cell empty
-		}
+		observer::iperf3_graph(iperf_log, "client_iperf3_gen", "client_iperf.png");
 		if(exists(iperf_png)) e.iperf_png = iperf_png;
 	}
 	return e;
@@ -94,7 +41,7 @@ void VendorSpecificEntry::render_table(overview::HtmlGuard &f, const string &tit
 	create_directories(img_dir);
 	auto copy_image = [&](const path &src, const string &name) -> path {
 		if(src.empty() || !exists(src)) return {};
-		const path dst = img_dir / (name + src.extension().string());
+		path dst = img_dir / (name + src.extension().string());
 		try {
 			copy_file(src, dst, copy_options::overwrite_existing);
 			return dst;

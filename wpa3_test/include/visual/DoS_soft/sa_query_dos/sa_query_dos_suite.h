@@ -28,8 +28,6 @@ struct SaQueryDosEntry {
 	described_str disconnected;
 	described_str iperf;
 	described_bool client_disconnected_detail;
-	std::optional<bool> attacker_pcap_available;
-	std::optional<bool> ap_log_available;
 	std::filesystem::path rel_path;
 	static SaQueryDosEntry parse(const std::filesystem::path &test_folder);
 	static std::vector<SaQueryDosEntry> collect_results(const std::filesystem::path &suite_data_dir);

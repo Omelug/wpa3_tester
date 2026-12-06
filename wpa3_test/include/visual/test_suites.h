@@ -2,13 +2,13 @@
 #include <functional>
 #include <map>
 #include <string>
-
 #include "DoS_soft/bl0ck/bl0ck_test_suites.h"
 #include "DoS_soft/channel_switch/channel_switch_rogueAP.h"
 #include "DoS_soft/channel_switch/channel_switch_versions.h"
 #include "DoS_soft/deauth/deauth_suite.h"
 #include "DoS_soft/expected_vht_beacon/expected_vht_beacon_suite.h"
 #include "DoS_soft/malformed_eapol1/malformed_eapol1_suite.h"
+#include "DoS_soft/sa_query_dos/sa_query_dos_suite.h"
 #include "config/RunSuiteStatus.h"
 #include "downgrade/owe_trans_filler.h"
 #include "downgrade/wpa3_downgrade_filler.h"
@@ -21,7 +21,6 @@
 #include "scan/iface_info_filler.h"
 #include "two_iface/active_test_filler.h"
 #include "two_iface/injection_test_filler.h"
-
 namespace wpa3_tester::visual {
 /* map of test_suite_name->post-run callback function */
 inline std::map<std::string, std::function<void(RunSuiteStatus &)>> test_suite_setup_map = {
@@ -31,7 +30,6 @@ inline std::map<std::string, std::function<void(RunSuiteStatus &)>> test_suite_s
 	{ "ssid_confusion_filler", ssid_confusion_filler::setup_suite },
 	//{"CSA_rogueAP_internal_filler", channel_switch_rogueAP::setup_suite},
 };
-
 /* map of test_suite_name->post-run callback function */
 inline std::map<std::string, std::function<void(RunSuiteStatus &)>> test_suite_report_map = {
 	{ "amsdu_filler", amsdu_filler::AmsduEntry::generate_report },
@@ -39,6 +37,7 @@ inline std::map<std::string, std::function<void(RunSuiteStatus &)>> test_suite_r
 	{ "channel_switch_versions", channel_switch_filler::CsaVersionTestEntry::generate_report },
 	{ "deauth_filler", deauth_suite::DeauthTestEntry::generate_report },
 	{ "malformed_eapol1_filler", malformed_eapol1_filler::MalformedEapol1TestEntry::generate_report },
+	{ "sa_query_dos_filler", sa_query_dos_suite::SaQueryDosEntry::generate_report },
 	{ "reflection_attack_filler", reflection_attack_filler::generate_report },
 	{ "invalid_curve_filler", invalid_curve_filler::generate_report },
 	{ "owe_trans_filler", owe_trans_filler::generate_report },
@@ -57,5 +56,4 @@ inline std::map<std::string, std::function<void(RunSuiteStatus &)>> test_suite_r
 	{ "expected_vht_beacon_ex_client_5GHz_filler", expected_vht_beacon_suite::ExpVhtTestEntry::generate_report },
 	//{"malformed_eapol1_basic_suite", malformed_eapol1_basic_visual::generate_report},
 };
-
 }

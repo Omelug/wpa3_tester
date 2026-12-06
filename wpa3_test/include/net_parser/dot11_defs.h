@@ -10,6 +10,7 @@ namespace wpa3_tester::dot11 {
 // IEEE 802.11-2024, Section 9.3.3.2, Figure 9-1
 constexpr size_t MAC_ADDRESS_SIZE = 6;
 constexpr size_t FC_OFFSET        = 0;  // Frame Control (2 bytes)
+constexpr size_t FC1_OFFSET       = 1;  // Frame Control byte 1 (flags)
 constexpr size_t DUR_OFFSET       = 2;  // Duration/ID (2 bytes)
 constexpr size_t ADDR1_OFFSET     = 4;  // Address 1 - receiver (6 bytes)
 constexpr size_t ADDR2_OFFSET     = 10; // Address 2 - transmitter (6 bytes)
@@ -34,10 +35,13 @@ constexpr uint8_t FC_SUBTYPE_MASK  = 0x0F;
 constexpr size_t  MGMT_HDR_SIZE    = 24;
 // FC byte 1 (at offset FC_OFFSET+1) flags - IEEE 802.11-2024, Section 9.2.4.1.2
 constexpr uint8_t FC1_RETRY        = 0x08;
+constexpr uint8_t FC1_PWR_MGMT     = 0x10; // Power Management (sleep state)
 constexpr uint8_t FC_QOS_BIT       = 0x80; // subtype bit 3 in FC byte 0 - set for QoS subtypes (8-15)
 constexpr size_t  QOS_DATA_HDR_SIZE = MGMT_HDR_SIZE + 2; // adds 2-byte QoS-Control field
 constexpr uint16_t SEQ_NUM_MOD      = 4096; // 12-bit sequence number field - IEEE 802.11-2024, Section 9.2.4.4
 constexpr uint8_t  SEQCTL_SEQ_SHIFT = 4;    // bits 15:4 of SeqCtl = sequence number
+constexpr uint16_t SEQCTL_SEQ_MASK  = 0x0FFF; // 12-bit sequence number
+constexpr uint16_t SEQCTL_FRAG_MASK = 0x000F; // 4-bit fragment number
 // IEEE 802.11-2024, Table 9-50 - NOTE: incomplete, only values used in this project
 enum Status : uint16_t {
 	STATUS_SUCCESS      = 0,

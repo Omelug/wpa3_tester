@@ -525,10 +525,6 @@ void run_attack(RunStatus &rs) {
 	for(const auto &sta: ctx.stas) log(LogLevel::INFO, "  victim STA: {}", sta.to_string());
 	attacker->set_mon_channel(make_channel(send_channel));
 	auto [fd, sock_addr] = bl0ck_attack::get_unblocking_socket(attacker->get(SK::iface));
-	struct FdGuard {
-		int fd;
-		~FdGuard() { ::close(fd); }
-	} const fd_guard{ fd };
 	rs.start_observers();
 	interruptible_sleep(seconds(rs.config().at("attack_config").value("sleep_before_sec", 10)));
 	rs.process_manager.write_log_all(ATTACK_START_tag);

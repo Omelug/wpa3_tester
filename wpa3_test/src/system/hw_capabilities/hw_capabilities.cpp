@@ -9,8 +9,10 @@
 #include <fstream>
 #include <net/if.h>
 #include <random>
+#include <queue>
 #include <set>
 #include <sstream>
+#include <unordered_set>
 #include <string>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
@@ -253,8 +255,22 @@ string hw_capabilities::detect_mac_layer(const std::string& interface) {
 
 	const path mac80211_holders = "/sys/module/mac80211/holders";
 	if (exists(mac80211_holders)) {
-		for (const auto& entry : directory_iterator(mac80211_holders))
-			if (entry.path().filename().string() == module_name) return "SoftMAC";
+		// BFS through the holder tree: layered drivers are transitive holders only
+		unordered_set<string> visited;
+		queue<string> q;
+		q.emplace("mac80211");
+		while (!q.empty()) {
+			const string mod = q.front();
+			q.pop();
+			if (!visited.insert(mod).second) continue;
+			const path holders = path("/sys/module") / mod / "holders";
+			if (!exists(holders)) continue;
+			for (const auto& entry : directory_iterator(holders)) {
+				const string holder = entry.path().filename().string();
+				if (holder == module_name) return "SoftMAC";
+				q.push(holder);
+			}
+		}
 		return "FullMAC";
 	}
 	// mac80211 built into kernel (no /sys/module/mac80211) - fall back to debugfs

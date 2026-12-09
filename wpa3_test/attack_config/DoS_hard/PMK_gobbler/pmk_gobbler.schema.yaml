@@ -1,4 +1,4 @@
-title: Cookie guzzler Config
+title: PMK gobbler Config
 type: object
 $extends: ../dos_time.comp.schema.yaml
 properties:

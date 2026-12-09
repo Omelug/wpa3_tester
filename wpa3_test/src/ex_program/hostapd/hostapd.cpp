@@ -14,7 +14,7 @@ using namespace nlohmann;
 using namespace wpa3_tester;
 // --------------- HOSTAPD -----------------------
 static void write_hostapd_kv(ofstream &out, const json &setup){
-	static const set<string> skip = {"hostapd_path", "hostapd-mana_path", "version", "openssl", "other_options"};
+	static const set<string> skip = {"hostapd_path", "hostapd-mana_path", "version", "openssl", "other_options", "debug", "debug_level"};
 	for (const auto& [key, val] : setup.items()) {
 		if (skip.contains(key)) continue;
 		out << key << "=";
@@ -54,7 +54,7 @@ string hostapd_config(const string &run_folder, const string &actor_name, const 
 }
 static const set<string> owe_trans_skip = {
 	"owe_transition_mode", "open_ssid", "owe_ssid",
-	"hostapd_path", "version", "openssl", "other_options"
+	"hostapd_path", "version", "openssl", "other_options", "debug", "debug_level"
 };
 static const set<string> owe_bss_only = {
 	"wpa", "wpa_key_mgmt", "rsn_pairwise", "ieee80211w",
@@ -149,12 +149,16 @@ void run_hostapd(RunStatus &rs, const string &actor_name){
 		string token;
 		while(ss >> token) command.push_back(token);
 	}
+	if(program_config.value("debug", false)){
+		const int debug_level = program_config.value("debug_level", 1);
+		command.emplace_back(debug_level >= 2 ? "-dd" : "-d");
+	}
 	rs.process_manager.run(actor_name, command, rs.run_folder());
 }
 // --------- WPA_SUPPLICANT ---------------
 static const set<string> wpa_global_keys = {"sae_pwe", "okc", "pmf", "ctrl_interface", "eapol_version", "update_config"};
 static const set<string> wpa_quoted_keys = {"ssid", "sae_password", "psk", "identity", "password"};
-static const set<string> wpa_skip_keys = {"wpa_supplicant_path", "version", "other_options"};
+static const set<string> wpa_skip_keys = {"wpa_supplicant_path", "version", "other_options", "debug", "debug_level"};
 static string wpa_network_format(const string &key, const json &val){
 	if(val.is_string() && !wpa_quoted_keys.contains(key)) return val.get<string>();
 	return val.dump();
@@ -277,6 +281,10 @@ void run_wpa_supplicant(RunStatus &rs, const string &actor_name){
 		istringstream ss(program_config["other_options"].get<string>());
 		string token;
 		while(ss >> token) command.push_back(token);
+	}
+	if(program_config.value("debug", false)){
+		const int debug_level = program_config.value("debug_level", 1);
+		command.emplace_back(debug_level >= 2 ? "-dd" : "-d");
 	}
 	rs.process_manager.run(actor_name, command, rs.run_folder());
 }

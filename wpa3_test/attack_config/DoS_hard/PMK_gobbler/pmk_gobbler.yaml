@@ -21,6 +21,9 @@ actors:
         key_mgmt: SAE
         pairwise: CCMP
         group: CCMP
+        ctrl_interface: /var/run/wpa_supplicant
+        debug: true
+        debug_level: 2
     netns: sta
     ip_addr: "172.16.100.2"
     #TODO not working?

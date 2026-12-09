@@ -281,7 +281,10 @@ void save_yaml(const json &json_obj, const path &out_path) {
 json RunStatus::config_validation(const path &config_path, const path &save_debug_dir) {
 	json config_json;
 	auto save_debug = [&] {
-		if(!save_debug_dir.empty()) save_yaml(config_json, save_debug_dir / "validation_error.yaml");
+		if(save_debug_dir.empty()) return;
+		error_code ec;
+		create_directories(save_debug_dir, ec);
+		save_yaml(config_json, save_debug_dir / "validation_error.yaml");
 	};
 	try {
 		unordered_map<string, YAML::Mark> line_map;

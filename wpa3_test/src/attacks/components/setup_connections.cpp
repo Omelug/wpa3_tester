@@ -1,4 +1,5 @@
 #include <net/if.h>
+#include <set>
 #include "config/RunStatus.h"
 #include "config/global_config.h"
 #include "ex_program/external_actors/ExternalConn.h"
@@ -13,8 +14,8 @@
 using namespace std;
 using namespace chrono;
 namespace wpa3_tester::components {
-void setup_AP(RunStatus &rs, const string &ap_actor_name) {
-	program::start(rs, ap_actor_name);
+void setup_AP(RunStatus &rs, const string &ap_actor_name, const bool apply_wifi) {
+	program::start(rs, ap_actor_name, apply_wifi);
 	//FIXME this dont work with external logread  (some issue with buffering?)
 	// rs.process_manager.wait_for(actor_name, "AP-ENABLED", chrono::seconds(40));
 	interruptible_sleep(seconds(2)); //FIXME magic number
@@ -45,7 +46,7 @@ void setup_STA(RunStatus &rs, const string &actor_name) {
 }
 void setup_APs(RunStatus &rs) {
 	const auto &ap = rs.get_actor("ap");
-	if(ap->is_WB()) setup_AP(rs, "ap");
+	if(ap->is_WB()) setup_AP(rs, "ap", false);
 	// start additional AP actors on the same whitebox
 	const auto &actors_cfg = rs.config().at("actors");
 	for(const auto &[name, actor_cfg]: rs.actors) {
@@ -55,10 +56,11 @@ void setup_APs(RunStatus &rs) {
 		const auto &setup_cfg = actors_cfg.at(name);
 		if(!setup_cfg.contains("setup") || !setup_cfg.at("setup").contains("program")) continue;
 		log(LogLevel::INFO, "Starting secondary AP actor {}", name);
-		setup_AP(rs, name);
+		setup_AP(rs, name, false);
 	}
-	// a late "wifi reload" from one AP can leave the other radio down
-	// bring every configured AP radio up
+	// actors have written their config, then wait until every radio is really up
+	// apply the committed wifi config once per whitebox after all AP
+	set<ExternalConn *> applied;
 	for(const auto &[name, actor_cfg]: rs.actors) {
 		if(name != "ap" && !name.starts_with("ap_")) continue;
 		if(!actor_cfg->conn || !actor_cfg->conn->is_connected()) continue;
@@ -67,8 +69,22 @@ void setup_APs(RunStatus &rs) {
 		if(!setup_cfg.contains("setup") || !setup_cfg.at("setup").contains("program")) continue;
 		const string radio = (*actor_cfg)[SK::radio].value_or("");
 		if(radio.empty()) continue;
-		actor_cfg->conn->exec("wifi up " + radio + " 2>/dev/null; true");
-		log(LogLevel::INFO, "Ensured AP radio {} is up ({})", radio, name);
+		if(!applied.insert(actor_cfg->conn.get()).second) continue;
+		int ret = 0;
+		const string out = actor_cfg->conn->exec("wifi reload 2>&1", false, &ret);
+		if(ret != 0) log(LogLevel::WARNING, "wifi reload failed (rc={}): {}", ret, out);
+		else log(LogLevel::INFO, "Applied AP wifi config once (wifi reload)");
+	}
+	for(const auto &[name, actor_cfg]: rs.actors) {
+		if(name != "ap" && !name.starts_with("ap_")) continue;
+		if(!actor_cfg->conn || !actor_cfg->conn->is_connected()) continue;
+		if(!actors_cfg.contains(name)) continue;
+		const auto &setup_cfg = actors_cfg.at(name);
+		if(!setup_cfg.contains("setup") || !setup_cfg.at("setup").contains("program")) continue;
+		const string radio = (*actor_cfg)[SK::radio].value_or("");
+		if(radio.empty()) continue;
+		actor_cfg->conn->wait_ap_settled(actor_cfg);
+		log(LogLevel::INFO, "AP radio {} is up and settled ({})", radio, name);
 	}
 }
 void client_ap_setup(RunStatus &rs, const bool check_way_eapol) {
@@ -162,7 +178,7 @@ void client_ap_attacker_setup_enterprise(RunStatus &rs) {
 			rs.get_actor("client").get(SK::source) != "internal")) {
 		throw run_err("only internal actors are supported");
 	}
-	if(rs.get_actor("ap")->is_WB()) setup_AP(rs, "ap");
+	if(rs.get_actor("ap")->is_WB()) setup_AP(rs, "ap", true);
 	setup_STA(rs, "client");
 	rs.process_manager.wait_for("client", "EVENT-CONNECTED", seconds(40)); //TODO hardcoded
 	if(rs.get_actor("client")[SK::ip_addr]) ip::set_ip(rs, "client");

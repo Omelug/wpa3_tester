@@ -5,6 +5,7 @@
 #include <iomanip>
 #include <ios>
 #include <iosfwd>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -20,6 +21,18 @@ string get_rotating_ath_masker_mac(const string &attacker_mac) {
 	const uint32_t c = counter++ & 0xFFFFFF;
 	stringstream ss;
 	ss << attacker_mac.substr(0, 9) // keep first 3 octets, ath_masker masks last 3
+	   << hex << setw(2) << setfill('0') << ((c >> 16) & 0xFF) << ':'
+	   << setw(2) << setfill('0') << ((c >> 8) & 0xFF) << ':'
+	   << setw(2) << setfill('0') << (c & 0xFF);
+	return ss.str();
+}
+
+string get_random_ath_masker_mac(const string &attacker_mac) {
+	static thread_local mt19937 gen(random_device{}());
+	uniform_int_distribution<uint32_t> dis(0, 0xFFFFFF);
+	const uint32_t c = dis(gen);
+	stringstream ss;
+	ss << attacker_mac.substr(0, 9)
 	   << hex << setw(2) << setfill('0') << ((c >> 16) & 0xFF) << ':'
 	   << setw(2) << setfill('0') << ((c >> 8) & 0xFF) << ':'
 	   << setw(2) << setfill('0') << (c & 0xFF);

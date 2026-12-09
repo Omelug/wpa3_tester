@@ -1,0 +1,17 @@
+title: client_health program_config
+type: object
+properties:
+  $validator:
+    type: string
+  interval:
+    type: integer
+    minimum: 1
+    description: seconds between client diagnostics samples
+    default: 1
+  target_actor:
+    type: string
+    description: Actor whose ip_addr is pinged once per sample (usually the AP)
+  external_target:
+    type: string
+    description: Optional external IP address pinged once per sample
+additionalProperties: false

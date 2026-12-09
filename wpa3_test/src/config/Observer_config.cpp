@@ -2,6 +2,7 @@
 
 #include "config/RunStatus.h"
 #include "logger/error_log.h"
+#include "observer/client_health.h"
 #include "observer/dmesg_wrapper.h"
 #include "observer/iperf_wrapper.h"
 #include "observer/mausezahn_wrapper.h"
@@ -76,6 +77,13 @@ void Observer_config::start(RunStatus &rs) const {
 	if(program == "wpa_cli") {
 		const auto interval = program_config.value("interval", 1);
 		wpa_cli_poller::start_wpa_cli_polling(rs, actor_name, interval);
+		return;
+	}
+	if(program == "client_health") {
+		const auto interval = program_config.value("interval", 1);
+		const auto target_actor = program_config.value("target_actor", "");
+		const auto external_target = program_config.value("external_target", "");
+		client_health::start_client_health(rs, actor_name, interval, target_actor, external_target);
 		return;
 	}
 	throw run_err("Invalid observer program: " + program);

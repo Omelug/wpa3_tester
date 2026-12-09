@@ -24,7 +24,7 @@ FrameProcess McMitm::handle_auth_from_client_real(const HWAddress<6> addr1, cons
 		if(client_state.get_mac() == client_addr) {
 			display_traffic(dot11, "Real channel, injecting CSA beacon to try to correct");
 			//TODO useless?
-			CSA_attack::update_time_CSA_frames(csa_frames);
+			CSA_attack::update_time_CSA_frames(csa_frames, csa_ap_tsf0, csa_capture_time);
 			for(auto &csa_frame : csa_frames) {
 				send_to_real(csa_frame);
 				//interruptible_sleep(milliseconds(100)); //TODo

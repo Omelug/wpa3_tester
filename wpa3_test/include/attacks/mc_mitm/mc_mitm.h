@@ -16,6 +16,8 @@ class McMitm {
 	friend class McMitmHooks;
 protected:
 	std::vector<frame_raw_t> csa_frames;
+	uint64_t csa_ap_tsf0 = 0;
+	std::chrono::steady_clock::time_point csa_capture_time;
 public:
 	ActorPtr rogue_sta, rogue_ap, sta, ap;
 	bool only_to_mitm = false;

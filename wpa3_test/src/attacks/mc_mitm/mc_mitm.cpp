@@ -117,6 +117,8 @@ void McMitm::run(RunStatus &rs, const int timeout_sec) {
 	const uint64_t beacon_ts0 = beacon->timestamp();
 
 	csa_frames = CSA_attack::get_CSA_frames(ap.get(SK::mac), netconfig.real_channel, netconfig.rogue_channel, beacon, sta.get(SK::mac));
+	csa_ap_tsf0 = beacon_ts0;
+	csa_capture_time = start_time;
 
 	while(!stop_mitm) {
 		if(timeout_sec > 0 && steady_clock::now() > start_time + seconds(timeout_sec)) {
@@ -155,7 +157,7 @@ void McMitm::run(RunStatus &rs, const int timeout_sec) {
 				const bool custom = hooks && hooks->send_periodic_beacon(*this);
 
 				if(!custom) {
-					CSA_attack::update_time_CSA_frames(csa_frames);
+					CSA_attack::update_time_CSA_frames(csa_frames, csa_ap_tsf0, csa_capture_time);
 					for(auto &csa_frame : csa_frames) {
 						send_to_real(csa_frame);
 					}

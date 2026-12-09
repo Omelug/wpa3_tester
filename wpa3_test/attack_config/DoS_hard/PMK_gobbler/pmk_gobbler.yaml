@@ -38,13 +38,7 @@ actors:
       permanent_mac: "24:ec:99:bf:c7:cf"
       condition: [ managed, 2_4GHz ]
       channel: 6
-$extends: [ ../observers_DoS.comp.yaml ]
-observers:
-  ap_stations:
-    actor: ap
-    program: station_counter
-    program_config:
-      interval: 1
+$extends: [ ../observers_DoS_ext.comp.yaml ]
 attack_config:
   attack_time_sec: 600
   acm_pause_millisec: 5

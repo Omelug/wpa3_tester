@@ -251,7 +251,7 @@ frame_raw_t make_auth(const HWAddress<6> &bssid, const HWAddress<6> &sta, const 
 // number, so every injected frame gets a fresh 12-bit sequence counter.
 void set_seq_num(frame_raw_t &frame, const uint16_t seq) {
 	const uint16_t rt_len = radiotap::get_rt_len(frame);
-	const size_t off      = static_cast<size_t>(rt_len) + dot11::SEQCTL_OFFSET;
+	const size_t off      = static_cast<size_t>(rt_len) + offsetof(dot11::MgmtHdr, seq_ctl);
 	if(off + 2 > frame.size()) return;
 	const auto sc = static_cast<uint16_t>((seq % dot11::SEQ_NUM_MOD) << dot11::SEQCTL_SEQ_SHIFT);
 	frame[off]        = static_cast<uint8_t>(sc & 0xFF);

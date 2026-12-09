@@ -38,7 +38,7 @@ void McMitm::print_rx(const LogLevel level, const string &prefix, const Dot11 &f
 		addr2 = data->addr2();
 	} else if(frame.type() == Dot11::MANAGEMENT) {
 		const auto raw = const_cast<Dot11 &>(frame).serialize();
-		if(raw.size() >= dot11::ADDR2_END) addr2 = HWAddress<6>(raw.data() + dot11::ADDR2_OFFSET);
+		if(raw.size() >= offsetof(dot11::MgmtHdr, addr3)) addr2 = HWAddress<6>(raw.data() + offsetof(dot11::MgmtHdr, addr2));
 	}
 	string msg = prefix + ": " + addr2.to_string() + " -> " + frame.addr1().to_string() + ": " + frame_to_str(frame);
 	if(!suffix.empty()) msg += suffix;
@@ -49,13 +49,13 @@ void McMitm::display_traffic(const frame_raw_t &raw, const string &prefix, const
 	const uint16_t rt_len = radiotap::get_rt_len(raw);
 	const size_t hdr =
 		(rt_len >= radiotap::RT_HDR_SIZE && raw.size() >= rt_len && raw[0] == radiotap::VERSION) ? rt_len : 0;
-	if(hdr + dot11::MGMT_HDR_SIZE > raw.size()) return;
-	const uint8_t fc0 = raw[hdr + dot11::FC_OFFSET];
+	if(hdr + sizeof(dot11::MgmtHdr) > raw.size()) return;
+	const uint8_t fc0 = raw[hdr + offsetof(dot11::MgmtHdr, fc)];
 	const uint8_t type = (fc0 >> dot11::FC_TYPE_SHIFT) & dot11::FC_TYPE_MASK;
 	const uint8_t sub = (fc0 >> dot11::FC_SUBTYPE_SHIFT) & dot11::FC_SUBTYPE_MASK;
 	if(type == dot11::TYPE_CTRL) return;
-	const HWAddress<6> addr1(raw.data() + hdr + dot11::ADDR1_OFFSET);
-	const HWAddress<6> addr2(raw.data() + hdr + dot11::ADDR2_OFFSET);
+	const HWAddress<6> addr1(raw.data() + hdr + offsetof(dot11::MgmtHdr, addr1));
+	const HWAddress<6> addr2(raw.data() + hdr + offsetof(dot11::MgmtHdr, addr2));
 	const bool is_null = type == dot11::TYPE_DATA && (sub == dot11::DATA_NULL || sub == dot11::QOS_NULL);
 	static constexpr uint8_t snap_eapol[] = { eap::ETHERTYPE_EAPOL_HI, eap::ETHERTYPE_EAPOL_LO };
 	const bool eapol = std::ranges::search(raw, snap_eapol).begin() != raw.end();
@@ -67,8 +67,8 @@ void McMitm::display_traffic(const frame_raw_t &raw, const string &prefix, const
 		eap = " [" + (it != eapol_msg_labels.end() ? string(it->second) : "EAPOL") + "]";
 	}
 	// SeqCtl: 16-bit LE, bits 15:4 = sequence number
-	const uint16_t seqctl = static_cast<uint16_t>(raw[hdr + dot11::SEQCTL_OFFSET]) |
-		(static_cast<uint16_t>(raw[hdr + dot11::SEQCTL_OFFSET + 1]) << 8);
+	const uint16_t seqctl = static_cast<uint16_t>(raw[hdr + offsetof(dot11::MgmtHdr, seq_ctl)]) |
+		(static_cast<uint16_t>(raw[hdr + offsetof(dot11::MgmtHdr, seq_ctl) + 1]) << 8);
 	const uint16_t seq = seqctl >> dot11::SEQCTL_SEQ_SHIFT;
 	const auto name = dot11::to_string(type, sub);
 	const string frame_str = name[0] != '<' ? string(name) + "(seq=" + to_string(seq) + ")"

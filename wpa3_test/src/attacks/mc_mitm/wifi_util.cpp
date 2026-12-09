@@ -43,9 +43,9 @@ Dot11Addrs get_addrs(const PDU &pdu, const frame_raw_t &raw) {
 	// fallback addresses from raw (libtins cant parse some encrypted frames)
 	if(addr2 == HWAddress<6>()) {
 		const uint16_t rt_len = radiotap::get_rt_len(raw);
-		if(rt_len && raw.size() >= static_cast<size_t>(rt_len) + dot11::ADDR2_END) {
-			addr1 = HWAddress<6>(raw.data() + rt_len + dot11::ADDR1_OFFSET);
-			addr2 = HWAddress<6>(raw.data() + rt_len + dot11::ADDR2_OFFSET);
+		if(rt_len && raw.size() >= static_cast<size_t>(rt_len) + offsetof(dot11::MgmtHdr, addr3)) {
+			addr1 = HWAddress<6>(raw.data() + rt_len + offsetof(dot11::MgmtHdr, addr1));
+			addr2 = HWAddress<6>(raw.data() + rt_len + offsetof(dot11::MgmtHdr, addr2));
 		}
 	}
 	return { addr1, addr2 };
@@ -302,7 +302,7 @@ static size_t mgmt_ie_start(const frame_raw_t &raw) {
 		: (sub == dot11::MGMT_PROBE_RESP || sub == dot11::MGMT_BEACON)		 ? dot11::BEACON_FIXED
 		: (sub == dot11::MGMT_ASSOC_RESP || sub == dot11::MGMT_REASSOC_RESP) ? dot11::ASSOC_RESP_FIXED
 																			 : dot11::ASSOC_REQ_FIXED;
-	return hdr + dot11::MGMT_HDR_SIZE + fixed;
+	return hdr + sizeof(dot11::MgmtHdr) + fixed;
 }
 // return mutable span over the data bytes of the first IE matching tag
 // return empty span if not found
@@ -394,7 +394,7 @@ void strip_power_mgmt_caps(frame_raw_t &raw) {
 	const size_t hdr =
 		rt_len >= radiotap::RT_HDR_SIZE && raw.size() >= rt_len && raw[0] == radiotap::VERSION ? rt_len : 0;
 	// capability information is always the first fixed field in Assoc{Req,Resp} (2 bytes)
-	const size_t cap_off = hdr + dot11::MGMT_HDR_SIZE;
+	const size_t cap_off = hdr + sizeof(dot11::MgmtHdr);
 	if(cap_off + sizeof(uint16_t) <= raw.size())
 		raw[cap_off + 1] &= static_cast<uint8_t>(~static_cast<uint8_t>(dot11::CAP_APSD >> 8)); // clear APSD (B11)
 	const size_t ie_start = mgmt_ie_start(raw);
@@ -439,8 +439,8 @@ void rewrite_bssid_in_frame(frame_raw_t &raw, const HWAddress<6> &bssid) {
 	const uint16_t rt_len = radiotap::get_rt_len(raw);
 	const size_t hdr =
 		(rt_len >= radiotap::RT_HDR_SIZE && raw.size() >= rt_len && raw[0] == radiotap::VERSION) ? rt_len : 0;
-	if(hdr + dot11::ADDR3_END > raw.size()) return;
-	ranges::copy(bssid, raw.begin() + static_cast<ptrdiff_t>(hdr + dot11::ADDR2_OFFSET));
-	ranges::copy(bssid, raw.begin() + static_cast<ptrdiff_t>(hdr + dot11::ADDR3_OFFSET));
+	if(hdr + offsetof(dot11::MgmtHdr, seq_ctl) > raw.size()) return;
+	ranges::copy(bssid, raw.begin() + static_cast<ptrdiff_t>(hdr + offsetof(dot11::MgmtHdr, addr2)));
+	ranges::copy(bssid, raw.begin() + static_cast<ptrdiff_t>(hdr + offsetof(dot11::MgmtHdr, addr3)));
 }
 }

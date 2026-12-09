@@ -33,7 +33,7 @@ static void patch_ies(frame_raw_t &raw, const Channel &ap_channel) {
 	patch_ds_param_in_frame(raw, ap_channel.ch_num);
 	patch_ht_operation_in_frame(raw, ap_channel.ch_num);
 	patch_vht_center_in_frame(raw, dot11::vht_center_ch(ap_channel.ch_num));
-	const size_t ie_start = radiotap::get_rt_len(raw) + dot11::MGMT_HDR_SIZE + dot11::BEACON_FIXED;
+	const size_t ie_start = radiotap::get_rt_len(raw) + sizeof(dot11::MgmtHdr) + dot11::BEACON_FIXED;
 	if(ie_start >= raw.size()) return;
 	struct IESpan { uint8_t tag, len; vector<uint8_t> data; };
 	vector<IESpan> ies;
@@ -73,15 +73,15 @@ static void patch_ies(frame_raw_t &raw, const Channel &ap_channel) {
 frame_raw_t get_CSA_beacon(const HWAddress<6> &ap_mac, const Channel &ap_channel, const Channel &new_channel,
 	const int switch_count, const frame_raw_t *src_raw) {
 	static const auto make_minimal = [] {
-		frame_raw_t b(dot11::MGMT_HDR_SIZE + dot11::BEACON_FIXED, 0);
-		b[dot11::FC_OFFSET] = static_cast<uint8_t>(dot11::MGMT_BEACON << dot11::FC_SUBTYPE_SHIFT);
+		frame_raw_t b(sizeof(dot11::MgmtHdr) + dot11::BEACON_FIXED, 0);
+		b[offsetof(dot11::MgmtHdr, fc)] = static_cast<uint8_t>(dot11::MGMT_BEACON << dot11::FC_SUBTYPE_SHIFT);
 		return b;
 	};
 	frame_raw_t raw = ensure_radiotap(src_raw ? *src_raw : make_minimal());
 	const size_t hdr = radiotap::get_rt_len(raw);
-	fill_n(raw.begin() + static_cast<ptrdiff_t>(hdr + dot11::ADDR1_OFFSET), dot11::MAC_ADDRESS_SIZE, uint8_t{0xFF});
-	ranges::copy(ap_mac, raw.begin() + static_cast<ptrdiff_t>(hdr + dot11::ADDR2_OFFSET));
-	ranges::copy(ap_mac, raw.begin() + static_cast<ptrdiff_t>(hdr + dot11::ADDR3_OFFSET));
+	fill_n(raw.begin() + static_cast<ptrdiff_t>(hdr + offsetof(dot11::MgmtHdr, addr1)), dot11::MAC_ADDRESS_SIZE, uint8_t{0xFF});
+	ranges::copy(ap_mac, raw.begin() + static_cast<ptrdiff_t>(hdr + offsetof(dot11::MgmtHdr, addr2)));
+	ranges::copy(ap_mac, raw.begin() + static_cast<ptrdiff_t>(hdr + offsetof(dot11::MgmtHdr, addr3)));
 	// CSA IE: mode=1, new_channel, switch_count
 	dot11::push_ie(raw, dot11::IE_CSA,  array<uint8_t, 3>{1, new_channel.ch_num, static_cast<uint8_t>(switch_count)});
 	// ECSA IE: mode=1, operating_class, new_channel, switch_count (required for 5 GHz)
@@ -109,7 +109,7 @@ void update_time_CSA_frames(vector<frame_raw_t> &frames) {
 		const uint8_t fc0 = raw[rt_len];
 		if((fc0 >> dot11::FC_TYPE_SHIFT    & dot11::FC_TYPE_MASK)    != dot11::TYPE_MGMT)   continue;
 		if((fc0 >> dot11::FC_SUBTYPE_SHIFT & dot11::FC_SUBTYPE_MASK) != dot11::MGMT_BEACON) continue;
-		const size_t ts_off = rt_len + dot11::MGMT_HDR_SIZE;
+		const size_t ts_off = rt_len + sizeof(dot11::MgmtHdr);
 		if(ts_off + sizeof(uint64_t) > raw.size()) continue;
 		for(size_t i = 0; i < sizeof(uint64_t); ++i)
 			raw[ts_off + i] = static_cast<uint8_t>(ts >> (8 * i));

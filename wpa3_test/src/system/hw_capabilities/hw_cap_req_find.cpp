@@ -5,7 +5,6 @@
 #include <vector>
 #include "config/RunStatus.h"
 #include "logger/error_log.h"
-#include "logger/log.h"
 #include "system/hw_capabilities.h"
 
 namespace wpa3_tester {

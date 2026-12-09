@@ -49,7 +49,7 @@ BEGIN {
         } close("/proc/net/dev")
 
         # WiFi Survey
-        Cmd = "iw dev phy0-ap0 survey dump 2>/dev/null"
+        Cmd = "iw dev " iface " survey dump 2>/dev/null"
         Active = 0; Busy = 0; InUse = 0
         while ((Cmd | getline line) > 0) {
             if (line ~ /\[in use\]/) InUse = 1

@@ -18,9 +18,14 @@ static const set<string> k_no_connect_modules = { "peer_deceiver", "bad_token", 
 
 NoConnectEntry NoConnectEntry::parse(const path &test_folder) {
 	NoConnectEntry e;
-	if(const auto result = helper::load_result_json(test_folder);
-		result && result->contains("client_connected") && !result->at("client_connected").is_null()) {
-		e.client_connected = result->at("client_connected").get<bool>();
+	if(const auto result = helper::load_result_json(test_folder)) {
+		const auto load = [&](const string &key) -> optional<bool> {
+			if(result->contains(key) && !result->at(key).is_null())
+				return result->at(key).get<bool>();
+			return nullopt;
+		};
+		e.client_connected       = load("client_connected");
+		e.client_connected_after = load("client_connected_after");
 	}
 	e.test_folder = test_folder;
 	e.name = test_folder.filename().string();
@@ -53,9 +58,10 @@ void NoConnectEntry::render_table(overview::HtmlGuard &f, const string &module, 
 #define COL(name, body) col(name, [&]([[maybe_unused]] const auto &e) { body; })
 			t.build([&](auto col) {
 				 COL("Test", hg << overview::test_name_cell(e.test_folder, e.name, page_dir));
-				 if(ranges::any_of(entries, [](const auto &e) { return e.client_connected.has_value(); })) {
+				 if(ranges::any_of(entries, [](const auto &e) { return e.client_connected.has_value(); }))
 					 col("Client connected?", &NoConnectEntry::client_connected);
-				 }
+				 if(ranges::any_of(entries, [](const auto &e) { return e.client_connected_after.has_value(); }))
+					 col("Connected after?", &NoConnectEntry::client_connected_after);
 				 COL(
 					 "AP Resources",
 					 if(!e.ap_res_png.empty()) {

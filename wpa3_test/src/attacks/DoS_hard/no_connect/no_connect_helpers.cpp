@@ -1,6 +1,4 @@
 #include "attacks/DoS_hard/no_connect/no_connect_helpers.h"
-#include "net_parser/dot11_defs.h"
-#include "net_parser/radiotap_defs.h"
 #include <chrono>
 #include <memory>
 #include <vector>
@@ -11,8 +9,12 @@
 #include "interrupt.h"
 #include "logger/error_log.h"
 #include "logger/log.h"
+#include "logger/log_util.h"
+#include "net_parser/dot11_defs.h"
+#include "net_parser/radiotap_defs.h"
 #include "observer/graph/graph_elements.h"
 #include "observer/resource_checker.h"
+#include "visual/result_helper.h"
 using namespace std;
 using namespace chrono;
 namespace wpa3_tester::no_connect {
@@ -57,7 +59,9 @@ void run_attack(RunStatus &rs, const string &filter, const string &log_msg, cons
 	if(holds_alternative<StopReason>(result) && get<StopReason>(result) == StopReason::Interrupted)
 		throw interrupted_err("no_connect loop");
 	rs.process_manager.write_log_all(ATTACK_STOP_tag);
-	interruptible_sleep(seconds(att_cfg.at("sleep_after_sec")));
+	const bool connected_after = rs.process_manager.wait_for(
+		"ap", "AP-STA-CONNECTED", seconds(att_cfg.at("sleep_after_sec")), false);
+	rs.save_result({{"client_connected_after", connected_after}});
 	rs.get_actor("client")->disconnect();
 	ap->disconnect();
 }
@@ -97,12 +101,19 @@ int run_flood_attack(RunStatus &rs, const string &log_msg, const FloodFrameFn &m
 		interruptible_sleep(milliseconds(interval_ms));
 	}
 	rs.process_manager.write_log_all(ATTACK_STOP_tag);
-	interruptible_sleep(seconds(att_cfg.at("sleep_after_sec")));
+	// wait for connection during the sleep window; flood may leave buffered frames so give it the full timeout
+	const bool connected_after = rs.process_manager.wait_for(
+		"ap", "AP-STA-CONNECTED", seconds(att_cfg.at("sleep_after_sec")), false);
+	rs.save_result({{"client_connected_after", connected_after}});
 	rs.get_actor("client")->disconnect();
 	ap->disconnect();
 	return injections;
 }
 void stats_attack(const RunStatus &rs) {
+	nlohmann::json result;
+	try { result = rs.load_result(); } catch(...) {}
+	result["client_connected"] = !get_time_logs(rs, "ap", "AP-STA-CONNECTED", visual::helper::get_run_window(rs)).empty();
+	rs.save_result(result);
 	vector<unique_ptr<GraphElements>> elements;
 	rs.log_events(elements, { DISCONNECT, CONNECT, TESTER_TAGS });
 	observer::resource_checker::create_graph(rs, rs.get_actor("ap").get(SK::source), elements);

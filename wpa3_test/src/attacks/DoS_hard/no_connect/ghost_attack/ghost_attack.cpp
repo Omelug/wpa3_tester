@@ -32,8 +32,6 @@ void run_attack(RunStatus &rs) {
 			return build_reject_assoc_resp(ap_mac, sta_mac);
 		});
 	log(LogLevel::INFO, "Attack ended, {} AssocResp injections", injections);
-	const bool client_connected = !get_time_logs(rs, "ap", "AP-STA-CONNECTED", visual::helper::get_run_window(rs)).empty();
-	rs.save_result({{"client_connected", client_connected}});
 }
 void stats_attack(const RunStatus &rs) {
 	no_connect::stats_attack(rs);

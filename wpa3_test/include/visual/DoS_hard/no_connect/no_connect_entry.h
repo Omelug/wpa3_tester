@@ -15,6 +15,7 @@ struct NoConnectEntry {
 	std::string name;
 	std::filesystem::path ap_res_png;
 	std::optional<bool> client_connected;
+	std::optional<bool> client_connected_after; // connected during sleep_after_sec window (flood attacks)
 
 	static NoConnectEntry parse(const std::filesystem::path &test_folder);
 	static std::vector<NoConnectEntry> collect_results(

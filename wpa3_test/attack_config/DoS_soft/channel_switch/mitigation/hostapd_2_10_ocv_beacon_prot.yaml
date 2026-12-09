@@ -6,7 +6,10 @@ actors:
       program_config:
         beacon_prot: 1
     selection:
-      condition: [ AP , beacon_prot , MFP, 2_4GHz ]
+      condition: [ AP ,
+                   netns_change,
+                   #beacon_prot ,
+                   MFP, 2_4GHz ]
   client:
     setup:
       program: wpa_supplicant

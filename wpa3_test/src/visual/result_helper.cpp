@@ -1,4 +1,5 @@
 #include "config/RunStatus.h"
+#include "overview/html_guard.h"
 #include "config/global_config.h"
 #include "default.h"
 #include "ex_program/external_actors/openwrt/openwrt_helper.h"
@@ -275,6 +276,13 @@ described_str get_ap_wpa3_trans_disable(const RunStatus &rs,
 	}
 
 	return result;
+}
+
+void img_cell(overview::HtmlGuard &hg, const filesystem::path &png, const filesystem::path &page_dir) {
+	if(!png.empty() && exists(png))
+		hg << R"(<img src=")" << filesystem::relative(png, page_dir).string() << R"(" style="max-height:160px;">)";
+	else
+		hg << "-";
 }
 
 }

@@ -107,7 +107,7 @@ static void generate_target_page(const path &output_dir, const string &target_na
 	<title>)html"
 	  << target_name << R"html( - WPA3 Target Report</title>
 	<link rel="stylesheet" href="../../style.css">
-	<script src="../../table_aggregate.js"></script>
+	<script src="../../table_visualizer.js"></script>
 </head>
 <body>
 	<a href="../../index.html" class="back-link"><= Overview</a>

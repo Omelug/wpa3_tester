@@ -20,6 +20,7 @@ struct VendorSpecificEntry {
 	described_str iperf;
 	std::filesystem::path iperf_png;
 	std::filesystem::path ap_res_png;
+	std::filesystem::path sta_count_png;
 	static VendorSpecificEntry parse(const std::filesystem::path &test_folder);
 	static std::vector<VendorSpecificEntry> collect_results(const std::filesystem::path &suite_data_dir);
 	static void render_table(overview::HtmlGuard &f, const std::string &title,

@@ -2,6 +2,7 @@
 #include <filesystem>
 #include <set>
 #include "default.h"
+#include "visual/result_helper.h"
 #include "overview/html_guard.h"
 #include "overview/html_utils.h"
 #include "visual/suite_helper.h"
@@ -18,6 +19,8 @@ SaeDosFolderEntry SaeDosFolderEntry::parse(const path &test_folder) {
 	e.name = test_folder.filename().string();
 	const auto png = test_folder / "observer" / "resource_checker" / "ap_res.png";
 	if(exists(png)) e.ap_res_png = png;
+	const auto sta_png = test_folder / "observer" / "station_counter" / "ap_sta.png";
+	if(exists(sta_png)) e.sta_count_png = sta_png;
 	return e;
 }
 std::vector<SaeDosFolderEntry> SaeDosFolderEntry::collect_results(
@@ -44,12 +47,8 @@ void SaeDosFolderEntry::render_table(overview::HtmlGuard &f, const string &modul
 #define COL(name, body) col(name, [&]([[maybe_unused]] const auto &e) { body; })
 			t.build([&](auto col) {
 				 COL("Test", hg << overview::test_name_cell(e.test_folder, e.name, page_dir));
-				 COL(
-					 "AP Resources",
-					 if(!e.ap_res_png.empty()) {
-						 hg << R"(<img src=")" << filesystem::relative(e.ap_res_png, page_dir).string()
-							<< R"(" style="max-height:160px;">)";
-					 } else { hg << "-"; });
+				 COL("Station count", helper::img_cell(hg, e.sta_count_png, page_dir));
+				 COL("AP Resources",  helper::img_cell(hg, e.ap_res_png,    page_dir));
 			 })->render({ "Test" });
 #undef COL
 		});

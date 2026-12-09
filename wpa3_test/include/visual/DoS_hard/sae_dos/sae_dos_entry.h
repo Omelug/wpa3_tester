@@ -12,6 +12,7 @@ struct SaeDosFolderEntry {
 	std::string test_folder;
 	std::string name;
 	std::filesystem::path ap_res_png;
+	std::filesystem::path sta_count_png;
 
 	static SaeDosFolderEntry parse(const std::filesystem::path &test_folder);
 	static std::vector<SaeDosFolderEntry> collect_results(

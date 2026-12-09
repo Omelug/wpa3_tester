@@ -18,6 +18,8 @@ VendorSpecificEntry VendorSpecificEntry::parse(const path &test_folder) {
 	e.test_name = test_folder.filename().string();
 	const path ap_png = test_folder / "observer" / "resource_checker" / "ap_res.png";
 	if(exists(ap_png)) e.ap_res_png = ap_png;
+	const path sta_png = test_folder / "observer" / "station_counter" / "ap_sta.png";
+	if(exists(sta_png)) e.sta_count_png = sta_png;
 	const path iperf_log = test_folder / "observer" / "iperf3" / "client_iperf3_gen.log";
 	if(exists(iperf_log)) {
 		const auto rs = helper::load_test_rs(test_folder);
@@ -37,18 +39,6 @@ vector<VendorSpecificEntry> VendorSpecificEntry::collect_results(const path &sui
 }
 void VendorSpecificEntry::render_table(overview::HtmlGuard &f, const string &title, const path &suite_data_dir,
 	const path &page_dir, const string &t_name) {
-	const path img_dir = page_dir / "img";
-	create_directories(img_dir);
-	auto copy_image = [&](const path &src, const string &name) -> path {
-		if(src.empty() || !exists(src)) return {};
-		path dst = img_dir / (name + src.extension().string());
-		try {
-			copy_file(src, dst, copy_options::overwrite_existing);
-			return dst;
-		} catch(...) {
-			return {};
-		}
-	};
 	helper::div_card<VendorSpecificEntry>(
 		f, title, suite_data_dir, [&](overview::HtmlGuard &hg, const vector<VendorSpecificEntry> &entries) {
 			HtmlPathTable t(hg, entries, t_name);
@@ -61,20 +51,9 @@ void VendorSpecificEntry::render_table(overview::HtmlGuard &f, const string &tit
 				col("Disconnected during attack", &VendorSpecificEntry::client_disconnected);
 				col("Disconnected before attack", &VendorSpecificEntry::client_disconnected_before_attack);
 				col("Iperf connectivity", &VendorSpecificEntry::iperf);
-				col("Iperf graph", [&](const VendorSpecificEntry &e) {
-					const path local = copy_image(e.iperf_png, e.test_name + "_iperf");
-					if(!local.empty())
-						hg << R"(<img src=")" << local << R"(" style="max-height:160px;">)";
-					else
-						hg << "-";
-				});
-				col("AP resources", [&](const VendorSpecificEntry &e) {
-					const path local = copy_image(e.ap_res_png, e.test_name + "_ap_res");
-					if(!local.empty())
-						hg << R"(<img src=")" << local << R"(" style="max-height:160px;">)";
-					else
-						hg << "-";
-				});
+				col("Station count", [&](const VendorSpecificEntry &e) { helper::img_cell(hg, e.sta_count_png, page_dir); });
+				col("Iperf graph",   [&](const VendorSpecificEntry &e) { helper::img_cell(hg, e.iperf_png,      page_dir); });
+				col("AP resources",  [&](const VendorSpecificEntry &e) { helper::img_cell(hg, e.ap_res_png,     page_dir); });
 			 })->render();
 #undef COL
 		});

@@ -12,6 +12,7 @@
 #include "ex_program/hostapd/hostapd_helper.h"
 #include "logger/log.h"
 #include "overview/described.h"
+#include "overview/html_guard.h"
 
 class GraphElements;
 
@@ -36,6 +37,8 @@ described_bool get_ap_disconnected(const RunStatus &rs, const std::string &clien
 described_str get_ap_WPA_support(const RunStatus &rs);
 described_str get_client_scanning(const RunStatus &rs, TimeWindow window = {});
 described_str get_ap_wpa3_trans_disable(const RunStatus &rs, TimeWindow time_window = {}, std::string password = {});
+
+void img_cell(overview::HtmlGuard &hg, const std::filesystem::path &png, const std::filesystem::path &page_dir);
 
 // Entry template
 template<typename T>

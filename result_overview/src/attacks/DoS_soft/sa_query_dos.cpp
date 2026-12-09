@@ -19,7 +19,7 @@ void generate_sa_query_dos(const path &output_dir, const path &data_dir) {
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>SA Query / power-save DoS - Results</title>
 	<link rel="stylesheet" href="../../../style.css">
-	<script src="../../../table_aggregate.js"></script>
+	<script src="../../../table_visualizer.js"></script>
 </head>
 <body>
 	<a href="../../../index.html" class="back-link"><= Overview</a>

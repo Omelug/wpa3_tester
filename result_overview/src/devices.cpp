@@ -202,7 +202,7 @@ static void generate_device_page(const path &devices_dir, const DeviceInfo &d, c
 		<meta name="viewport" content="width=device-width, initial-scale=1.0">)html"
 	  << "<title>Device: " << title << "</title>"
 	  << R"html(<link rel="stylesheet" href="../../style.css">
-		<script src="../../table_aggregate.js">
+		<script src="../../table_visualizer.js">
 		</script></head><body>
 		<a href="../index.html" class="back-link"><= Devices</a>)html"
 	  << "<h1>" << title << "</h1>"
@@ -420,7 +420,7 @@ void generate_devices(const path &output_dir, const path &data_dir){
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>Devices</title>
 	<link rel="stylesheet" href="../style.css">
-	<script src="../table_aggregate.js"></script>
+	<script src="../table_visualizer.js"></script>
 </head>
 <body>
 	<a href="../index.html" class="back-link"><= Overview</a>

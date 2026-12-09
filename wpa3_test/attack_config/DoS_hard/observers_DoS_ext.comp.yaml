@@ -1,8 +1,7 @@
 $extends: ./observers_DoS.comp.yaml
 observers:
-  observers:
-    ap_stations:
-      actor: ap
-      program: station_counter
-      program_config:
-        interval: 1
+  ap_stations:
+    actor: ap
+    program: station_counter
+    program_config:
+      interval: 1

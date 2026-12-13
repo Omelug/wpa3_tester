@@ -45,6 +45,9 @@ public:
 	virtual void wait_ap_settled(const ActorPtr &) {}
 	// apply the wifi config written by setup_ap() and wait until the AP is up
 	virtual void apply_ap_config(const ActorPtr &) {}
+	virtual void apply_ap_config(const RunStatus &, const ActorPtr &) {}
+	// save the running AP config (must be called after the config was applied)
+	virtual void save_ap_config(const RunStatus &, const ActorPtr &) {}
 	virtual void check_req(const nlohmann::json &, const std::string &) { throw not_implemented_err("check_req"); }
 	virtual void logger(RunStatus &, const std::string &) { throw not_implemented_err("logger"); }
 	virtual void get_hw_capabilities(const ActorPtr &) { throw not_implemented_err("get_hw_capabilities"); }

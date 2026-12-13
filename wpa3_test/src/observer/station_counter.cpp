@@ -25,9 +25,9 @@ static string build_count_script(const string &iface, const string &log_file, in
 		   "echo \"$(date +%s) $count\" " + write_cmd + "; "
 		   "sleep " + to_string(interval_sec) + "; done";
 }
-
-static void validate_interface(const string &iface) {
-	const string check_cmd = "iw dev " + iface + " station dump 2>&1";
+static void validate_interface(const string &iface, const std::optional<std::string> &netns) {
+	const string prefix = netns.has_value() ? "ip netns exec " + *netns + " " : "";
+	const string check_cmd = prefix + "iw dev " + iface + " station dump 2>&1";
 	FILE *pipe = popen(check_cmd.c_str(), "r");
 	if (!pipe) {
 		throw run_err("station_counter: popen failed for iw on iface " + iface);
@@ -62,14 +62,15 @@ void start_remote(RunStatus &rs, const string &actor_name, int interval_sec, con
 		actor->conn->exec("rm " + remote_log);
 	});
 }
-
-void start_local(RunStatus &rs, const string &actor_name, const string &iface, int interval_sec) {
-	validate_interface(iface);
-
+void start_local(RunStatus &rs, const string &actor_name, const string &iface,
+	const std::optional<std::string> &netns, int interval_sec) {
+	validate_interface(iface, netns);
 	const string log_dir = get_observer_folder(rs, program_name);
 	const string script = build_count_script(iface, "", interval_sec, false);
-
-	rs.process_manager.run(actor_name + SUFFIX_sta, {"sh", "-c", script}, {}, log_dir);
+	vector<string> cmd;
+	add_nets_header(rs, cmd, actor_name);
+	cmd.insert(cmd.end(), { "sh", "-c", script });
+	rs.process_manager.run(actor_name + SUFFIX_sta, cmd, {}, log_dir);
 }
 
 void start_station_monitoring(RunStatus &rs, const string &actor_name, const int interval_sec) {
@@ -80,7 +81,7 @@ void start_station_monitoring(RunStatus &rs, const string &actor_name, const int
 	if (actor->conn != nullptr) {
 		start_remote(rs, actor_name, interval_sec, local_log);
 	} else {
-		start_local(rs, actor_name, iface, interval_sec);
+		start_local(rs, actor_name, iface, actor[SK::netns], interval_sec);
 	}
 }
 

@@ -83,16 +83,17 @@ execute_process(
 if (NOT _GIT_HASH OR NOT _GIT_RESULT EQUAL 0)
     set(_GIT_HASH "unknown")
 endif ()
-
-# Check if the working tree is dirty
+# Check if the working tree is dirty. Use the source checkout (CMAKE_SOURCE_DIR)
+# instead of WPA3_PROJECT_ROOT, which points to the path on the target device in
+# cross builds and does not exist on the build host.
 execute_process(
-        COMMAND git status --porcelain
-        WORKING_DIRECTORY ${WPA3_PROJECT_ROOT}
+        COMMAND git -C "${CMAKE_SOURCE_DIR}" status --porcelain
         OUTPUT_VARIABLE _GIT_STATUS
         OUTPUT_STRIP_TRAILING_WHITESPACE
+        ERROR_QUIET
+        RESULT_VARIABLE _GIT_STATUS_RESULT
 )
-
-if (NOT "${_GIT_STATUS}" STREQUAL "")
+if (_GIT_STATUS_RESULT EQUAL 0 AND NOT "${_GIT_STATUS}" STREQUAL "")
     set(_GIT_HASH "${_GIT_HASH}-dirty")
 endif ()
 

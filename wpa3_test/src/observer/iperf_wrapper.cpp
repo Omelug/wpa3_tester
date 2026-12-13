@@ -189,18 +189,18 @@ void start_iperf3(RunStatus &rs, const string &actor_name, const string &src_nam
 		src_ip,
 		dst_name,
 		dst_ip);
-	for(const auto &[label, command]: vector<pair<string, vector<string>>>{
-			{ "interface addresses", { "ip", "-4", "addr", "show", "dev", iface } },
-			{ "route to server", { "ip", "route", "get", dst_ip } },
-			{ "neighbor entry for server", { "ip", "neigh", "show", "to", dst_ip } },
-		}) {
-		const string output = hw_capabilities::run_cmd_output(command, netns);
-		log(LogLevel::INFO,
-			"iperf3 diagnostic {} ({}): {}",
-			label,
-			src_name,
-			output.empty() ? "<no output>" : output);
-	}
+	const vector<pair<string, vector<string>>> diags = {
+		{ "iface addresses", { "ip", "-4", "addr", "show", "dev", iface } },
+		{ "route to server", { "ip", "route", "get", dst_ip } },
+		{ "neighbor",        { "ip", "neigh", "show", "to", dst_ip } },
+	};
+	auto diag_log = [&](LogLevel lvl) {
+		for(const auto &[label, cmd]: diags) {
+			const string out = hw_capabilities::run_cmd_output(cmd, netns);
+			log(lvl, "iperf3 diagnostic {} ({}): {}", label, src_name, out.empty() ? "<no output>" : out);
+		}
+	};
+	diag_log(LogLevel::INFO);
 	vector<string> probe = {};
 	add_nets_header(rs, probe, src_name);
 	probe.insert(probe.end(),
@@ -222,18 +222,7 @@ void start_iperf3(RunStatus &rs, const string &actor_name, const string &src_nam
 		if(attempt < probe_attempts) this_thread::sleep_for(chrono::seconds(1));
 	}
 	if(probe_status != 0) {
-		for(const auto &[label, command]: vector<pair<string, vector<string>>>{
-				{ "addresses", { "ip", "-4", "addr", "show", "dev", iface } },
-				{ "route", { "ip", "route", "get", dst_ip } },
-				{ "neighbor", { "ip", "neigh", "show", "to", dst_ip } },
-			}) {
-			const string output = hw_capabilities::run_cmd_output(command, netns);
-			log(LogLevel::ERROR,
-				"iperf3 diagnostic {} ({}): {}",
-				label,
-				src_name,
-				output.empty() ? "<no output>" : output);
-		}
+		diag_log(LogLevel::ERROR);
 		throw run_err("iperf3 connectivity probe failed from {} to {} after {} attempts (last exit {})",
 			src_ip,
 			dst_ip,
@@ -333,7 +322,7 @@ described_str iperf_was_down(RunStatus &rs, const path &test_folder) {
 		result += { "ok", "iperf3 ok" };
 		return result;
 	}
-	// Label each direction: {status}_{role}_{actor_name}; ok side: ok_{actor_name}
+	// Label each direction: {status}_{role}_{actor_name}
 	auto tag = [](const described_str &r, const string &role, const string &name) -> described_str::pair_t {
 		if(r.empty()) return { "ok_" + role + "_" + name, role + "/" + name + ": ok" };
 		return { r.last().value + "_" + role + "_" + name, r.last().description };

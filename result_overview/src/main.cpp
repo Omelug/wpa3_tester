@@ -61,7 +61,7 @@ static Args parse_args(const int argc, char *argv[]) {
 	}
 	return a;
 }
-static string html_page(const vector<string> &targets) {
+static string html_page(const vector<string> &targets) { //FIXME move html to separate files ?
 	ostringstream out;
 	out << R"html(<!DOCTYPE html>
 <html lang="en">
@@ -74,6 +74,14 @@ static string html_page(const vector<string> &targets) {
 <body>
 	<h1>WPA3 Tester - Results Overview </h1>
 	<div class="card">
+		These attacks are not approved any config is working, just for testing purposes, I want links onn one place
+		<ul>
+			<li><a href="attacks/downgrade/owe_trans/index.html">OWE Transition Probe Leak</a></li>
+			<li><a href="attacks/DoS_soft/sa_query_dos/index.html">SA Query / power-save DoS</a></li>
+			<li><a href="attacks/DoS_hard/vendor_specific/index.html">WPA3-SAE vendor-specific</a></li>
+		</ul>>
+	</div>
+	<div class="card">
 		<h2>Attack Categories</h2>
 		<h3>DoS_soft</h3>
 		<ul>
@@ -81,16 +89,14 @@ static string html_page(const vector<string> &targets) {
 			<li><a href="attacks/DoS_soft/bl0ck/index.html">bl0ck attacks</a></li>
 			<li><a href="attacks/DoS_soft/malformed_eapol1/index.html">malformed EAPOL-1</a></li>
 			<li><a href="attacks/DoS_soft/expected_vht_beacon/index.html">fake legacy(no HT/VHT) beacon DoS </a></li>
-			<li><a href="attacks/DoS_soft/sa_query_dos/index.html">SA Query / power-save DoS</a></li>
 		</ul>
 		<h3>downgrade</h3>
 		<ul>
-			<li><a href="attacks/downgrade/owe_trans/index.html">OWE Transition Probe Leak</a></li>
 			<li><a href="attacks/downgrade/wpa3_trans_downgrade/index.html">WPA3 Transition to WPA2-PSK</a></li>
 		</ul>
 		<h3>DoS_hard</h3>
 		<ul>
-			<li><a href="attacks/DoS_hard/vendor_specific/index.html">WPA3-SAE vendor-specific (paper Section 6)</a></li>
+			TODO check Devices  Dlink for now
 		</ul>
 		<h3>enterprise</h3>
 		<ul>

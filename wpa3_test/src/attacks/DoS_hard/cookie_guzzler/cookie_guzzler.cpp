@@ -11,6 +11,7 @@
 #include "ex_program/external_actors/ExternalConn.h"
 #include "logger/log.h"
 #include "observer/resource_checker.h"
+#include "observer/station_counter.h"
 #include "observer/tshark_wrapper.h"
 #include "system/firmware/ath9k_htc.h"
 #include "system/hw_capabilities.h"

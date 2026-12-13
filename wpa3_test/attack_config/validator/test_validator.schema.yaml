@@ -467,7 +467,7 @@ $defs:
       program:
         type: string
         description: Program to use for observation
-        enum: [ "mausezahn", "tcpdump", "tshark", "resource_checker", "station_counter", "iperf3", "trace_cmd", "dmesg", "wpa_cli", "ping" ]
+        enum: [ "mausezahn", "tcpdump", "tshark", "resource_checker", "station_counter", "iperf3", "trace_cmd", "dmesg", "wpa_cli", "ping", "client_health" ]
       program_config:
         type: object
     allOf:
@@ -559,3 +559,11 @@ $defs:
           properties:
             program_config:
               $ref: './programs/observer/ping.yaml'
+      - if:
+          properties:
+            program:
+              const: client_health
+        then:
+          properties:
+            program_config:
+              $ref: './programs/observer/client_health.yaml'

@@ -73,12 +73,46 @@ string OpenWrtConn::wait_for_ifname(const string &section) const{
 	}
 	throw ex_conn_err("ifname not available for section: " + section);
 }
-void OpenWrtConn::apply_ap_config(const ActorPtr &actor){
+void OpenWrtConn::apply_ap_config(const RunStatus &rs, const ActorPtr &actor){
 	int ret = 0;
 	const string out = exec("wifi reload 2>&1", false, &ret);
 	if(ret != 0) log(LogLevel::WARNING, "wifi reload failed (rc={}): {}", ret, out);
 	else log(LogLevel::INFO, "Applied AP wifi config (wifi reload)");
 	wait_ap_settled(actor);
+	save_ap_config(rs, actor);
+}
+
+void OpenWrtConn::save_ap_config(const RunStatus &rs, const ActorPtr &actor){
+	// running hostapd config only exists after the wifi config was applied
+	const string iface = actor.get(SK::iface);
+	vector candidates = {"/var/run/hostapd-" + iface + ".conf"};
+	const string radio = actor.get(SK::radio);
+	if(!radio.empty()){
+		try{
+			const nlohmann::json status = nlohmann::json::parse(
+				exec("ubus call network.wireless status 2>/dev/null"));
+			if(status.contains(radio) && status.at(radio).contains("phy"))
+				candidates.push_back(
+					"/var/run/hostapd-" + status.at(radio).at("phy").get<string>() + ".conf");
+		} catch(const exception &e){
+			log(LogLevel::DEBUG, "Could not resolve PHY name for {}: {}", radio, e.what());
+		}
+	}
+	const path local = rs.run_folder() / (actor.get(SK::actor_name) + "_hostapd.conf");
+	for(const auto &remote: candidates){
+		int ret = 0;
+		const string present = exec("test -f " + remote + " && echo yes", false, &ret, true);
+		if(ret != 0 || present.find("yes") == string::npos) continue;
+		try{
+			download_file(remote, local);
+			set_public_perms(local);
+			log(LogLevel::DEBUG, "Downloaded hostapd config {} -> {}", remote, local.string());
+		} catch(const exception &e){
+			log(LogLevel::WARNING, "Could not download {}: {}", remote, e.what());
+		}
+		return;
+	}
+	log(LogLevel::DEBUG, "No hostapd config file found for {} ({} candidates)", iface, candidates.size());
 }
 void OpenWrtConn::wait_ap_settled(const ActorPtr &actor){
 	const string radio = actor.get(SK::radio);

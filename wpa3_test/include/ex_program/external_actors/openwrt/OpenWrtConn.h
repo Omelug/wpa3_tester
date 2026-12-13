@@ -30,8 +30,9 @@ public:
 	std::string get_radio(const std::string &iface) const;
 	std::string get_wifi_iface_section(const std::string &iface) const;
 	void setup_ap(const RunStatus &rs, ActorPtr &actor) override;
-	void apply_ap_config(const ActorPtr &actor) override;
+	void apply_ap_config(const RunStatus &rs, const ActorPtr &actor) override;
 	void wait_ap_settled(const ActorPtr &actor) override;
+	void save_ap_config(const RunStatus &rs, const ActorPtr &actor) override;
 	void logger(RunStatus &rs, const std::string &actor_name) override;
 	void get_hw_capabilities(const ActorPtr &actor) override;
 	void get_router_info(RunStatus &rs, const std::string &actor_name) override;

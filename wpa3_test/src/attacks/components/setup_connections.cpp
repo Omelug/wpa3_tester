@@ -84,6 +84,7 @@ void setup_APs(RunStatus &rs) {
 		const string radio = (*actor_cfg)[SK::radio].value_or("");
 		if(radio.empty()) continue;
 		actor_cfg->conn->wait_ap_settled(actor_cfg);
+		actor_cfg->conn->save_ap_config(rs, actor_cfg);
 		log(LogLevel::INFO, "AP radio {} is up and settled ({})", radio, name);
 	}
 }

@@ -24,7 +24,7 @@ void program::start(RunStatus &rs, const string &actor_name, const bool apply_wi
 		if(actor->conn == nullptr) throw setup_err("openwrt have to have connection");
 		actor->conn.get()->setup_ap(rs, actor);
 		// apply once here unless the caller wants to batch several actors and apply later
-		if(apply_wifi) actor->conn.get()->apply_ap_config(actor);
+		if(apply_wifi) actor->conn.get()->apply_ap_config(rs, actor);
 		// router has one global syslog -> re-run would kill primary one
 		if(actor_name == "ap" || !rs.actor("ap"))
 			actor->conn.get()->logger(rs, actor_name);

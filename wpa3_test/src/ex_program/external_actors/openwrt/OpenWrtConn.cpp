@@ -1,5 +1,7 @@
 #include "ex_program/external_actors/openwrt/OpenWrtConn.h"
 #include <chrono>
+#include <cstdlib>
+#include <ctime>
 #include <fstream>
 #include <sstream>
 #include "config/Actor_Config/Actor_Config_external.h"
@@ -232,9 +234,44 @@ void OpenWrtConn::forward_internet(const string &remote_ip) const{
 	log(LogLevel::INFO, "Internet forwarded to router: default via {} ({})", local_ip, local_iface);
 }
 void OpenWrtConn::time_fix() const{
-	const auto ts = chrono::duration_cast<chrono::seconds>(chrono::system_clock::now().time_since_epoch()).count();
-	exec("date -s @" + to_string(ts));
+	// OpenWrt/BusyBox date does not reliably accept "@epoch"
+	const auto now = chrono::system_clock::now();
+	const auto epoch = chrono::duration_cast<chrono::seconds>(now.time_since_epoch()).count();
+	const string tz = "CET-1CEST,M3.5.0,M10.5.0/3";
+	int ret = 0;
+	const string tz_out = exec("echo '" + tz + "' > /etc/TZ 2>&1", false, &ret, true);
+	if(ret != 0) log(LogLevel::WARNING, "AP timezone update failed: {}", tz_out);
+	const auto t = static_cast<time_t>(epoch);
+	tm local_tm{};
+	localtime_r(&t, &local_tm);
+	char date_buf[64]{};
+	strftime(date_buf, sizeof(date_buf), "%Y-%m-%d %H:%M:%S", &local_tm);
+	const string local_date(date_buf);
+	// prefer a local-time string (portable across BusyBox versions)
+	// fall back to @epoch for builds that support it.
+	int date_ret = 0;
+	const string date_out = exec("TZ='" + tz + "' date -s '" + local_date + "' 2>&1", false, &date_ret, true);
+	if(date_ret != 0) {
+		int epoch_ret = 0;
+		const string epoch_out = exec("date -s @" + to_string(epoch) + " 2>&1", false, &epoch_ret, true);
+		if(epoch_ret != 0) {
+			log(LogLevel::WARNING, "AP clock update failed: local='{}' epoch='{}'", date_out, epoch_out);
+			return;
+		}
+	}
+	const string remote_epoch_before = exec("date +%s");
+	const long long remote_epoch_num = atoll(remote_epoch_before.c_str());
+	if(llabs(remote_epoch_num - epoch) > 2) {
+		int epoch_ret = 0;
+		const string epoch_out = exec("date -s @" + to_string(epoch) + " 2>&1", false, &epoch_ret, true);
+		if(epoch_ret != 0) log(LogLevel::WARNING, "AP epoch correction failed: {}", epoch_out);
+	}
+	const string remote_epoch = exec("date +%s");
+	const string remote_date = exec("date '+%Y-%m-%d %H:%M:%S %z'");
+	log(LogLevel::INFO, "AP clock fixed: remote_epoch={} local_epoch={} remote_date='{}'",
+		remote_epoch, epoch, remote_date);
 }
+
 //TODO this sis probabbly uselessly complicated
 void OpenWrtConn::setup_iface(
 	const string &radio_name, ActorPtr &actor, const nlohmann::json &config, RunStatus *rs){
@@ -516,11 +553,7 @@ void OpenWrtConn::setup_ap(const RunStatus &rs, ActorPtr &actor){
 	int ret = 0;
 	const string commit_out = uci_batch(cmds, false, &ret);
 	if(ret != 0) log(LogLevel::WARNING, "setup_ap uci batch failed (rc={}): {}", ret, commit_out);
-	// The config is applied once by setup_APs() after every AP actor has written
-	// its config: a single "wifi reload" followed by wait_ap_settled(). Applying
-	// it here per actor (reload + wifi up) used to trigger extra async radio
-	// restarts, the last of which could arrive after the client connected and
-	// kick it off the AP.
+	// config is applied once by setup_APs() after every AP actor has written its config
 	const string current_iface = wait_for_ifname(section);
 	if(current_iface != wifi_iface){
 		log(LogLevel::INFO, "OpenWrt AP interface changed after reload: {} -> {}", wifi_iface, current_iface);
@@ -537,8 +570,6 @@ void OpenWrtConn::setup_ap(const RunStatus &rs, ActorPtr &actor){
 			log(LogLevel::WARNING, "Could not download {}: {}", remote, e.what());
 		}
 	};
-	try_download("/var/run/hostapd-" + current_iface + ".conf",
-				 rs.run_folder() / (actor_name + "_hostapd.conf"));
 	try_download("/etc/config/wireless",
 				 rs.run_folder() / (actor_name + "_wireless_uci.conf"));
 }

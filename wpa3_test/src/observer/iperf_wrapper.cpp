@@ -16,9 +16,11 @@
 #include <optional>
 #include <thread>
 #include <utility>
+
 namespace wpa3_tester::observer {
 using namespace std;
 using namespace filesystem;
+
 IperfData parse_iperf_log(const path &log_path, const string &actor_tag) {
 	IperfData data;
 	ifstream ifs(log_path);
@@ -326,16 +328,23 @@ described_str iperf_was_down(RunStatus &rs, const path &test_folder) {
 		if(has_error) cl_r += { "down", "iperf3 error (no connectivity)" };
 		else if(!has_data) cl_r += { "error", "no iperf samples" };
 	}
-	// Add less severe first so value() (last pair) == worst
 	described_str result;
-	if(sev(ap_r) <= sev(cl_r)) {
-		if(!ap_r.empty()) result += ap_r.last();
-		if(!cl_r.empty()) result += cl_r.last();
-	} else {
-		if(!cl_r.empty()) result += cl_r.last();
-		if(!ap_r.empty()) result += ap_r.last();
+	if(ap_r.empty() && cl_r.empty()) {
+		result += { "ok", "iperf3 ok" };
+		return result;
 	}
-	if(result.empty()) result += { "ok", "iperf3 ok" };
+	// Label each direction: {status}_{role}_{actor_name}; ok side: ok_{actor_name}
+	auto tag = [](const described_str &r, const string &role, const string &name) -> described_str::pair_t {
+		if(r.empty()) return { "ok_" + role + "_" + name, role + "/" + name + ": ok" };
+		return { r.last().value + "_" + role + "_" + name, r.last().description };
+	};
+	const auto [cl_v, cl_d] = tag(cl_r, "client", "client");
+	const auto [ap_v, ap_d] = tag(ap_r, "server", "ap");
+	if(sev(cl_r) >= sev(ap_r)) {
+		result += { cl_v + "_and_" + ap_v, cl_d + "; " + ap_d };
+	}else {
+		result += { ap_v + "_and_" + cl_v, ap_d + "; " + cl_d };
+	}
 	return result;
 }
 described_str iperf_log_has_zero_plain(const path &log_path, const TimeWindow &window) {
@@ -346,13 +355,13 @@ described_str iperf_log_has_zero_plain(const path &log_path, const TimeWindow &w
 	bool any_zero = false;
 	float last_iv = -999.0f;
 	bool cur_iv_has_data = false;
-	bool cur_iv_nonzero = false;
+	bool cur_iv_has_zero = false;
 	// commit the accumulated zero-status of the previous interval and reset
 	// --bidir has a TX-C and an RX-C line for the same interval: an interval is
-	// zero only when both directions are zero (sum of the directions)
+	// zero if ANY direction reports 0.00 Bytes
 	auto commit = [&] {
 		if(last_iv < -900.0f) return;
-		if(cur_iv_has_data && !cur_iv_nonzero) {
+		if(cur_iv_has_data && cur_iv_has_zero) {
 			++streak;
 			max_streak = max(max_streak, streak);
 			any_zero = true;
@@ -360,7 +369,7 @@ described_str iperf_log_has_zero_plain(const path &log_path, const TimeWindow &w
 			streak = 0;
 		}
 		cur_iv_has_data = false;
-		cur_iv_nonzero = false;
+		cur_iv_has_zero = false;
 	};
 	while(get_line_in_window(f, line, window)) {
 		if(line.find("- - - -") != string::npos) break;
@@ -378,14 +387,15 @@ described_str iperf_log_has_zero_plain(const path &log_path, const TimeWindow &w
 			last_iv = iv;
 		}
 		cur_iv_has_data = true;
-		if(line.find("0.00 Bytes") == string::npos) cur_iv_nonzero = true;
+		if(line.find("0.00 Bytes") != string::npos) cur_iv_has_zero = true;
 	}
 	commit();
 	described_str r;
-	if(max_streak >= ZERO_STREAK_THRESHOLD)
+	if(max_streak >= ZERO_STREAK_THRESHOLD) {
 		r += { "down", "iperf3 down (>=" + to_string(ZERO_STREAK_THRESHOLD) + "s)" };
-	else if(any_zero)
+	}else if(any_zero) {
 		r += { "unstable", "iperf3 unstable (<" + to_string(ZERO_STREAK_THRESHOLD) + "s outage)" };
+	}
 	return r;
 }
 }

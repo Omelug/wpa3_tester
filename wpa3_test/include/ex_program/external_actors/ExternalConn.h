@@ -55,11 +55,12 @@ public:
 	virtual void disable_all_aps() {}
 	void on_disconnect(DisconnectCallback cb);
 	void disconnect();
-	// Persistent SSH channel running "tcpdump -i <iface> -U -w -"; caller owns and must close it.
+	// -------- SSH connection --------
+	// persistent SSH channel running "tcpdump -i <iface> -U -w -"; caller owns and must close it.
 	ssh_channel open_capture_channel(const std::string &iface) const;
 	// upload remote_injector binary to /tmp/wpa3_injector if outdated.
 	void ensure_inject_binary() const;
-	// Open SSH channel for frame injection (calls ensure_inject_binary internally).
+	// open SSH channel for frame injection //TODO not working (openwrt crash)
 	ssh_channel open_inject_channel(const std::string &iface) const;
 };
 }

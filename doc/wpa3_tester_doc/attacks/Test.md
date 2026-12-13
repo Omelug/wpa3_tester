@@ -1,6 +1,6 @@
 ## Test
 
-- in [global_config.yaml](../../wpa3_test/attack_config/global_config.yaml)
+- in [global_config.yaml](../../../wpa3_test/attack_config/global_config.yaml)
   are paths for external programs, link to path of external whitebox actors etc.
 
 ### Run_Config
@@ -19,8 +19,8 @@ if not compile_external/install_req and something have to be compilated/installe
 
 - defined by a YAML configuration file.
 - have to pass validation through the
-  main [validator](../../wpa3_test/attack_config/validator/test_validator.schema.yaml).
-- can use [yaml_validation.md](yaml_validation.md)
+  main [validator](../../../wpa3_test/attack_config/validator/test_validator.schema.yaml).
+- can use [yaml_validation.md](../yaml_validation.md)
 
 ### Software requirements for the Test:
 
@@ -30,18 +30,16 @@ In the validator, requirement program for main test machine have to be in list `
 These requirements will be installed before execution if `install_req: true` is set.
 For some programs `compile_external: true` is needed for auto install.
 Otherwise, the system will return a req_error if not already installed.
-Some programs need folder config in [global_config](../../wpa3_test/attack_config/global_config.yaml).
+Some programs need folder config in [global_config](../../../wpa3_test/attack_config/global_config.yaml).
 
 External:
 The OpenWrt program has its own specific configuration for requirements,
-check [openwrt_validator](../../wpa3_test/attack_config/validator/programs/actor/openwrt.yaml).
+check [openwrt_validator](../../../wpa3_test/attack_config/validator/programs/actor/openwrt.yaml).
 
 Other requirements are described in requirements
-under [test_validator.schema.yaml](../../wpa3_test/attack_config/validator/test_validator.schema.yaml)
+under [test_validator.schema.yaml](../../../wpa3_test/attack_config/validator/test_validator.schema.yaml)
 They are loaded where needed in setup phase
 
 - simple - ath_masker
 - two_iface - check connection tests before
 - rssi_setup
-
-DISCLAIMER: Some rssi cant change 

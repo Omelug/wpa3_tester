@@ -25,4 +25,4 @@
 5 - final result is validated by test validator
 
 There are some limits for circles etc. (important only for debugging)
-For manual validation check [tester_test.md](tester_test.md) for manual test manual_config_validation
+For manual validation check [tester_test.md](tests/tester_test.md) for manual test manual_config_validation

@@ -27,7 +27,7 @@
 
 ### RunStatus
 
-- object for status of [test](../Test.md)
+- object for status of [test](../attacks/Test.md)
 - created by config
 - small info around module functions()
 - process manager, actors, observers
@@ -37,7 +37,7 @@
 
 ### RunSuiteStatus
 
-- status for [test_suites](../TestSuite.md)
+- status for [test_suites](../attacks/TestSuite.md)
 - generate test configs
 - add paths to test_paths
 - in `execute()` run tests linear in

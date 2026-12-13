@@ -1,10 +1,10 @@
 ## Test suites
 
-- have tbe in
-  format [test_suite_validator.schema.yaml](../../wpa3_test/attack_config/validator/test_suite_validator.schema.yaml)
+- have to be in format defined in [test_suite_validator.schema.yaml](../../../wpa3_test/attack_config/validator/test_suite_validator.schema.yaml)
 - config_type: test_suite
-- path/generatros/permutation
-- can use [yaml_validation.md](yaml_validation.md) (for now not tested much on suite generation)
+- can use [yaml_validation.md](../yaml_validation.md)
+
+#TODO doplnit var_ v rootu
 
 ##### name
 

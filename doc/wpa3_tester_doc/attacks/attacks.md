@@ -20,7 +20,7 @@ will generate basic descriptions in HTML pages, path to index will be printed.
 ### Active and injection tests (Two Iface)
 
 - these test are needed to be run before with real (because some drivers lies about compatibility)
-- cache is used to not run before very test (for details check [cache.md](../cache.md))
+- cache is used to not run before very test (for details check [cache.md](../development/cache.md))
 - active and injection are children of [TwoIface](../../../wpa3_test/src/attacks/two_iface/TwoIface.cpp)
   ( in cache id are important keys for finding in cache)
 - [two_iface](../../../wpa3_test/src/attacks/two_iface) can be added to test config
@@ -30,7 +30,7 @@ will generate basic descriptions in HTML pages, path to index will be printed.
 
 
 - [two_iface](../../../wpa3_test/attack_config/two_iface) - to check compatibility and can be get from iface info,
-  result use [cache](../cache.md)
+  result use [cache](../development/cache.md)
     - [active_test](../../../wpa3_test/attack_config/two_iface/active_test) - check active
     - [injection](../../../wpa3_test/attack_config/two_iface/injection) - multiple injection tests, for more info
       check [hw_cap_injection.md](hw_cap_injection.md)

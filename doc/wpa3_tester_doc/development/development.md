@@ -1,7 +1,7 @@
 ### Code culture
 
 This folder describe only possibilities what needs code change.
-If you don't need change code, only attacks configs, check [Test.md](../Test.md) / [TestSuite.md](../TestSuite.md).
+If you don't need change code, only attacks configs, check [Test.md](../attacks/Test.md) / [TestSuite.md](../attacks/TestSuite.md).
 
 - [attacks](../../../wpa3_test/src/attacks), [attack_config](../../../wpa3_test/attack_config)
   and [tests](../../../tests) have same folder structure
@@ -44,7 +44,7 @@ sometimes it is Trojan horse)
 
 - for better suite parsing is typical add result.json as result into tests in filler
 - add config to [attack_config](../../../wpa3_test/attack_config) with ```config_type: test_suite ```
-- check Test suite types in [TestSuite.md](../TestSuite.md)
+- check Test suite types in [TestSuite.md](../attacks/TestSuite.md)
 - Test suite setup/test_report
     - set suite_function key and register it in [test_suites.h](../../../wpa3_test/include/visual/test_suites.h)
     - add code for setup/test_report to  [include/visual](../../../wpa3_test/include/visual)

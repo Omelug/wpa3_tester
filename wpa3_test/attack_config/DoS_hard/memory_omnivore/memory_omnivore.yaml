@@ -4,6 +4,8 @@ $validator: memory_omniverse.schema.yaml
 actors:
   ap:
     $extends: ../../comp/Dlink/Dlink_wb.comp.yaml
+    setup:
+      sae_groups: "19 20 21" #TODO not sure if appliend correctly (check in logs)
   client:
     $extends: ../../comp/Dlink/mixed_client_2_4.comp.yaml
     setup:

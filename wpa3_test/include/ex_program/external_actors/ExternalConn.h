@@ -44,7 +44,6 @@ public:
 	// wait until the AP radio/BSS configured on this actor is really up and stable
 	virtual void wait_ap_settled(const ActorPtr &) {}
 	// apply the wifi config written by setup_ap() and wait until the AP is up
-	virtual void apply_ap_config(const ActorPtr &) {}
 	virtual void apply_ap_config(const RunStatus &, const ActorPtr &) {}
 	// save the running AP config (must be called after the config was applied)
 	virtual void save_ap_config(const RunStatus &, const ActorPtr &) {}

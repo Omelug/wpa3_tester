@@ -17,7 +17,8 @@ done
 
 echo "==> Installing/updating build dependencies..."
 source /tmp/wpa3-packages.sh
-#TODO update? sudo apt-get update -qq
+#dont update
+# sudo apt-get update -qq
 sudo apt-get install -y "${WPA3_APT_PACKAGES[@]}"
 
 #TODO musí tam být defaultně? (spíš jo)

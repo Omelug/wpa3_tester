@@ -1,5 +1,4 @@
 ### Nix
-
-- nix like tester is not stable
-- not sure all paths work correctly
+-  nix is used for dev envirement
+- is not included in image for raspberry, only for build toolchain
 - [nix](../../tester_setup/nix)

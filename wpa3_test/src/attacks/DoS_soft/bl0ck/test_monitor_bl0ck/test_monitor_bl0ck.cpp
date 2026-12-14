@@ -16,8 +16,8 @@ using namespace Tins;
 using namespace chrono;
 
 void speed_observation_start(RunStatus &rs){
-	const HWAddress<6> rx_mac(rs.get_actor("receiver").get(SK::mac));
-	const HWAddress<6> tx_mac(rs.get_actor("transceiver").get(SK::mac));
+	const MacAddr rx_mac = rs.get_actor("receiver").get(SK::mac);
+	const MacAddr tx_mac = rs.get_actor("transceiver").get(SK::mac);
 
 	const string mac_filter =
 		"(wlan host " + rx_mac.to_string() + " or wlan host " + tx_mac.to_string() + ")"
@@ -34,8 +34,8 @@ void run_attack(RunStatus &rs){
 	const int ms_interval    = att_cfg.at("ms_interval").get<int>();
 	const int duration_sec   = att_cfg.at("attack_time_sec").get<int>();
 
-	const HWAddress<6> rx_mac(rs.get_actor("receiver").get(SK::mac));
-	const HWAddress<6> tx_mac(rs.get_actor("transceiver").get(SK::mac));
+	const MacAddr rx_mac = rs.get_actor("receiver").get(SK::mac);
+	const MacAddr tx_mac = rs.get_actor("transceiver").get(SK::mac);
 	speed_observation_start(rs);
 
 	auto [fd, addr] = bl0ck_attack::get_unblocking_socket(rs.get_actor("transceiver").get(SK::iface));

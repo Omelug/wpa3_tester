@@ -3,6 +3,7 @@
 #include "logger/log.h"
 #include "net_parser/dot11_defs.h"
 #include "net_parser/radiotap_defs.h"
+#include "attacks/mc_mitm/wifi_util.h"
 #include "scan/active/scan_AP.h"
 #include "scan/active/scan_active.h"
 #include "system/hw_capabilities.h"
@@ -18,7 +19,7 @@ using namespace Tins;
 namespace wpa3_tester::scan{
 // --------SCAN stations for AP --------------
 namespace{
-bool add_station(ScanAP &scan_ap, const HWAddress<6> &mac, const char *via){
+bool add_station(ScanAP &scan_ap, const MacAddr &mac, const char *via){
 	if(!scan_ap.stations.emplace(mac).second) return false;
 	log(LogLevel::DEBUG, "Station found via {}: {}", via, mac);
 	return true;
@@ -29,18 +30,18 @@ bool parse_control_frame(const Dot11Control *ctrl, ScanAP &scan_ap){
 	// RTS addr1 and addr2
 	if(ctrl->subtype() == Dot11::ManagementSubtypes::AUTH){
 		const auto *d11rts = dynamic_cast<const Dot11RTS *>(ctrl);
-		if(d11rts && d11rts->addr1() == scan_ap.bssid) return add_station(scan_ap, d11rts->target_addr(), "RTS");
+		if(d11rts && from_tins(d11rts->addr1()) == scan_ap.bssid) return add_station(scan_ap, from_tins(d11rts->target_addr()), "RTS");
 	}
 	return false;
 }
 
 bool parse_data_frame(const Dot11Data *data, ScanAP &scan_ap){
-	const HWAddress<6> src = data->addr2();
-	const HWAddress<6> dst = data->addr1();
+	const MacAddr src = from_tins(data->addr2());
+	const MacAddr dst = from_tins(data->addr1());
 
 	if(src == scan_ap.bssid || dst == scan_ap.bssid){
-		const HWAddress<6> potential_sta = (src == scan_ap.bssid) ? dst : src;
-		if(potential_sta != "ff:ff:ff:ff:ff:ff" && potential_sta != scan_ap.bssid)
+		const MacAddr potential_sta = (src == scan_ap.bssid) ? dst : src;
+		if(!potential_sta.is_broadcast() && potential_sta != scan_ap.bssid)
 			return add_station(scan_ap, potential_sta, "data frame");
 	}
 	return false;
@@ -48,9 +49,9 @@ bool parse_data_frame(const Dot11Data *data, ScanAP &scan_ap){
 
 bool parse_mgmt_frame(const Dot11ManagementFrame *mgmt, ScanAP &scan_ap){
 	// Subtype 4 = Probe Request; 0/11 = Assoc Req / Auth
-	if(mgmt->subtype() == Dot11::ManagementSubtypes::PROBE_REQ) return add_station(scan_ap, mgmt->addr2(), "Probe Request");
+	if(mgmt->subtype() == Dot11::ManagementSubtypes::PROBE_REQ) return add_station(scan_ap, from_tins(mgmt->addr2()), "Probe Request");
 	if(mgmt->subtype() == Dot11::ManagementSubtypes::ASSOC_REQ ||
-		mgmt->subtype() == Dot11::ManagementSubtypes::AUTH) return add_station(scan_ap, mgmt->addr2(), "Assoc Req/Auth");
+		mgmt->subtype() == Dot11::ManagementSubtypes::AUTH) return add_station(scan_ap, from_tins(mgmt->addr2()), "Assoc Req/Auth");
 	return false;
 }
 

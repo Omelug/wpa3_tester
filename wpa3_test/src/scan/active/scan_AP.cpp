@@ -3,6 +3,7 @@
 #include <future>
 #include "attacks/DoS_hard/cookie_guzzler/cookie_guzzler.h"
 #include "attacks/components/sniffer_helper.h"
+#include "attacks/mc_mitm/wifi_util.h"
 #include "config/Actor_Config/Actor_Config_external.h"
 #include "config/RunStatus.h"
 #include "net_parser/dot11_defs.h"
@@ -56,25 +57,25 @@ string ScanAP::to_str() const {
 
 void ScanAP::load(const unique_ptr<Dot11Beacon> &beacon_to_load) {
 	ssid = beacon_to_load->ssid();
-	bssid = beacon_to_load->addr2();
+	bssid = from_tins(beacon_to_load->addr2());
 	this->beacon = *beacon_to_load->clone();
 	rsn = beacon_to_load->rsn_information();
 }
 
 optional<unique_ptr<Dot11Beacon>> handle_beacon(
-	PDU &pdu, const HWAddress<6> &ap_mac, const optional<path> &beacon_pcap) {
+	PDU &pdu, const MacAddr &ap_mac, const optional<path> &beacon_pcap) {
 	const auto *beacon = pdu.find_pdu<Dot11Beacon>();
 	if(!beacon) return nullopt;
 
 	try {
-		if(ap_mac != beacon->addr2()) return nullopt;
+		if(ap_mac != from_tins(beacon->addr2())) return nullopt;
 	} catch(...) { return nullopt; }
 	if(beacon_pcap) PacketWriter(beacon_pcap->string(), DataLinkType<RadioTap>()).write(pdu);
 
 	return unique_ptr<Dot11Beacon>(beacon->clone());
 }
 
-unique_ptr<Dot11Beacon> RSN_scan(const string &interface, const int timeout_sec, const HWAddress<6> &ap_mac,
+unique_ptr<Dot11Beacon> RSN_scan(const string &interface, const int timeout_sec, const MacAddr &ap_mac,
 	const optional<path> &beacon_pcap, const optional<string> &netns) {
 	const string filter =
 		"(type mgt subtype beacon or type mgt subtype probe-resp) and ether addr2 " + ap_mac.to_string();

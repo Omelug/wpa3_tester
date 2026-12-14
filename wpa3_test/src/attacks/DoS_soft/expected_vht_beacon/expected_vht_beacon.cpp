@@ -1,6 +1,7 @@
 #include "attacks/DoS_soft/expected_vht_beacon/expected_vht_beacon.h"
 #include <chrono>
 #include <tins/tins.h>
+#include "attacks/mc_mitm/wifi_util.h"
 #include "attacks/components/setup_connections.h"
 #include "ex_program/external_actors/ExternalConn.h"
 #include "interrupt.h"
@@ -43,9 +44,9 @@ Dot11Beacon build_legacy_beacon(const Dot11Beacon &src) {
 	return result;
 }
 static void inject_legacy_beacons(
-	const HWAddress<6> &ap_mac, const string &iface, const int attack_time_sec, const int ms_interval) {
+	const MacAddr &ap_mac, const string &iface, const int attack_time_sec, const int ms_interval) {
 	log(LogLevel::INFO, "Scanning for AP beacon on {}", iface);
-	const auto real_beacon = scan::RSN_scan(iface, 20, ap_mac); //TODO hardcoded
+	const auto real_beacon = scan::RSN_scan(iface, 20, tins_mac(ap_mac)); //TODO hardcoded
 	if(!real_beacon) throw run_err("expected_vht_beacon: AP beacon not found - check channel and AP MAC");
 	log(LogLevel::INFO, "Beacon captured, stripping VHT IEs and injecting");
 	const Dot11Beacon legacy = build_legacy_beacon(*real_beacon);
@@ -65,7 +66,7 @@ void setup_attack(RunStatus &rs) {
 void run_attack(RunStatus &rs) {
 	const auto &att_cfg = rs.config().at("attack_config");
 	const string iface = rs.get_actor("attacker").get(SK::iface);
-	const HWAddress<6> ap_mac(rs.get_actor("ap").get(SK::mac));
+	const MacAddr ap_mac = rs.get_actor("ap").get(SK::mac);
 	const int attack_time = att_cfg.at("attack_time_sec").get<int>();
 	const int ms_interval = att_cfg.at("ms_interval").get<int>();
 	rs.start_observers();

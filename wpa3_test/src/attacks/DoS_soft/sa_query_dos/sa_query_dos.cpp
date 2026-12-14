@@ -4,6 +4,7 @@
 #include <tins/tins.h>
 #include "attacks/components/setup_connections.h"
 #include "attacks/mc_mitm/MonitorSocket.h"
+#include "attacks/mc_mitm/wifi_util.h"
 #include "interrupt.h"
 #include "logger/error_log.h"
 #include "logger/log.h"
@@ -19,7 +20,7 @@ using namespace Tins;
 using namespace filesystem;
 frame_raw_t capture_assoc_frame(RunStatus &rs, const seconds timeout) {
 	const auto attacker = rs.get_actor("attacker");
-	const HWAddress<6> ap_mac(rs.get_actor("ap").get(SK::permanent_mac));
+	const MacAddr ap_mac = rs.get_actor("ap").get(SK::permanent_mac);
 	MonitorSocket sock(attacker->get(SK::iface), attacker[SK::netns]);
 	sock.set_filter("wlan type mgt subtype assoc-req or wlan type mgt subtype reassoc-req");
 	frame_raw_t result;
@@ -27,7 +28,7 @@ frame_raw_t capture_assoc_frame(RunStatus &rs, const seconds timeout) {
 		const uint16_t rt_len = radiotap::get_rt_len(r.raw);
 		if(!rt_len || r.raw.size() < rt_len + sizeof(dot11::MgmtHdr)) return false;
 		const auto *addr1 = r.raw.data() + rt_len + offsetof(dot11::MgmtHdr, addr1);
-		if(!equal(ap_mac.begin(), ap_mac.end(), addr1)) return false;
+		if(!equal(ap_mac.bytes.begin(), ap_mac.bytes.end(), addr1)) return false;
 		result = std::move(r.raw);
 		return true;
 	});
@@ -57,11 +58,11 @@ void setup_attack(RunStatus &rs) {
 // power-save state for that station. The PM bit is not authenticated.
 void send_null_ps(RunStatus &rs, const bool power_save) {
 	const auto attacker = rs.get_actor("attacker");
-	const HWAddress<6> ap_mac(rs.get_actor("ap").get(SK::permanent_mac));
-	const HWAddress<6> client_mac(rs.get_actor("client").get(SK::mac));
+	const MacAddr ap_mac = rs.get_actor("ap").get(SK::permanent_mac);
+	const MacAddr client_mac = rs.get_actor("client").get(SK::mac);
 	const MonitorSocket sock(attacker->get(SK::iface), attacker[SK::netns]);
-	Dot11Data frame(ap_mac, client_mac);
-	frame.addr3(ap_mac);
+	Dot11Data frame(tins_mac(ap_mac), tins_mac(client_mac));
+	frame.addr3(tins_mac(ap_mac));
 	frame.to_ds(1);
 	frame.from_ds(0);
 	frame.subtype(dot11::DATA_NULL);

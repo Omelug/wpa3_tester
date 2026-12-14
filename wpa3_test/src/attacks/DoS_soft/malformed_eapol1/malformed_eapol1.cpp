@@ -1,12 +1,12 @@
 #include <nlohmann/json.hpp>
 #include <optional>
-#include <tins/hw_address.h>
 #include <tins/llc.h>
 #include <tins/packet_sender.h>
 #include <tins/rawpdu.h>
 #include "net_parser/channel_defs.h"
 #include "net_parser/eap_defs.h"
 
+#include "attacks/mc_mitm/wifi_util.h"
 #include "attacks/components/setup_connections.h"
 #include "ex_program/external_actors/ExternalConn.h"
 #include "ex_program/hostapd/hostapd_helper.h"
@@ -22,10 +22,10 @@ using namespace std;
 using namespace filesystem;
 using namespace Tins;
 
-RadioTap get_malformed_eapol(const HWAddress<6> &ap_mac, const HWAddress<6> &sta_mac, const Channel &ap_channel){
+RadioTap get_malformed_eapol(const MacAddr &ap_mac, const MacAddr &sta_mac, const Channel &ap_channel){
 	// 802.11 Data/QoS frame
-	Dot11Data dot11(sta_mac, ap_mac);
-	dot11.addr3(ap_mac);
+	Dot11Data dot11(tins_mac(sta_mac), tins_mac(ap_mac));
+	dot11.addr3(tins_mac(ap_mac));
 	//dot11.addr4(sta_mac);
 	string eapol_hex = "02"    // Version: 802.1X-2004 (2)
 			"03"               // Type: Key (3)

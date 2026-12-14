@@ -2,6 +2,7 @@
 #include <set>
 #include "config/RunStatus.h"
 #include "config/global_config.h"
+#include "net_parser/mac_addr.h"
 #include "ex_program/external_actors/ExternalConn.h"
 #include "ex_program/hostapd/hostapd_helper.h"
 #include "interrupt.h"
@@ -133,13 +134,13 @@ void client_ap_setup(RunStatus &rs, const bool check_way_eapol) {
 				log(LogLevel::WARNING, "{}: could not parse MAC from '{}'", event, matched_line);
 				break;
 			}
-			const Tins::HWAddress<6> mac(m[0].str());
-			if(required_mac.has_value() && Tins::HWAddress<6>(*required_mac) != mac) {
+			const MacAddr mac(m[0].str());
+			if(required_mac.has_value() && mac != *required_mac) {
 				log(LogLevel::INFO, "Ignoring connection from {} (waiting for {})", mac, *required_mac);
 				continue;
 			}
-			rs.get_actor("client")->set(SK::mac, mac);
-			rs.get_actor("client")->set(SK::permanent_mac, mac);
+			rs.get_actor("client")->set(SK::mac, mac.to_string());
+			rs.get_actor("client")->set(SK::permanent_mac, mac.to_string());
 			log(LogLevel::INFO, "client connected: {}", matched_line);
 			break;
 		}

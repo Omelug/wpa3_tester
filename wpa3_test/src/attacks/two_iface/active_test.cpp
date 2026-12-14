@@ -5,6 +5,7 @@
 #include <thread>
 #include <tins/tins.h>
 #include "attacks/two_iface/TwoIfaceActive.h"
+#include "attacks/mc_mitm/wifi_util.h"
 #include "net_parser/mac_addr.h"
 
 #include "config/Actor_Config/actor_keys.h"
@@ -20,7 +21,6 @@ using namespace std;
 using namespace filesystem;
 using namespace Tins;
 using namespace chrono;
-static inline HWAddress<6> tins_mac(const MacAddr &m) { return HWAddress<6>(m.bytes.data()); }
 using nlohmann::json;
 
 void run_attack(RunStatus &rs){

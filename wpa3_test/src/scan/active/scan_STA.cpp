@@ -1,6 +1,8 @@
 #include "attacks/components/sniffer_helper.h"
 #include "config/Actor_Config/Actor_Config_external.h"
 #include "logger/log.h"
+#include "net_parser/dot11_defs.h"
+#include "net_parser/radiotap_defs.h"
 #include "scan/active/scan_AP.h"
 #include "scan/active/scan_active.h"
 #include "system/hw_capabilities.h"
@@ -99,17 +101,26 @@ void station_scan(ScanAP &scan_ap, const string &interface, const int timeout_se
 	log(LogLevel::INFO, "Station scan finished. Found {} stations.", scan_ap.stations.size());
 }
 
-void fill_actor_caps_from_assoc_req(PDU &pdu, Actor_Config_external &cfg){
-	const auto *mgmt = pdu.find_pdu<Dot11ManagementFrame>();
-	if(!mgmt || (mgmt->subtype() != 0 && mgmt->subtype() != 2)) return;
+void fill_actor_caps_from_assoc_req(const frame_raw_t &frame, Actor_Config_external &cfg){
+	const uint16_t rt_len = radiotap::get_rt_len(frame);
+	if(!rt_len) return;
+	if(frame.size() < rt_len + sizeof(dot11::MgmtHdr)) return;
+	const auto *hdr = reinterpret_cast<const dot11::MgmtHdr *>(frame.data() + rt_len);
+	if(hdr->type() != dot11::TYPE_MGMT ||
+	   (hdr->subtype() != dot11::MGMT_ASSOC_REQ && hdr->subtype() != dot11::MGMT_REASSOC_REQ)) return;
 
-	cfg.set(SK::mac, mgmt->addr2());
-	cfg.set(SK::permanent_mac, mgmt->addr2());
+	const int8_t  signal = radiotap::get_signal(frame, rt_len);
+	const uint16_t freq  = radiotap::get_channel_freq(frame, rt_len);
 
-	apply_radiotap(pdu, cfg);
-	apply_ht_vht_he(*mgmt, cfg);
-	apply_rsn(*mgmt, cfg);
+	cfg.set(SK::mac, MacAddr(hdr->addr2));
+	cfg.set(SK::permanent_mac, MacAddr(hdr->addr2));
 
+	const uint8_t *body     = frame.data() + rt_len + sizeof(dot11::MgmtHdr);
+	const size_t   body_len = frame.size() - rt_len - sizeof(dot11::MgmtHdr);
+	const size_t   fixed    = (hdr->subtype() == dot11::MGMT_ASSOC_REQ) ? dot11::ASSOC_REQ_FIXED : dot11::REASSOC_REQ_FIXED;
+	if(body_len <= fixed) return;
+
+	fill_caps_from_ies(body + fixed, body_len - fixed, signal, freq, cfg);
 	set_role_flags(cfg, false);
 }
 
@@ -117,10 +128,12 @@ Actor_Config_external scan_sta_actor(const string &iface, const string &bssid, c
 	Actor_Config_external cfg;
 
 	const string filter = "type mgt subtype assoc-req and ether addr1 " + bssid;
-	components::poll_sniffer_pdu<monostate>([&](PDU &pdu) ->optional<monostate>{
-		fill_actor_caps_from_assoc_req(pdu, cfg);
-		return monostate{};
-	}, iface, filter, seconds(timeout_sec));
+	components::poll_sniffer<monostate>(nullptr, seconds(timeout_sec),
+		[&](const frame_raw_t &frame) -> optional<monostate> {
+			fill_actor_caps_from_assoc_req(frame, cfg);
+			return monostate{};
+		},
+		iface, filter);
 
 	log(LogLevel::INFO, "scan_sta_actor {}: {}", bssid, cfg.to_str());
 	return cfg;

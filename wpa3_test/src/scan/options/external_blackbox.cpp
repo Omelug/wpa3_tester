@@ -25,10 +25,6 @@ void RunStatus::solve_new_pdu(const frame_raw_t &frame, ActorMACMap &seen, Assoc
 	if(frame.size() < rt_len + sizeof(dot11::MgmtHdr)) return;
 	const int8_t  signal = radiotap::get_signal(frame, rt_len);
 	const uint16_t freq  = radiotap::get_channel_freq(frame, rt_len);
-	const uint8_t fc0     = frame[rt_len];
-	const uint8_t fc1     = frame[rt_len + 1];
-	const uint8_t type    = (fc0 >> dot11::FC_TYPE_SHIFT) & dot11::FC_TYPE_MASK;
-	const uint8_t subtype = (fc0 >> dot11::FC_SUBTYPE_SHIFT) & dot11::FC_SUBTYPE_MASK;
 	const auto *hdr = reinterpret_cast<const dot11::MgmtHdr *>(frame.data() + rt_len);
 	const MacAddr addr1(hdr->addr1);
 	const MacAddr addr2(hdr->addr2);
@@ -70,19 +66,19 @@ void RunStatus::solve_new_pdu(const frame_raw_t &frame, ActorMACMap &seen, Assoc
 		const auto ie = dot11::find_ie(ies, len, dot11::IE_SSID);
 		return ie.empty() ? "" : string(reinterpret_cast<const char *>(ie.data()), ie.size());
 	};
-	if(type == dot11::TYPE_MGMT){
-		if(subtype == dot11::MGMT_BEACON || subtype == dot11::MGMT_PROBE_RESP){
+	if(hdr->type() == dot11::TYPE_MGMT){
+		if(hdr->subtype() == dot11::MGMT_BEACON || hdr->subtype() == dot11::MGMT_PROBE_RESP){
 			const size_t fixed = dot11::BEACON_FIXED;
 			const string ssid = body_len > fixed ? get_ssid(body + fixed, body_len - fixed) : "";
 			add_entity(addr2, true, ssid);
-		} else if(subtype == dot11::MGMT_PROBE_REQ){
+		} else if(hdr->subtype() == dot11::MGMT_PROBE_REQ){
 			add_entity(addr2, false, get_ssid(body, body_len));
-		} else if(subtype == dot11::MGMT_ASSOC_REQ || subtype == dot11::MGMT_REASSOC_REQ){
+		} else if(hdr->subtype() == dot11::MGMT_ASSOC_REQ || hdr->subtype() == dot11::MGMT_REASSOC_REQ){
 			if(!addr2.is_multicast()){
 				if(!seen.contains(addr2))
 					seen.emplace(addr2, ActorPtr(make_shared<Actor_Config_external>()));
 				if(auto *ext = dynamic_cast<Actor_Config_external *>(seen.at(addr2).get())){
-					const size_t fixed = (subtype == dot11::MGMT_ASSOC_REQ)
+					const size_t fixed = (hdr->subtype() == dot11::MGMT_ASSOC_REQ)
 					                      ? dot11::ASSOC_REQ_FIXED : dot11::REASSOC_REQ_FIXED;
 					if(body_len > fixed)
 						scan::fill_caps_from_ies(body + fixed, body_len - fixed, signal, freq, *ext);
@@ -91,12 +87,12 @@ void RunStatus::solve_new_pdu(const frame_raw_t &frame, ActorMACMap &seen, Assoc
 					scan::set_role_flags(*ext, false);
 				}
 				if(!addr1.is_multicast())
-					add_conn(addr2, addr1, subtype == dot11::MGMT_ASSOC_REQ ? "assoc-req" : "reassoc-req");
+					add_conn(addr2, addr1, hdr->subtype() == dot11::MGMT_ASSOC_REQ ? "assoc-req" : "reassoc-req");
 			}
 		}
-	} else if(type == dot11::TYPE_DATA){
-		const bool to_ds   = (fc1 & dot11::FC1_TO_DS)   != 0;
-		const bool from_ds = (fc1 & dot11::FC1_FROM_DS) != 0;
+	} else if(hdr->type() == dot11::TYPE_DATA){
+		const bool to_ds   = hdr->is_set(dot11::FC1_TO_DS);
+		const bool from_ds = hdr->is_set(dot11::FC1_FROM_DS);
 		if(to_ds && !from_ds){
 			add_entity(addr2, false);
 			add_entity(addr1, true);

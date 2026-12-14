@@ -9,16 +9,11 @@
 // IEEE Std 802.11-2024, Section 9.3.3.2, Table 9-1
 // "Valid type and subtype combinations"
 namespace wpa3_tester::dot11 {
-// MAC frame header - IEEE 802.11-2024, Section 9.3.3.3, Figure 9-128
-struct MgmtHdr {
-	uint16_t fc;
-	uint16_t duration;
-	uint8_t  addr1[MacAddr::len];
-	uint8_t  addr2[MacAddr::len];
-	uint8_t  addr3[MacAddr::len];
-	uint16_t seq_ctl;
-};
-static_assert(sizeof(MgmtHdr) == 24);
+// Frame Control bit layout - IEEE 802.11-2024, Section 9.2.4.1.3, Figure 9-3
+constexpr uint8_t FC_TYPE_SHIFT    = 2;
+constexpr uint8_t FC_TYPE_MASK     = 0x03;
+constexpr uint8_t FC_SUBTYPE_SHIFT = 4;
+constexpr uint8_t FC_SUBTYPE_MASK  = 0x0F;
 // Frame Type field (FC B2-B3) - IEEE 802.11-2024, Section 9.2.4.1.3, Figure 9-3
 enum FrameType : uint8_t {
 	TYPE_MGMT = 0,
@@ -26,10 +21,6 @@ enum FrameType : uint8_t {
 	TYPE_DATA = 2,
 	TYPE_EXT  = 3,
 };
-constexpr uint8_t FC_TYPE_SHIFT    = 2;
-constexpr uint8_t FC_TYPE_MASK     = 0x03;
-constexpr uint8_t FC_SUBTYPE_SHIFT = 4;
-constexpr uint8_t FC_SUBTYPE_MASK  = 0x0F;
 // Frame Control byte 0 flags - IEEE 802.11-2024, Section 9.2.4.1.2, Figure 9-3
 // NOTE: incomplete, only values used in this project
 enum FC0Flags : uint8_t {
@@ -43,6 +34,19 @@ enum FC1Flags : uint8_t {
 	FC1_RETRY    = 1u << 3, // B11 - Retry
 	FC1_PWR_MGMT = 1u << 4, // B12 - Power Management
 };
+// MAC frame header - IEEE 802.11-2024, Section 9.3.3.3, Figure 9-128
+struct MgmtHdr {
+	uint16_t fc;
+	uint16_t duration;
+	uint8_t  addr1[MacAddr::len];
+	uint8_t  addr2[MacAddr::len];
+	uint8_t  addr3[MacAddr::len];
+	uint16_t seq_ctl;
+	[[nodiscard]] uint8_t type()    const { return (static_cast<uint8_t>(fc) >> FC_TYPE_SHIFT) & FC_TYPE_MASK; }
+	[[nodiscard]] uint8_t subtype() const { return (static_cast<uint8_t>(fc) >> FC_SUBTYPE_SHIFT) & FC_SUBTYPE_MASK; }
+	[[nodiscard]] bool    is_set(const FC1Flags flag) const { return (static_cast<uint8_t>(fc >> 8) & flag) != 0; }
+};
+static_assert(sizeof(MgmtHdr) == 24);
 constexpr size_t QOS_DATA_HDR_SIZE = sizeof(MgmtHdr) + 2; // +QoS Control (2 B) - Section 9.2.4.5
 // Sequence Control field - IEEE 802.11-2024, Section 9.2.4.4, Figure 9-9
 // NOTE: incomplete, only values used in this project

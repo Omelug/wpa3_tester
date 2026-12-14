@@ -5,6 +5,8 @@
 #include "attacks/components/sniffer_helper.h"
 #include "config/Actor_Config/Actor_Config_external.h"
 #include "config/RunStatus.h"
+#include "net_parser/dot11_defs.h"
+#include "net_parser/radiotap_defs.h"
 #include "scan/active/scan_active.h"
 #include "system/netlink_guards.h"
 
@@ -101,30 +103,35 @@ unique_ptr<Dot11Beacon> RSN_scan(const string &interface, const int timeout_sec,
 	return nullptr;
 }
 
-void fill_actor_caps_from_beacon(PDU &pdu, Actor_Config_external &cfg) {
-	const auto *beacon = pdu.find_pdu<Dot11Beacon>();
-	if(!beacon) return;
+void fill_actor_caps_from_beacon(const frame_raw_t &frame, Actor_Config_external &cfg) {
+	const uint16_t rt_len = radiotap::get_rt_len(frame);
+	if(!rt_len) return;
+	if(frame.size() < rt_len + sizeof(dot11::MgmtHdr)) return;
+	const auto *hdr = reinterpret_cast<const dot11::MgmtHdr *>(frame.data() + rt_len);
+	if(hdr->type() != dot11::TYPE_MGMT ||
+	   (hdr->subtype() != dot11::MGMT_BEACON && hdr->subtype() != dot11::MGMT_PROBE_RESP)) return;
 
-	cfg.set(SK::mac, beacon->addr2());
-	try {
-		cfg.set(SK::ssid, beacon->ssid());
-	} catch(const exception &e) {
-		log(LogLevel::WARNING, "fill_actor_caps_from_beacon: ssid option not found: {}", e.what());
-	}
+	const int8_t  signal = radiotap::get_signal(frame, rt_len);
+	const uint16_t freq  = radiotap::get_channel_freq(frame, rt_len);
 
-	apply_radiotap(pdu, cfg);
+	cfg.set(SK::mac, MacAddr(hdr->addr2));
 
-	// Channel fallback from DS Parameter Set if RadioTap had no frequency
+	const uint8_t *body     = frame.data() + rt_len + sizeof(dot11::MgmtHdr);
+	const size_t   body_len = frame.size() - rt_len - sizeof(dot11::MgmtHdr);
+	if(body_len < dot11::BEACON_FIXED) return;
+
+	const uint8_t *ies     = body + dot11::BEACON_FIXED;
+	const size_t   ies_len = body_len - dot11::BEACON_FIXED;
+
+	const auto ssid_ie = dot11::find_ie(ies, ies_len, dot11::IE_SSID);
+	if(!ssid_ie.empty()) cfg.set(SK::ssid, string(reinterpret_cast<const char *>(ssid_ie.data()), ssid_ie.size()));
+
+	fill_caps_from_ies(ies, ies_len, signal, freq, cfg);
+
 	if(!cfg[SK::channel].has_value()) {
-		try {
-			cfg.set(SK::channel, to_string(beacon->ds_parameter_set()));
-		} catch(const exception &e) {
-			log(LogLevel::WARNING, "fill_actor_caps_from_beacon: DS Parameter Set option not found: {}", e.what());
-		}
+		const auto ds = dot11::find_ie(ies, ies_len, dot11::IE_DS_PARAM_SET);
+		if(!ds.empty()) cfg.set(SK::channel, to_string(ds[0]));
 	}
-
-	apply_rsn(*beacon, cfg);
-	apply_ht_vht_he(*beacon, cfg);
 
 	set_role_flags(cfg, true);
 }
@@ -134,14 +141,12 @@ Actor_Config_external scan_ap_actor(const string &iface, const string &bssid, co
 	cfg.set(SK::mac, bssid);
 
 	const string filter = "(type mgt subtype beacon or type mgt subtype probe-resp) and ether addr2 " + bssid;
-	components::poll_sniffer_pdu<monostate>(
-		[&](PDU &pdu) -> optional<monostate> {
-			fill_actor_caps_from_beacon(pdu, cfg);
+	components::poll_sniffer<monostate>(nullptr, seconds(timeout_sec),
+		[&](const frame_raw_t &frame) -> optional<monostate> {
+			fill_actor_caps_from_beacon(frame, cfg);
 			return monostate{};
 		},
-		iface,
-		filter,
-		seconds(timeout_sec));
+		iface, filter);
 
 	log(LogLevel::INFO, "scan_ap_actor {}: {}", bssid, cfg.to_str());
 	return cfg;

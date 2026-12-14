@@ -11,11 +11,12 @@
 #include "config/RunStatus.h"
 #include "injection_result.h"
 #include "logger/log.h"
+#include "net_parser/mac_addr.h"
 namespace wpa3_tester {
 class MonitorSocket;
 // Reference frame addresses + DS flags used to build injection test frames
 struct Dot11Ref {
-	Tins::HWAddress<6> addr1, addr2, addr3{};
+	MacAddr addr1, addr2, addr3{};
 	bool from_ds = false, to_ds = false;
 };
 struct ProbeCapture {
@@ -122,14 +123,14 @@ public:
 	//format
 	static void create_netns(const std::string &ns_name);
 	static bool move_to_netns(const std::string &iface, const std::string &netns);
-	static Tins::HWAddress<6> rand_mac();
+	static MacAddr rand_mac();
 	// working with interfaces
 	static std::string get_iface(const std::string &ip_address, const std::optional<std::string> &netns);
-	static Tins::HWAddress<6> get_mac_address(const std::string &iface, const std::optional<std::string> &netns);
+	static MacAddr get_mac_address(const std::string &iface, const std::optional<std::string> &netns);
 	static std::string detect_mac_layer(const std::string& interface);
 	static std::string get_permanent_mac(const std::string &iface, const std::optional<std::string> &netns);
 	static void set_mac_address(
-		const std::string &iface, const Tins::HWAddress<6> &new_mac, const std::optional<std::string> &netns);
+		const std::string &iface, const MacAddr &new_mac, const std::optional<std::string> &netns);
 	static void set_channel(const std::string &iface, const Channel &ch, const std::optional<std::string> &netns);
 	static void set_iface_down(const std::string &iface, const std::optional<std::string> &netns);
 	static void set_iface_up(const std::string &iface, const std::optional<std::string> &netns);
@@ -155,18 +156,18 @@ public:
 	static InjectionTestResult test_injection_order(MonitorSocket &sout, MonitorSocket &sin, const Dot11Ref &ref,
 		const std::string &strtype, const Channel &ch, int retries = 1);
 	static InjectionTestResult test_injection_retrans(const MonitorSocket &sout, MonitorSocket &sin,
-		const Tins::HWAddress<6> &addr1, const Tins::HWAddress<6> &addr2, const Channel &ch);
+		const MacAddr &addr1, const MacAddr &addr2, const Channel &ch);
 	// test that driver respects RadioTap NOACK flag (no retransmissions)
 	static InjectionTestResult test_injection_noack(
 		const MonitorSocket &sout, MonitorSocket &sin, const Channel &ch);
 	// test if transmitter generate ACK
 	static InjectionTestResult test_injection_txack(const MonitorSocket &sout, MonitorSocket &sin,
-		const Tins::HWAddress<6> &dest_mac, const Tins::HWAddress<6> &own_mac, const Channel &ch);
+		const MacAddr &dest_mac, const MacAddr &own_mac, const Channel &ch);
 	// run the full injection test suite; returns structured results for printing.
 	// peermac: fallback peer used for retrans test when no nearby AP is found.
 	// testack: run retrans+txack tests (only meaningful with two distinct interfaces).
 	static InjectionSuiteResult run_injection_tests(ActorPtr actor_tx, ActorPtr actor_rx,
-		const Tins::HWAddress<6> &peermac = Tins::HWAddress<6>("00:11:22:33:44:55"), bool testack = true,
+		const MacAddr &peermac = MacAddr("00:11:22:33:44:55"), bool testack = true,
 		RunStatus *rs = nullptr);
 	// TX power control
 	static int get_tx_power(const std::string &iface, const std::optional<std::string> &netns = std::nullopt);

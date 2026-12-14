@@ -14,6 +14,8 @@
 namespace wpa3_tester {
 using namespace std;
 using namespace Tins;
+// ponytail: bridge until Tins is fully removed from this module
+static inline HWAddress<6> tins_mac(const MacAddr &m) { return HWAddress<6>(m.bytes.data()); }
 using namespace chrono;
 using radiotap::TX_DEFAULT;
 using radiotap::TX_NOACK;
@@ -105,7 +107,7 @@ ProbeCapture hw_capabilities::capture_probe_response_ack(
 
 InjectionTestResult hw_capabilities::test_injection_more_fragments(
 	const MonitorSocket &sout, MonitorSocket &sin, const Dot11Ref &ref, const string &strtype, const Channel &ch) {
-	Dot11QoSData p(ref.addr1, ref.addr2);
+	Dot11QoSData p(tins_mac(ref.addr1), tins_mac(ref.addr2));
 	if(ref.from_ds) p.from_ds(1);
 	if(ref.to_ds) p.to_ds(1);
 	p.seq_num(33);	  //TODO remove magic numbers (but defferent in multiple tests)
@@ -128,9 +130,9 @@ InjectionTestResult hw_capabilities::test_packet_injection(const MonitorSocket &
 InjectionTestResult hw_capabilities::test_injection_fields(
 	MonitorSocket &sout, MonitorSocket &sin, const Dot11Ref &ref, const string &strtype, const Channel &ch) {
 	auto apply = [&](auto &frame) {
-		frame.addr1(ref.addr1);
-		frame.addr2(ref.addr2);
-		frame.addr3(ref.addr3);
+		frame.addr1(tins_mac(ref.addr1));
+		frame.addr2(tins_mac(ref.addr2));
+		frame.addr3(tins_mac(ref.addr3));
 		if(ref.from_ds) frame.from_ds(1);
 		if(ref.to_ds) frame.to_ds(1);
 	};
@@ -232,7 +234,7 @@ InjectionTestResult hw_capabilities::test_injection_order(MonitorSocket &sout, M
 	const string &strtype, const Channel &ch, const int retries) {
 	// new label per retry round - ignore frames from a previous round
 	auto make_qos = [&](const uint8_t tid, const vector<uint8_t> &lbl) -> Dot11QoSData {
-		Dot11QoSData p(ref.addr1, ref.addr2);
+		Dot11QoSData p(tins_mac(ref.addr1), tins_mac(ref.addr2));
 		if(ref.from_ds) p.from_ds(1);
 		if(ref.to_ds) p.to_ds(1);
 		p.seq_num(33);
@@ -279,7 +281,7 @@ InjectionTestResult hw_capabilities::test_injection_order(MonitorSocket &sout, M
 }
 
 InjectionTestResult hw_capabilities::test_injection_retrans(const MonitorSocket &sout, MonitorSocket &sin,
-	const HWAddress<6> &addr1, const HWAddress<6> &addr2, const Channel &ch) {
+	const MacAddr &addr1, const MacAddr &addr2, const Channel &ch) {
 
 	auto make_frame = [&](const HWAddress<6> &a1, const HWAddress<6> &a2) -> Dot11Data {
 		Dot11Data p(a1, a2);
@@ -295,8 +297,8 @@ InjectionTestResult hw_capabilities::test_injection_retrans(const MonitorSocket 
 	};
 
 	const int n_dummy = count({ "00:11:00:00:02:01" }, { "00:11:00:00:02:01" });
-	const int n_spoofed = count(addr1, { "00:22:00:00:00:01" });
-	const int n_real = count(addr1, addr2);
+	const int n_spoofed = count(tins_mac(addr1), { "00:22:00:00:00:01" });
+	const int n_real = count(tins_mac(addr1), tins_mac(addr2));
 
 	it_test_result result = PASSED;
 	string detail;
@@ -332,9 +334,9 @@ InjectionTestResult hw_capabilities::test_injection_noack(
 }
 
 InjectionTestResult hw_capabilities::test_injection_txack(const MonitorSocket &sout, MonitorSocket &sin,
-	const HWAddress<6> &dest_mac, const HWAddress<6> &own_mac, const Channel &ch) {
-	Dot11ProbeRequest probe(dest_mac, own_mac);
-	probe.addr3(dest_mac);
+	const MacAddr &dest_mac, const MacAddr &own_mac, const Channel &ch) {
+	Dot11ProbeRequest probe(tins_mac(dest_mac), tins_mac(own_mac));
+	probe.addr3(tins_mac(dest_mac));
 	probe.seq_num(42); // only for manual debug
 	probe.add_option({ Dot11ManagementFrame::SSID, 0, nullptr });
 	constexpr uint8_t rates[] = { 0x03, 0x12, 0x96, 0x18 }; //needed because if not hostapd ignore silently

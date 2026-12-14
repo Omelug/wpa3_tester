@@ -37,7 +37,7 @@ void Actor_config::cleanup() const{
 	run({"rfkill", "unblock", "wifi"});
 	set_iface_down(); // cycle DOWN to flush nl80211 frame registrations
 	if(const auto perm = (*this)[SK::permanent_mac]; perm.has_value())
-		hw_capabilities::set_mac_address(iface, Tins::HWAddress<6>(perm.value()), (*this)[SK::netns]);
+		hw_capabilities::set_mac_address(iface, perm.value(), (*this)[SK::netns]);
 	run({"ip", "addr", "flush", "dev", iface});
 	set_iface_up();
 }
@@ -107,12 +107,12 @@ void Actor_config::set_mac_address(const MacAddr &mac){
 	if(conn != nullptr) {
 		throw not_implemented_err("not valid for external ");
 	}
-	hw_capabilities::set_mac_address(iface, Tins::HWAddress<6>(mac.to_string()), (*this)[SK::netns]);
+	hw_capabilities::set_mac_address(iface, mac, (*this)[SK::netns]);
 	set(SK::mac, mac);
 	if((*this)[BK::sniff_iface]){
 		const string mon = get_mon_iface();
 		if(run({"ip", "link", "show", mon}, RunPrint::NO_PRINT) == 0)
-			hw_capabilities::set_mac_address(mon, Tins::HWAddress<6>(mac.to_string()), (*this)[SK::netns]);
+			hw_capabilities::set_mac_address(mon, mac, (*this)[SK::netns]);
 	}
 }
 void Actor_config::set_monitor_mode(const bool add_flags) const{

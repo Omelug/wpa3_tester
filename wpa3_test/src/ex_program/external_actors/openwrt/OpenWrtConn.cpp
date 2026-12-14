@@ -359,7 +359,7 @@ void OpenWrtConn::setup_iface(
 		exec("wifi down " + radio_name + " 2>/dev/null; wifi up " + radio_name);
 		wait_for_ifname(section);
 		actor->set(SK::iface, owe_ifname);
-		Tins::HWAddress<6> m = get_mac_address(owe_ifname);
+		const MacAddr m = get_mac_address(owe_ifname);
 		actor->set(SK::mac, m);
 		actor->set(SK::permanent_mac, m);
 		actor->set(SK::radio, radio_name);

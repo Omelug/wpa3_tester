@@ -226,7 +226,7 @@ string hw_capabilities::get_iface(const string &ip_address, const optional<strin
 }
 
 // return mac address (actual if spoofed, return spoofed )
-Tins::HWAddress<6> hw_capabilities::get_mac_address(const string &iface, const optional<string> &netns){
+MacAddr hw_capabilities::get_mac_address(const string &iface, const optional<string> &netns){
 	netlink_helper::NetNSContext ns_guard(netns);
 
 	ifreq ifr{};
@@ -241,7 +241,7 @@ Tins::HWAddress<6> hw_capabilities::get_mac_address(const string &iface, const o
 	}
 	close(sock);
 
-	return {reinterpret_cast<const uint8_t *>(ifr.ifr_hwaddr.sa_data)};
+	return MacAddr(reinterpret_cast<const uint8_t *>(ifr.ifr_hwaddr.sa_data));
 }
 
 string hw_capabilities::detect_mac_layer(const std::string& interface) {
@@ -295,7 +295,7 @@ string hw_capabilities::get_permanent_mac(const string &iface, const optional<st
 	return {};
 }
 
-void hw_capabilities::set_mac_address(const string &iface, const Tins::HWAddress<6> &new_mac,
+void hw_capabilities::set_mac_address(const string &iface, const MacAddr &new_mac,
 									const optional<string> &netns
 ){
 	if(get_mac_address(iface, netns) == new_mac) return;

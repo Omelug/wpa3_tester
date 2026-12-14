@@ -20,15 +20,15 @@ static bool driver_needs_mf_workaround(const string &driver) {
 }
 
 static Dot11Ref make_spoofed_frame() {
-	return { .addr1 = HWAddress<6>("00:11:00:00:02:01"), .addr2 = HWAddress<6>("00:22:00:00:02:01"), .from_ds = true };
+	return { .addr1 = MacAddr("00:11:00:00:02:01"), .addr2 = MacAddr("00:22:00:00:02:01"), .from_ds = true };
 }
 
-static Dot11Ref make_valid_frame(const HWAddress<6> &peermac, const HWAddress<6> &ownmac) {
+static Dot11Ref make_valid_frame(const MacAddr &peermac, const MacAddr &ownmac) {
 	return { .addr1 = peermac, .addr2 = ownmac, .from_ds = true };
 }
 
 InjectionSuiteResult hw_capabilities::run_injection_tests(
-	ActorPtr actor_tx, ActorPtr actor_rx, const HWAddress<6> &peermac, const bool testack, RunStatus *rs) {
+	ActorPtr actor_tx, ActorPtr actor_rx, const MacAddr &peermac, const bool testack, RunStatus *rs) {
 	const string cap_iface = actor_rx[BK::sniff_iface] ? actor_rx.get_mon_iface() : actor_rx.get(SK::iface);
 
 	MonitorSocket s_out = actor_tx->conn
@@ -78,7 +78,7 @@ InjectionSuiteResult hw_capabilities::run_injection_tests(
 		start_ap_hostapd(*rs, ap_vif, actor_rx, ch, HWAddress<6>(actor_rx.get(SK::mac)));
 
 		// set_wifi_type fallback (del+recreate) may assign a new MAC to ap_vif - read actual MAC
-		const HWAddress<6> ap_mac = get_mac_address(ap_vif, actor_rx[SK::netns]);
+		const MacAddr ap_mac = get_mac_address(ap_vif, actor_rx[SK::netns]);
 
 		// pcap handles survive iface down/up on Linux - reuse s_in, just flush stale buffer
 		flush_socket(s_in);

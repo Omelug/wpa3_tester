@@ -33,7 +33,6 @@
 
 using namespace std;
 using namespace wpa3_tester;
-using namespace Tins;
 
 // ---- globals ----
 static FILE *g_gnuplot_pipe = nullptr;
@@ -177,13 +176,13 @@ static optional<int8_t> extract_rssi(const frame_raw_t &frame) {
 // ---- RSSI cache ----
 class RssiCache {
 	mutable mutex mtx_;
-	map<pair<HWAddress<6>, string>, double> data_; // {src_mac, rx_iface} -> dBm
+	map<pair<MacAddr, string>, double> data_; // {src_mac, rx_iface} -> dBm
 public:
-	void update(const HWAddress<6> &src_mac, const string &rx_iface, const double rssi) {
+	void update(const MacAddr &src_mac, const string &rx_iface, const double rssi) {
 		lock_guard lock(mtx_);
 		data_[{ src_mac, rx_iface }] = rssi;
 	}
-	double get(const HWAddress<6> &src_mac, const string &rx_iface) const {
+	double get(const MacAddr &src_mac, const string &rx_iface) const {
 		lock_guard lock(mtx_);
 		const auto it = data_.find({ src_mac, rx_iface });
 		return it != data_.end() ? it->second : RSSI_NO_DATA;
@@ -233,7 +232,7 @@ class PcapSniffer {
 			const optional<int8_t> rssi = extract_rssi(frame_raw_t(frame, frame + hdr->caplen));
 			const auto rlen = static_cast<uint16_t>(frame[2] | (frame[3] << 8));
 			if(hdr->caplen >= static_cast<uint32_t>(rlen) + 16 && rssi.has_value()) {
-				cache_->update(format_mac(frame + rlen + 10), rx_iface_, rssi.value());
+				cache_->update(MacAddr(format_mac(frame + rlen + 10)), rx_iface_, rssi.value());
 			}
 		}
 		pcap_close(handle_);
@@ -269,7 +268,7 @@ struct AdapterInfo {
 struct NetworkSetup {
 	mutex mtx;
 	vector<AdapterInfo> adapters;
-	map<HWAddress<6>, Node2D> nodes;
+	map<MacAddr, Node2D> nodes;
 	shared_ptr<RssiCache> rssi_cache{ make_shared<RssiCache>() };
 	bool default_netns_used = false;
 	Channel channel = { 6, WifiBand::BAND_2_4, nullopt };
@@ -306,7 +305,7 @@ static void add_adapter(NetworkSetup &setup, const string &iface_name) {
 		cfg->set_channel(setup.channel);
 		ActorPtr actor{ cfg };
 
-		const HWAddress<6> mac(actor.get(SK::mac));
+		const MacAddr mac(actor.get(SK::mac));
 		if(!setup.nodes.contains(mac)) {
 			const size_t idx = setup.adapters.size();
 			const double angle = 2.0 * M_PI * static_cast<double>(idx) / static_cast<double>(max(idx + 1, size_t{ 1 }));
@@ -345,7 +344,7 @@ static void watcher_loop(NetworkSetup &setup) {
 			if(!alive) {
 				log(LogLevel::INFO, "[*] Adapter removed: {} (netns: {})", iface, netns.value_or("-"));
 				it->sniffer->stop();
-				setup.nodes.erase(it->actor.get(SK::mac));
+				setup.nodes.erase(MacAddr(it->actor.get(SK::mac)));
 
 				if(netns.has_value()) {
 					hw_capabilities::run_cmd({ "ip", "netns", "del", *netns }, nullopt, RunPrint::NO_PRINT);
@@ -358,11 +357,11 @@ static void watcher_loop(NetworkSetup &setup) {
 
 		const auto ifaces = hw_capabilities::list_interfaces(InterfaceType::Wifi, nullopt);
 
-		set<HWAddress<6>> present_macs;
-		for(const auto &a: setup.adapters) { present_macs.insert(a.actor.get(SK::mac)); }
+		set<MacAddr> present_macs;
+		for(const auto &a: setup.adapters) { present_macs.insert(MacAddr(a.actor.get(SK::mac))); }
 
 		for(const auto &iface: ifaces) {
-			HWAddress<6> mac = hw_capabilities::get_mac_address(iface.name, nullopt);
+			MacAddr mac(hw_capabilities::get_mac_address(iface.name, nullopt).to_string());
 			if(!present_macs.contains(mac)) {
 				log(LogLevel::INFO, "[*] New adapter added: {} [{}]", iface.name, mac.to_string());
 				interruptible_sleep(chrono::milliseconds(500));
@@ -390,8 +389,8 @@ static RssiMatrix collect_rssi(const NetworkSetup &setup) {
 	RssiMatrix m;
 	for(const auto &src: setup.adapters) {
 		for(const auto &rx: setup.adapters) {
-			const HWAddress<6> src_mac(src.actor.get(SK::mac));
-			const HWAddress<6> rx_mac(rx.actor.get(SK::mac));
+			const MacAddr src_mac(src.actor.get(SK::mac));
+			const MacAddr rx_mac(rx.actor.get(SK::mac));
 			if(src_mac != rx_mac) m[{ src_mac, rx_mac }] = setup.rssi_cache->get(src_mac, rx.actor.get(SK::iface));
 		}
 	}
@@ -408,7 +407,7 @@ static double rssi_to_target(const double rssi) {
 
 // One Guttman (SMACOF) iteration - monotonically minimises layout stress
 //FIXME source
-static void smacof_step(map<HWAddress<6>, Node2D> &nodes, const vector<HWAddress<6>> &macs, const RssiMatrix &m) {
+static void smacof_step(map<MacAddr, Node2D> &nodes, const vector<MacAddr> &macs, const RssiMatrix &m) {
 	const size_t n = macs.size();
 	vector<pair<double, double>> next(n);
 	for(size_t i = 0; i < n; ++i) {
@@ -440,16 +439,16 @@ static void smacof_step(map<HWAddress<6>, Node2D> &nodes, const vector<HWAddress
 }
 
 static void update_positions(
-	map<HWAddress<6>, Node2D> &nodes, const vector<AdapterInfo> &adapters, const RssiMatrix &m) {
+	map<MacAddr, Node2D> &nodes, const vector<AdapterInfo> &adapters, const RssiMatrix &m) {
 	if(adapters.size() < 2) return;
-	vector<HWAddress<6>> macs(adapters.size());
-	for(size_t i = 0; i < adapters.size(); ++i) macs[i] = adapters[i].actor.get(SK::mac);
+	vector<MacAddr> macs(adapters.size());
+	for(size_t i = 0; i < adapters.size(); ++i) macs[i] = MacAddr(adapters[i].actor.get(SK::mac));
 	for(int i = 0; i < 5; ++i) smacof_step(nodes, macs, m);
 }
 
 // ---- Rendering ----
 
-static bool render(FILE *pipe, const map<HWAddress<6>, Node2D> &nodes, const vector<AdapterInfo> &adapters,
+static bool render(FILE *pipe, const map<MacAddr, Node2D> &nodes, const vector<AdapterInfo> &adapters,
 	const RssiMatrix &m, const string &status) {
 	fprintf(pipe, "set title 'Wi-Fi RSSI Wizard - %s'\n", status.c_str());
 	fprintf(pipe,
@@ -468,8 +467,8 @@ static bool render(FILE *pipe, const map<HWAddress<6>, Node2D> &nodes, const vec
 		for(size_t i = 0; i < n; ++i) {
 			for(size_t j = 0; j < n; ++j) {
 				if(i == j) continue;
-				const HWAddress<6> mi(adapters[i].actor.get(SK::mac));
-				const HWAddress<6> mj(adapters[j].actor.get(SK::mac));
+				const MacAddr mi(adapters[i].actor.get(SK::mac));
+				const MacAddr mj(adapters[j].actor.get(SK::mac));
 				const auto data = m.find({ mi, mj });
 				if(data == m.end() || data->second <= RSSI_NO_DATA) continue;
 				auto ni = nodes.find(mi);
@@ -504,7 +503,7 @@ static bool render(FILE *pipe, const map<HWAddress<6>, Node2D> &nodes, const vec
 
 	// nodes
 	for(const auto &a: adapters) {
-		if(auto it = nodes.find(a.actor.get(SK::mac)); it != nodes.end()) {
+		if(auto it = nodes.find(MacAddr(a.actor.get(SK::mac))); it != nodes.end()) {
 			fprintf(pipe, "%f %f\n", it->second.x, it->second.y);
 		}
 	}
@@ -512,7 +511,7 @@ static bool render(FILE *pipe, const map<HWAddress<6>, Node2D> &nodes, const vec
 
 	// nodes labels
 	for(const auto &a: adapters) {
-		const HWAddress<6> mac(a.actor.get(SK::mac));
+		const MacAddr mac(a.actor.get(SK::mac));
 		const string iface = a.actor.get(SK::iface);
 		if(auto it = nodes.find(mac); it != nodes.end()) {
 			fprintf(pipe, "%f %f \"%s\\n%s\"\n", it->second.x, it->second.y, iface.c_str(), mac.to_string().c_str());
@@ -534,8 +533,8 @@ static void render_text(
 	printf("---------------------------\n");
 	for(const auto &src: adapters) {
 		for(const auto &rx: adapters) {
-			const HWAddress<6> sm(src.actor.get(SK::mac));
-			const HWAddress<6> rm(rx.actor.get(SK::mac));
+			const MacAddr sm(src.actor.get(SK::mac));
+			const MacAddr rm(rx.actor.get(SK::mac));
 			if(sm == rm) continue;
 			const auto it = m.find({ sm, rm });
 			const double rssi = (it != m.end()) ? it->second : RSSI_NO_DATA;

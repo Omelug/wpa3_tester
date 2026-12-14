@@ -6,9 +6,10 @@
 #include <map>
 #include <memory>
 #include <string>
-#include <tins/hw_address.h>
 #include <utility>
 #include <vector>
+
+#include "net_parser/mac_addr.h"
 
 // Sentinel: no measurement available
 inline constexpr double RSSI_NO_DATA = -90.0;
@@ -29,7 +30,7 @@ inline double meters_to_rssi(const double d) {
 }
 
 // {src_mac, rx_mac} -> dBm
-using RssiMatrix = std::map<std::pair<Tins::HWAddress<6>, Tins::HWAddress<6>>, double>;
+using RssiMatrix = std::map<std::pair<wpa3_tester::MacAddr, wpa3_tester::MacAddr>, double>;
 
 struct Expr {
 	virtual ~Expr() = default;

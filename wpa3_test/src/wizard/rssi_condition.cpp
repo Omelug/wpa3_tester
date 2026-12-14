@@ -8,12 +8,12 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
-#include <tins/hw_address.h>
 #include <utility>
 #include <vector>
 
 using namespace std;
 //TODO simple tests for parsing
+// TODO remove magic numbers
 
 // ---- Tokenizer ----
 
@@ -81,7 +81,7 @@ struct Value {
 	bool is_const{ true };
 	bool is_meters{ false };
 	double constant{};
-	pair<Tins::HWAddress<6>, Tins::HWAddress<6>> mac_pair;
+	pair<wpa3_tester::MacAddr, wpa3_tester::MacAddr> mac_pair;
 
 	[[nodiscard]] double resolve(const RssiMatrix &m) const {
 		if(is_const) return constant;
@@ -226,10 +226,10 @@ struct Parser {
 		if(peek().kind == TokKind::LParen) {
 			consume();
 			if(peek().kind != TokKind::Mac) throw runtime_error("expected MAC after '('");
-			Tins::HWAddress<6> m1(consume().text);
+			wpa3_tester::MacAddr m1(consume().text);
 			expect(TokKind::Arrow);
 			if(peek().kind != TokKind::Mac) throw runtime_error("expected MAC after '<->'");
-			Tins::HWAddress<6> m2(consume().text);
+			wpa3_tester::MacAddr m2(consume().text);
 			expect(TokKind::RParen);
 			return { false, false, 0.0, { m1, m2 } };
 		}
@@ -337,7 +337,7 @@ string actor_names_to_mac(const string &actor_names_cond, const vector<wpa3_test
 			const string &name = pair.first;
 
 			if(!result.contains(name)) continue;
-			string mac = Tins::HWAddress<6>(pair.second->get(wpa3_tester::SK::permanent_mac)).to_string();
+			string mac = wpa3_tester::MacAddr(pair.second->get(wpa3_tester::SK::permanent_mac)).to_string();
 			size_t pos = 0;
 			while((pos = result.find(name, pos)) != string::npos) {
 				result.replace(pos, name.length(), mac);

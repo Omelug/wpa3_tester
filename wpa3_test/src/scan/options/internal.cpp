@@ -8,7 +8,6 @@
 namespace wpa3_tester {
 using namespace std;
 using nlohmann::json;
-using namespace Tins;
 using namespace filesystem;
 
 vector<ActorPtr> RunStatus::internal_options() {

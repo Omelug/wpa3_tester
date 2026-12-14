@@ -9,7 +9,6 @@
 namespace wpa3_tester{
 using namespace std;
 using nlohmann::json;
-using namespace Tins;
 using namespace filesystem;
 
 vector<ActorPtr> RunStatus::create_simulation(const size_t n_radios){

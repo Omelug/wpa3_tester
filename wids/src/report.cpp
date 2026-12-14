@@ -6,24 +6,28 @@
 #include <string>
 #include <utility>
 #include <vector>
-namespace fs = std::filesystem;
+
+using namespace std;
+using namespace filesystem;
+
+
 // path parsing
-void parse_pcap_path(const fs::path& pcap, const fs::path& root,
-                     std::string& test_name, std::string& observer,
-                     std::string& attacker)
+void parse_pcap_path(const path& pcap, const path& root,
+                     string& test_name, string& observer,
+                     string& attacker)
 {
-    std::error_code ec;
-    fs::path rel = fs::relative(pcap, root, ec);
+    error_code ec;
+    path rel = relative(pcap, root, ec);
     if (ec) rel = pcap;
-    std::vector<std::string> parts;
+    vector<string> parts;
     for (const auto& p : rel) parts.push_back(p.string());
     int obs_idx = -1;
-    for (int i = 0; std::cmp_less(i, parts.size()); ++i)
+    for (int i = 0; cmp_less(i, parts.size()); ++i)
         if (parts[i] == "observer") { obs_idx = i; break; }
     if (obs_idx >= 0) {
         test_name = obs_idx >= 1 ? parts[obs_idx - 1] : "?";
         attacker  = obs_idx >= 2 ? parts[obs_idx - 2] : "?";
-        observer  = (obs_idx + 1 < static_cast<int>(parts.size())) ? parts[obs_idx + 1] : "?";
+        observer  = obs_idx + 1 < static_cast<int>(parts.size()) ? parts[obs_idx + 1] : "?";
     } else {
         test_name = pcap.parent_path().parent_path().filename().string();
         observer  = pcap.parent_path().filename().string();
@@ -31,8 +35,8 @@ void parse_pcap_path(const fs::path& pcap, const fs::path& root,
     }
 }
 // HTML
-static std::string esc(const std::string& s){
-    std::string r;
+static string esc(const string& s){
+    string r;
     for (const char c : s)
         switch (c) {
         case '&': r += "&amp;";  break;
@@ -43,7 +47,7 @@ static std::string esc(const std::string& s){
         }
     return r;
 }
-static std::string ts_str(const int64_t ts)
+static string ts_str(const int64_t ts)
 {
     char buf[32]{};
 	const auto t = static_cast<time_t>(ts);
@@ -52,7 +56,7 @@ static std::string ts_str(const int64_t ts)
     strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", &tm);
     return buf;
 }
-std::string build_html(const std::vector<PcapRecord>& records)
+string build_html(const vector<PcapRecord>& records)
 {
     size_t total = 0;
     for (const auto& r : records) total += r.alerts.size();
@@ -61,7 +65,7 @@ std::string build_html(const std::vector<PcapRecord>& records)
 	tm nowtm{};
     gmtime_r(&now, &nowtm);
     strftime(now_buf, sizeof(now_buf), "%Y-%m-%d %H:%M UTC", &nowtm);
-    std::ostringstream o;
+    ostringstream o;
     o << R"(<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -125,11 +129,11 @@ std::string build_html(const std::vector<PcapRecord>& records)
     return o.str();
 }
 // CSV
-void write_csv(const std::vector<PcapRecord>& records, const fs::path& path){
-    std::ofstream f(path);
+void write_csv(const vector<PcapRecord>& records, const path& path){
+    ofstream f(path);
     f << "path,test_name,observer,attacker,alert,mac,ts,details\n";
-    auto q = [](const std::string& s) {
-        std::string r = "\"";
+    auto q = [](const string& s) {
+        string r = "\"";
         for (const char c : s) { if (c == '"') r += '"'; r += c; }
         return r + '"';
     };

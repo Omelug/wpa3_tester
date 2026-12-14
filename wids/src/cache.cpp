@@ -3,8 +3,11 @@
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <print>
-namespace fs = std::filesystem;
-using json   = nlohmann::json;
+
+using namespace std;
+using namespace std::filesystem;
+using namespace nlohmann;
+
 // JSON helpers
 static json alert_to_json(const Alert& a) {
     return { {"ts_sec",  a.ts_sec},
@@ -13,7 +16,7 @@ static json alert_to_json(const Alert& a) {
              {"header",  a.header},
              {"text",    a.text} };
 }
-static Alert alert_from_json(const json& j) {
+static Alert alert_from_json(const json & j) {
     Alert a;
     a.ts_sec  = j.value("ts_sec",  int64_t{0});
     a.phyname = j.value("phyname", std::string{});
@@ -23,7 +26,7 @@ static Alert alert_from_json(const json& j) {
     return a;
 }
 // public
-Cache load_cache(const fs::path& path){
+Cache load_cache(const path& path){
     Cache cache;
     std::ifstream f(path);
     if (!f) return cache;
@@ -42,10 +45,10 @@ Cache load_cache(const fs::path& path){
     }
     return cache;
 }
-void save_cache(const Cache& cache, const fs::path& path){
-    json root = json::object();
+void save_cache(const Cache& cache, const path& path){
+	json root = json::object();
     for (const auto& [key, e] : cache) {
-        json alerts = json::array();
+    	json alerts = json::array();
         for (const auto& a : e.alerts) alerts.push_back(alert_to_json(a));
         root[key] = { {"mtime_ns", e.mtime_ns},
                       {"file_sz",  e.file_sz},
@@ -54,7 +57,7 @@ void save_cache(const Cache& cache, const fs::path& path){
     std::ofstream f(path);
     f << root.dump(2) << '\n';
 }
-bool cache_hit(const Cache& cache, const fs::path& pcap)
+bool cache_hit(const Cache& cache, const path& pcap)
 {
 	const auto it = cache.find(pcap.string());
     if (it == cache.end()) {
@@ -62,10 +65,10 @@ bool cache_hit(const Cache& cache, const fs::path& pcap)
         return false;
     }
     std::error_code ec;
-	const auto lwt   = fs::last_write_time(pcap, ec);
+	const auto lwt   = last_write_time(pcap, ec);
     if (ec) return false;
 	const auto mtime = lwt.time_since_epoch().count();
-	const auto sz    = fs::file_size(pcap, ec);
+	const auto sz    = file_size(pcap, ec);
     if (ec) return false;
 	const bool ok = it->second.mtime_ns == mtime && it->second.file_sz == sz;
     if (!ok)
@@ -75,13 +78,13 @@ bool cache_hit(const Cache& cache, const fs::path& pcap)
                 static_cast<size_t>(it->second.file_sz), static_cast<size_t>(sz));
     return ok;
 }
-void cache_store(Cache& cache, const fs::path& pcap, const std::vector<Alert>& alerts)
+void cache_store(Cache& cache, const path& pcap, const std::vector<Alert>& alerts)
 {
     std::error_code ec;
-	const auto lwt = fs::last_write_time(pcap, ec);
+	const auto lwt = last_write_time(pcap, ec);
     CacheEntry e;
     e.mtime_ns = ec ? 0 : lwt.time_since_epoch().count();
-    e.file_sz  = ec ? 0 : fs::file_size(pcap, ec);
+    e.file_sz  = ec ? 0 : file_size(pcap, ec);
     e.alerts   = alerts;
     cache[pcap.string()] = std::move(e);
 }

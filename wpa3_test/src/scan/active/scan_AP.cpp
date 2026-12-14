@@ -26,25 +26,9 @@ void ScanAP::print_AKMs(stringstream &ss, const RSNInformation::akm_type &akms) 
 }
 
 void ScanAP::print_AKM(stringstream &ss, const RSNInformation::AKMSuites akm) {
-	static const map<RSNInformation::AKMSuites, string> akm_map = { { RSNInformation::EAP, "EAP" },
-		{ RSNInformation::PSK, "PSK" },
-		{ RSNInformation::EAP_FT, "EAP-FT" },
-		{ RSNInformation::PSK_FT, "PSK-FT" },
-		{ RSNInformation::EAP_SHA256, "EAP-SHA256" },
-		{ RSNInformation::PSK_SHA256, "PSK-SHA256" },
-		{ RSNInformation::TDLS, "TDLS" },
-		{ RSNInformation::SAE_SHA256, "SAE_SHA256" },
-		{ RSNInformation::SAE_FT, "SAE-FT" },
-		{ RSNInformation::EAP_SHA256_FIPSB, "EAP-FIPS-B-256" },
-		{ RSNInformation::EAP_SHA384_FIPSB, "EAP-FIPS-B-384" },
-		{ RSNInformation::EAP_SHA384, "EAP-SHA384" } };
-
-	const auto it = akm_map.find(akm);
-	if(it != akm_map.end()) {
-		ss << it->second;
-	} else {
-		ss << format("UNKNOWN(0x{:08x})", static_cast<uint32_t>(akm));
-	}
+	const auto full = static_cast<dot11::Akm>(uint32_t{0x000FAC00} | static_cast<uint8_t>(akm));
+	const auto name = dot11::to_string(full);
+	ss << (name.empty() ? format("UNKNOWN(0x{:08x})", static_cast<uint32_t>(full)) : string(name));
 }
 
 void print_capabilities(stringstream &ss, const uint16_t caps) {

@@ -271,15 +271,39 @@ constexpr size_t ASSOC_RESP_FIXED  = sizeof(CapInfo) + sizeof(Status) + sizeof(A
 constexpr size_t REASSOC_REQ_FIXED = sizeof(CapInfo) + sizeof(ListenInterval) + MacAddr::len;
 constexpr size_t BEACON_FIXED      = sizeof(Timestamp) + sizeof(BeaconInterval) + sizeof(CapInfo);
 // RSN AKM suite selectors - IEEE 802.11-2024, Section 9.4.2.23.3, Table 9-190 (OUI 00-0F-AC)
-// NOTE: incomplete, only values used in this project
 enum class Akm : uint32_t {
-	PSK        = 0x000FAC02,
-	PSK_FT     = 0x000FAC04, // FT authentication using PSK
-	PSK_SHA256 = 0x000FAC06, // PSK with SHA-256 PRF
-	SAE        = 0x000FAC08,
-	SAE_FT     = 0x000FAC09, // FT authentication over SAE
-	OWE        = 0x000FAC12,
+	EAP              = 0x000FAC01, // 802.1X
+	PSK              = 0x000FAC02,
+	EAP_FT           = 0x000FAC03, // FT over 802.1X
+	PSK_FT           = 0x000FAC04, // FT using PSK
+	EAP_SHA256       = 0x000FAC05, // 802.1X with SHA-256
+	PSK_SHA256       = 0x000FAC06, // PSK with SHA-256
+	TDLS             = 0x000FAC07,
+	SAE              = 0x000FAC08,
+	SAE_FT           = 0x000FAC09, // FT over SAE
+	EAP_SUITE_B_128  = 0x000FAC0B, // 802.1X Suite-B 128-bit
+	EAP_SUITE_B_192  = 0x000FAC0C, // 802.1X Suite-B 192-bit
+	EAP_FT_SHA384    = 0x000FAC0D, // FT over 802.1X with SHA-384
+	OWE              = 0x000FAC12,
 };
+inline std::string_view to_string(const Akm akm) {
+	switch(akm) {
+	case Akm::EAP:             return "EAP";
+	case Akm::PSK:             return "PSK";
+	case Akm::EAP_FT:          return "EAP-FT";
+	case Akm::PSK_FT:          return "PSK-FT";
+	case Akm::EAP_SHA256:      return "EAP-SHA256";
+	case Akm::PSK_SHA256:      return "PSK-SHA256";
+	case Akm::TDLS:            return "TDLS";
+	case Akm::SAE:             return "SAE";
+	case Akm::SAE_FT:          return "SAE-FT";
+	case Akm::EAP_SUITE_B_128: return "EAP-SuiteB-128";
+	case Akm::EAP_SUITE_B_192: return "EAP-SuiteB-192";
+	case Akm::EAP_FT_SHA384:   return "EAP-FT-SHA384";
+	case Akm::OWE:             return "OWE";
+	default:                   return "";
+	}
+}
 // RSN cipher suite selectors - IEEE 802.11-2024, Section 9.4.2.23.2, Table 9-188 (OUI 00-0F-AC)
 // NOTE: incomplete, only values used in this project
 enum class Cipher : uint32_t {

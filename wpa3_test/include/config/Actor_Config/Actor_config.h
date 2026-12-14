@@ -35,7 +35,6 @@ public:
 	void set(const ActorPtr &source, const ParamFilter &filter);
 	void set(const ActorPtr &source, SK key);
 	void set(const ActorPtr &source, BK key);
-	//to allow HWAddress -> simplify code
 	struct MacSK {
 		SK key;
 		// ReSharper disable once CppNonExplicitConvertingConstructor

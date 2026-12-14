@@ -15,7 +15,6 @@
 
 using namespace std;
 using namespace filesystem;
-using namespace Tins;
 using namespace chrono;
 
 namespace wpa3_tester::ap_info{

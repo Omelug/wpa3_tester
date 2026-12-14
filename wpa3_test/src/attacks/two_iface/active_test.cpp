@@ -5,6 +5,7 @@
 #include <thread>
 #include <tins/tins.h>
 #include "attacks/two_iface/TwoIfaceActive.h"
+#include "net_parser/mac_addr.h"
 
 #include "config/Actor_Config/actor_keys.h"
 #include "config/RunStatus.h"
@@ -19,6 +20,7 @@ using namespace std;
 using namespace filesystem;
 using namespace Tins;
 using namespace chrono;
+static inline HWAddress<6> tins_mac(const MacAddr &m) { return HWAddress<6>(m.bytes.data()); }
 using nlohmann::json;
 
 void run_attack(RunStatus &rs){
@@ -36,8 +38,8 @@ void run_attack(RunStatus &rs){
 	const auto netns1 = actor_tx[SK::netns];
 
 	if(use_spoofed) {
-		const HWAddress<6> spoof_tx("02:aa:aa:aa:aa:01");
-		const HWAddress<6> spoof_rx("02:aa:aa:aa:aa:02");
+		const MacAddr spoof_tx("02:aa:aa:aa:aa:01");
+		const MacAddr spoof_rx("02:aa:aa:aa:aa:02");
 		const auto ch_num = get_global_config().at("global_variables").at("default_channel_2_4").get<uint8_t>();
 		const Channel ch{ch_num, WifiBand::BAND_2_4, nullopt};
 		actor_tx->set_mac_address(spoof_tx);
@@ -47,8 +49,8 @@ void run_attack(RunStatus &rs){
 		actor_rx->set_iface_up();
 		actor_rx->set_channel(ch);
 	}
-	const HWAddress<6> tx_mac(actor_tx.get(SK::mac));
-	const HWAddress<6> rx_mac(actor_rx.get(SK::mac));
+	const MacAddr tx_mac(actor_tx.get(SK::mac));
+	const MacAddr rx_mac(actor_rx.get(SK::mac));
 
 	// Sniff ACK frames on the transceiver interface
 	atomic ack_count{0};
@@ -71,8 +73,8 @@ void run_attack(RunStatus &rs){
 
 	// null data frame
 	RadioTap rt{};
-	Dot11Data frame(rx_mac, tx_mac);
-	frame.addr3(tx_mac);
+	Dot11Data frame(tins_mac(rx_mac), tins_mac(tx_mac));
+	frame.addr3(tins_mac(tx_mac));
 	frame.subtype(dot11::DATA_NULL);
 	rt.inner_pdu(frame);
 

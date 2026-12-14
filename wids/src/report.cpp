@@ -2,15 +2,14 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <string>
 #include <utility>
+#include <functional>
 #include <vector>
-
 using namespace std;
 using namespace filesystem;
-
-
 // path parsing
 void parse_pcap_path(const path& pcap, const path& root,
                      string& test_name, string& observer,
@@ -72,17 +71,27 @@ string build_html(const vector<PcapRecord>& records)
 <meta charset="UTF-8">
 <title>WIDS - Kismet Alerts</title>
 <style>
-  body{font-family:monospace;background:#111;color:#eee;padding:1em}
-  h1{color:#f80;margin-bottom:.3em}
-  .meta{color:#888;font-size:.85em;margin-bottom:1em}
-  table{border-collapse:collapse;width:100%}
-  th{background:#222;color:#f80;text-align:left;padding:6px 10px;position:sticky;top:0}
-  td{padding:5px 10px;border-bottom:1px solid #2a2a2a;vertical-align:top;font-size:.9em}
-  tr:hover td{background:#1a1a1a}
-  .alert-name{color:#f55;font-weight:bold}
-  .no-alerts{color:#555;font-style:italic}
-  .path{color:#777;font-size:.8em}
-  .ts{color:#888;font-size:.8em}
+  body{font-family:monospace;background:#f5f4f2;color:#444;padding:1em;max-width:900px}
+  h1{margin-bottom:.3em;color:#555}
+  .meta{color:#999;font-size:.85em;margin-bottom:1em}
+  details{padding:.2em 0}
+  details>details,details>ul{margin-left:1.2em}
+  summary{cursor:pointer;padding:.35em .2em;list-style:none;display:flex;align-items:baseline;gap:.5em;border-bottom:1px solid #e8e6e2}
+  summary::-webkit-details-marker{display:none}
+  summary::before{content:"\25B6";font-size:.65em;color:#bbb;transition:transform .12s;flex-shrink:0}
+  details[open]>summary::before{transform:rotate(90deg)}
+  summary:hover{background:#ece9e4}
+  .badge{background:#e5e3df;color:#888;border-radius:3px;padding:0 .4em;font-size:.78em}
+  .badge.has-alerts{background:#f0e8e8;color:#b77}
+  .label{color:#999;font-size:.85em}
+  .alerts{margin:.3em 0;padding:0;list-style:none}
+  .alerts li{padding:.35em .5em;border-left:2px solid #ddd;margin-bottom:.25em}
+  .alerts li:hover{border-left-color:#aaa}
+  .aname{font-weight:bold;color:#555}
+  .atime{color:#aaa;font-size:.8em}
+  .atext{color:#777;font-size:.85em}
+  .amac{color:#aaa;font-size:.8em}
+  .path{color:#bbb;font-size:.75em;margin:.1em 0 .3em .2em}
 </style>
 </head>
 <body>
@@ -90,42 +99,49 @@ string build_html(const vector<PcapRecord>& records)
 )";
     o << "<p class=\"meta\">Generated: " << now_buf
       << " &nbsp;|&nbsp; Total alerts: " << total
-      << " &nbsp;|&nbsp; PCaps: " << records.size() << "</p>\n"
-      << "<table>\n"
-      << "<tr><th>Test</th><th>Attacker</th><th>Observer</th>"
-      << "<th>Alert</th><th>MAC</th><th>Time (UTC)</th><th>Details</th><th>Path</th></tr>\n";
+      << " &nbsp;|&nbsp; PCaps: " << records.size() << "</p>\n";
+    // path trie
+    struct Node {
+        map<string, Node> children;
+        const PcapRecord* rec = nullptr;
+    };
+    Node root;
     for (const auto& rec : records) {
-        if (rec.alerts.empty()) {
-            o << "<tr>"
-              << "<td>" << esc(rec.test_name) << "</td>"
-              << "<td>" << esc(rec.attacker)  << "</td>"
-              << "<td>" << esc(rec.observer)  << "</td>"
-              << R"(<td colspan="4" class="no-alerts">- no alerts -</td>)"
-              << "<td class=\"path\">" << esc(rec.path) << "</td>"
-              << "</tr>\n";
-        } else {
-            bool first = true;
-            for (const auto& a : rec.alerts) {
-                o << "<tr>";
-                if (first) {
-					const size_t n = rec.alerts.size();
-                    o << "<td rowspan=\"" << n << "\">" << esc(rec.test_name) << "</td>"
-                      << "<td rowspan=\"" << n << "\">" << esc(rec.attacker)  << "</td>"
-                      << "<td rowspan=\"" << n << "\">" << esc(rec.observer)  << "</td>";
-                    first = false;
-                }
-                o << "<td class=\"alert-name\">" << esc(a.header)  << "</td>"
-                  << "<td>"                      << esc(a.devmac)  << "</td>"
-                  << "<td class=\"ts\">"          << ts_str(a.ts_sec) << "</td>"
-                  << "<td>"                      << esc(a.text)    << "</td>";
-                if (&a == &rec.alerts.front())
-                    o << R"(<td class="path" rowspan=")" << rec.alerts.size()
-                      << "\">" << esc(rec.path) << "</td>";
-                o << "</tr>\n";
-            }
-        }
+        Node* cur = &root;
+        for (const auto& seg : path(rec.path))
+            if (const auto s = seg.string(); s != "/")
+                cur = &cur->children[s];
+        cur->rec = &rec;
     }
-    o << "</table>\n</body>\n</html>\n";
+    function<size_t(const Node&)> subtotal = [&](const Node& n) -> size_t {
+        size_t s = n.rec ? n.rec->alerts.size() : 0;
+        for (const auto& [k, v] : n.children) s += subtotal(v);
+        return s;
+    };
+    function<void(const Node&, const string&)> render = [&](const Node& node, const string& name) {
+        const size_t cnt = subtotal(node);
+        const bool has = cnt > 0;
+        o << "<details><summary>"
+          << "<span class=\"badge" << (has ? " has-alerts" : "") << "\">" << cnt << "</span>"
+          << esc(node.rec ? name : name + "/")
+          << "</summary>\n";
+        if (node.rec) {
+            o << "<ul class=\"alerts\">\n";
+            for (const auto& a : node.rec->alerts) {
+                o << "<li>"
+                  << "<span class=\"aname\">" << esc(a.header) << "</span>"
+                  << " <span class=\"amac\">" << esc(a.devmac) << "</span>"
+                  << " <span class=\"atime\">" << ts_str(a.ts_sec) << "</span>"
+                  << "<br><span class=\"atext\">" << esc(a.text) << "</span>"
+                  << "</li>\n";
+            }
+            o << "</ul>\n";
+        }
+        for (const auto& [k, v] : node.children) render(v, k);
+        o << "</details>\n";
+    };
+    for (const auto& [k, v] : root.children) render(v, k);
+    o << "</body>\n</html>\n";
     return o.str();
 }
 // CSV

@@ -201,9 +201,9 @@ void run_attack(RunStatus &rs) {
 		Channel bench_ch{ 6, WifiBand::BAND_2_4, nullopt };
 		Dot11Beacon bench_beacon;
 		bench_beacon.interval(100);
-		const HWAddress<6> bench_mac("02:00:00:be:ac:01");
-		bench_beacon.addr2(bench_mac);
-		bench_beacon.addr3(bench_mac);
+		const MacAddr bench_mac("02:00:00:be:ac:01");
+		bench_beacon.addr2(tins_mac(bench_mac));
+		bench_beacon.addr3(tins_mac(bench_mac));
 		bench_beacon.ssid("wpa3_tester_bench");
 		uint8_t ds_ch = 6;
 		bench_beacon.add_option({ Dot11::DS_SET, 1, &ds_ch });

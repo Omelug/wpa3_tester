@@ -359,6 +359,7 @@ inline std::span<const uint8_t> find_ie(const uint8_t *ies, const size_t len, co
 	}
 	return {};
 }
+
 // Find Extended IE (tag=255) by extension ID
 // returns data after the extension ID byte
 // IEEE 802.11-2024, Section 9.4.2.1 (Element ID Extension)

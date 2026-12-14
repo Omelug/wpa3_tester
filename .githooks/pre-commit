@@ -12,37 +12,98 @@ files=$(printf '%s\n%s' "$staged" "$unstaged" | sort -u | grep -v '^$' || true)
 bad=$(echo "$files" | xargs -d'\n' grep -InP --color=always \
   '[^\x00-\x7F]|^[ \t]*[\r\v\f][ \t\r\v\f]*$|[ \t]+$' 2>/dev/null || true)
 
-[ -z "$bad" ] && exit 0
+if [ -n "$bad" ]; then
+  echo "$bad"
 
-echo "$bad"
+  if [ "${FIX:-1}" != "1" ]; then
+    echo ""
+    echo "  fix trailing whitespace / blank control-chars: FIX=1 git commit ..."
+    echo "  non-ASCII must be fixed manually"
+    exit 1
+  fi
 
-if [ "${FIX:-1}" != "1" ]; then
-  echo ""
-  echo "  fix trailing whitespace / blank control-chars: FIX=1 git commit ..."
-  echo "  non-ASCII must be fixed manually"
-  exit 1
+  # re-stages whole file; unstaged hunks in same file get included
+  # -i.bak keeps originals until write completes; trap cleans up on interrupt
+  trap 'echo "$files" | xargs -d"\n" -I{} sh -c "[ -f \"{}.bak\" ] && mv \"{}.bak\" \"{}\""; exit 1' INT TERM
+  echo "$files" | xargs -d'\n' perl -i.bak -pe '
+    s/[ \t]+$//;          # trailing whitespace
+    s/^[ \t\r\v\f]+$//;   # blank lines with control chars
+    s/\xc2\xa7/Sec./g;    # § -> Sec.
+    s/\xe2\x80\x94/-/g;   # em dash -> -
+    s/\xe2\x86\x92/->/g;  # → ->
+    s/\xc3\x97/x/g;       # × -> x
+  '
+  trap - INT TERM
+  echo "$files" | xargs -d'\n' -I{} rm -f "{}.bak"
+  [ -n "$staged" ] && echo "$staged" | xargs -d'\n' git add
+
+  remaining=$(echo "$files" | xargs -d'\n' grep -InP \
+    '[^\x00-\x7F]|^[ \t]*[\r\v\f][ \t\r\v\f]*$|[ \t]+$' 2>/dev/null || true)
+
+  if [ -n "$remaining" ]; then
+    echo "auto-fixed whitespace; non-ASCII still present (fix manually):"
+    echo "$remaining"
+    exit 1
+  fi
+
+  echo "auto-fixed whitespace"
 fi
 
-# re-stages whole file; unstaged hunks in same file get included
-echo "$files" | xargs -d'\n' perl -i -pe '
-  s/[ \t]+$//;          # trailing whitespace
-  s/^[ \t\r\v\f]+$//;   # blank lines with control chars
-  s/\xc2\xa7/Sec./g;    # § -> Sec.
-  s/\xe2\x80\x94/-/g;   # em dash -> -
-  s/\xe2\x86\x92/->/g;  # → ->
-  s/\xc3\x97/x/g;       # × -> x
-'
-# only restage what was already staged
-[ -n "$staged" ] && echo "$staged" | xargs -d'\n' git add
 
-remaining=$(echo "$files" | xargs -d'\n' grep -InP \
-  '[^\x00-\x7F]|^[ \t]*[\r\v\f][ \t\r\v\f]*$|[ \t]+$' 2>/dev/null || true)
+# separator comments: ask developer to collapse
+#   // ----...----
+#   // <text>
+#   // ----...----
+# → suggest: // <text>
+cpp_staged_sep=$(printf '%s\n' $staged | grep -E '\.(c|h|cc|cpp|cxx|hpp|hxx|hh)$' || true)
+sep_blocks=$(echo "$cpp_staged_sep" | xargs -d'\n' grep -lP '^[\t ]*//[\t ]*-{10,}[\t ]*$' 2>/dev/null || true)
 
-if [ -n "$remaining" ]; then
-  echo "auto-fixed whitespace; non-ASCII still present (fix manually):"
-  echo "$remaining"
-  exit 1
+if [ -n "$sep_blocks" ]; then
+  if { exec 3<>/dev/tty; } 2>/dev/null; then
+    sep_modified=()
+    trap '
+      [ ${#sep_modified[@]} -gt 0 ] && git add "${sep_modified[@]}"
+      echo ""
+      echo "  interrupted — partial fixes saved, commit aborted"
+      exec 3<&-
+      exit 1
+    ' INT
+
+    while IFS= read -r file; do
+      while IFS= read -r lnum; do
+        indent=$(sed -n "${lnum}p" "$file" | grep -oP '^[\t ]*')
+        text_line=$((lnum + 1))
+        end_line=$((lnum + 2))
+        text=$(sed -n "${text_line}p" "$file" | sed 's|^[\t ]*/[/\*][ \t]*||;s|[ \t]*$||')
+        end=$(sed -n "${end_line}p" "$file")
+        if ! echo "$end" | grep -qP '^[\t ]*//[\t ]*-{10,}[\t ]*$'; then
+          continue
+        fi
+        echo ""
+        echo "  $file:$lnum  separator block:"
+        sed -n "${lnum},$((lnum+2))p" "$file" | sed 's/^/    /'
+        echo "  suggested: ${indent}// $text"
+        printf "  collapse? [y/N] " >&3
+        read -r ans <&3
+        if [ "${ans,,}" = "y" ]; then
+          tmp=$(mktemp)
+          perl -e '
+            my @l = <>; my $i = '"$((lnum-1))"';
+            splice(@l, $i, 3, "'"${indent}"'// '"$text"'\n");
+            print @l;
+          ' "$file" > "$tmp" && mv "$tmp" "$file"
+          sep_modified+=("$file")
+          echo "  collapsed."
+        fi
+      done < <(grep -nP '^[\t ]*//[\t ]*-{10,}[\t ]*$' "$file" | awk -F: '{print $1}' | sort -rn)
+    done < <(echo "$sep_blocks")
+
+    trap - INT
+    exec 3<&-
+    [ ${#sep_modified[@]} -gt 0 ] && git add "${sep_modified[@]}"
+  else
+    echo "  separator blocks found but no tty — skipped (commit from terminal to run interactively)"
+  fi
 fi
 
-echo "auto-fixed and re-staged"
 exit 0

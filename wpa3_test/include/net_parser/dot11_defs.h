@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <span>
 #include <string_view>
 #include "net_parser/mac_addr.h"
 // IEEE Std 802.11-2024, Section 9.3.3.2, Table 9-1
@@ -189,6 +190,9 @@ enum ExtIE : uint8_t {
 // bit 17 = WNM Sleep Mode: byte[2] bit 1
 constexpr size_t  EXTENDED_CAPS_WNM_SLEEP_BYTE = 2;
 constexpr uint8_t EXTENDED_CAPS_WNM_SLEEP_MASK = 1u << 1;
+// bit 84 = Beacon Protection Enabled: byte[10] bit 4
+constexpr size_t  EXTENDED_CAPS_BEACON_PROT_BYTE = 84 / 8;      // 10
+constexpr uint8_t EXTENDED_CAPS_BEACON_PROT_MASK = 1u << (84 % 8); // 0x10
 // HE MAC Capabilities Information field - IEEE 802.11-2024, Section 9.4.2.247, Figure 9-899
 // byte 0 of HE MAC Caps (offset 1 within Extended IE data, after extension ID):
 constexpr uint8_t HE_MAC_TWT_REQUESTER = 1u << 1; // B1 - TWT Requester Support
@@ -263,9 +267,12 @@ constexpr size_t BEACON_FIXED      = sizeof(Timestamp) + sizeof(BeaconInterval) 
 // RSN AKM suite selectors - IEEE 802.11-2024, Section 9.4.2.23.3, Table 9-190 (OUI 00-0F-AC)
 // NOTE: incomplete, only values used in this project
 enum class Akm : uint32_t {
-	PSK = 0x000FAC02,
-	SAE = 0x000FAC08,
-	OWE = 0x000FAC12,
+	PSK        = 0x000FAC02,
+	PSK_FT     = 0x000FAC04, // FT authentication using PSK
+	PSK_SHA256 = 0x000FAC06, // PSK with SHA-256 PRF
+	SAE        = 0x000FAC08,
+	SAE_FT     = 0x000FAC09, // FT authentication over SAE
+	OWE        = 0x000FAC12,
 };
 // RSN cipher suite selectors - IEEE 802.11-2024, Section 9.4.2.23.2, Table 9-188 (OUI 00-0F-AC)
 // NOTE: incomplete, only values used in this project
@@ -281,6 +288,13 @@ constexpr size_t RSN_SUITE_SIZE   = sizeof(Cipher);   // Section 9.4.2.23.2, Fig
 constexpr size_t RSN_COUNT_SIZE   = 2;                // Section 9.4.2.23.2 - Pairwise/AKM/PMKID Count field
 constexpr size_t RSN_CAPS_SIZE    = 2;                // Section 9.4.2.23.4, Figure 9-369 - RSN Capabilities field
 constexpr size_t RSN_PMKID_SIZE   = 16;               // Section 9.4.2.23.5 - PMKID = Truncate-128 output
+// HT Operation IE fixed fields - IEEE 802.11-2024, Section 9.4.2.56, Figure 9-280
+struct [[gnu::packed]] HtOperationData {
+	uint8_t primary_channel;
+	uint8_t info1; // bits 0-1 = HtSecChanOffset (see channel_defs.h)
+};
+static_assert(offsetof(HtOperationData, primary_channel) == 0);
+static_assert(offsetof(HtOperationData, info1) == 1);
 inline std::string_view to_string(const uint8_t type, const uint8_t subtype) {
 	if(subtype >= 16) return "<invalid subtype>";
 	if(type == TYPE_MGMT) return mgmt_subtype_names[subtype];
@@ -302,5 +316,31 @@ void push_ie(Dst &raw, const IE tag, const Src &data) {
 	raw.push_back(static_cast<uint8_t>(tag));
 	raw.push_back(static_cast<uint8_t>(data.size()));
 	raw.insert(raw.end(), data.begin(), data.end());
+}
+// Returns a view of the IE data (after tag+len)
+// Empty span = not found or truncated
+// IEEE 802.11-2024, Section 9.4.2.1
+inline std::span<const uint8_t> find_ie(const uint8_t *ies, const size_t len, const IE tag) {
+	for(size_t pos = 0; pos + IE_HDR_SIZE <= len; ) {
+		const uint8_t t = ies[pos], l = ies[pos + 1];
+		if(pos + IE_HDR_SIZE + l > len) break;
+		if(t == static_cast<uint8_t>(tag)) return {ies + pos + IE_HDR_SIZE, l};
+		pos += IE_HDR_SIZE + l;
+	}
+	return {};
+}
+// Find Extended IE (tag=255) by extension ID
+// returns data after the extension ID byte
+// IEEE 802.11-2024, Section 9.4.2.1 (Element ID Extension)
+inline std::span<const uint8_t> find_ext_ie(const uint8_t *ies, const size_t len, const ExtIE ext_id) {
+	for(size_t pos = 0; pos + IE_HDR_SIZE <= len; ) {
+		const uint8_t t = ies[pos], l = ies[pos + 1];
+		if(pos + IE_HDR_SIZE + l > len) break;
+		if(t == static_cast<uint8_t>(IE_EXT_TAG) && l > 0 &&
+		   ies[pos + IE_HDR_SIZE] == static_cast<uint8_t>(ext_id))
+			return {ies + pos + IE_HDR_SIZE + 1, static_cast<size_t>(l - 1)};
+		pos += IE_HDR_SIZE + l;
+	}
+	return {};
 }
 }

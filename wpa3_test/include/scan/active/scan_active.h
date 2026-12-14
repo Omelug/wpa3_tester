@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <tins/pdu.h>
 #include "config/Actor_Config/Actor_Config_external.h"
@@ -20,4 +21,8 @@ RSNCapFlags parse_rsn_caps(uint16_t caps);
 
 // AP/STA/managed/monitor are mutually exclusive role flags set the same way for every scanned actor
 void set_role_flags(Actor_Config_external &cfg, bool is_ap);
+// fill capabilities from a raw IE section: signal/freq/channel/band, HT/VHT/HE, RSN (MFP/OCV/AKMs), beacon protection
+// signal=0 or freq=0 means the field was absent in the radiotap header.
+void fill_caps_from_ies(const uint8_t *ies, size_t ies_len, int8_t signal, uint16_t freq,
+                        Actor_Config_external &cfg);
 }

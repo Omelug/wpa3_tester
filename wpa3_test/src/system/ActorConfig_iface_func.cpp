@@ -28,7 +28,7 @@ void Actor_config::cleanup() const{
 	run({"rm", "-f", "/var/run/wpa_supplicant/" + iface});
 	run({"iw", "dev", get_ap_iface(), "del"}, RunPrint::NO_PRINT);
 	run({"iw", "dev", get_mon_iface(), "del"}, RunPrint::NO_PRINT);
-	run({"iw", "dev", get(SK::iface).substr(0, 11) + "_owe", "del"}, RunPrint::NO_PRINT);
+	run({"iw", "dev", get_iface_name("", "_owe"), "del"}, RunPrint::NO_PRINT);
 	if((*this)[BK::sniff_iface].has_value() && (*this)[BK::sniff_iface].value() == true){
 		hw_capabilities::pkill_wait("wpa_supplicant.*" + get_mon_iface());
 		hw_capabilities::pkill_wait("hostapd.*" + get_mon_iface());

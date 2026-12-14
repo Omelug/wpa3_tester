@@ -66,7 +66,7 @@ static string hostapd_owe_trans_config(RunStatus &rs, const string &actor_name){
 	const string primary_mac = rs.get_actor(actor_name).get(SK::mac);
 	const string primary_iface = rs.get_actor(actor_name).get(SK::iface);
 	const string secondary_bssid = owe_trans_bssid(primary_mac);
-	const string secondary_iface = primary_iface.substr(0, 11) + "_owe"; // Linux iface name <= 15 chars
+	const string secondary_iface =  rs.get_actor(actor_name)->get_iface_name("", "_owe");
 	const string open_ssid = pc.at("open_ssid").get<string>();
 	const string owe_ssid = pc.at("owe_ssid").get<string>();
 	path cfg_path = path(rs.run_folder()) / (actor_name + "_hostapd.conf");
@@ -107,7 +107,7 @@ void run_hostapd(RunStatus &rs, const string &actor_name){
 	json program_config = rs.config().at("actors").at(actor_name).at("setup").at("program_config");
 	string hostapd_config_path;
 	if(program_config.value("owe_transition_mode", false)){
-		const string secondary_iface = rs.get_actor(actor_name).get(SK::iface).substr(0, 11) + "_owe";
+		const string secondary_iface = rs.get_actor(actor_name)->get_iface_name("", "_owe");
 		hw_capabilities::run_cmd({"iw", "dev", secondary_iface, "del"}, nullopt, RunPrint::NO_PRINT);
 		hostapd_config_path = hostapd_owe_trans_config(rs, actor_name);
 		rs.get_actor(actor_name)->set(SK::ssid, program_config.at("owe_ssid").get<string>());

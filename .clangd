@@ -12,39 +12,41 @@ CompileFlags:
     "-Xclang", "-fpch-instantiate-templates"
   ]
 Diagnostics:
+  Suppress:
+    - "invalid_consteval_call"
+    - "consteval_if_never_constant_expr"
+    - "no_member"
   UnusedIncludes: Strict
   ClangTidy:
-    Checks: [
-      "clang-diagnostic-*",
-      "clang-analyzer-*",
-      "bugprone-*",
-      "cert-*",
-      "cppcoreguidelines-*",
-      "modernize-*",
-      "performance-*",
-      "readability-*",
-      "-modernize-use-trailing-return-type",
-      "-readability-magic-numbers",
-      "-cppcoreguidelines-avoid-magic-numbers",
-      "-readability-identifier-length",
-      "-cppcoreguidelines-pro-bounds-pointer-arithmetic",
-      "-cppcoreguidelines-pro-type-reinterpret-cast",
-      "-cert-err58-cpp",
-      "-modernize-use-designated-initializers",
-      "-readability-braces-around-statements",
-      "-cppcoreguidelines-pro-bounds-constant-array-index",
-      "-cppcoreguidelines-pro-bounds-avoid-unchecked-container-access",
-      "-performance-avoid-endl",
-      "-cppcoreguidelines-avoid-non-const-global-variables",
-      "-readability-implicit-bool-conversion",
-      "-readability-math-missing-parentheses",
-      "-*-throwing-static-initialization",
-      "-llvm-namespace-comment",
-      "-google-readability-namespace-comments",
-      "modernize-loop-convert"
-    ]
-    WarningsAsErrors: ""
-    HeaderFilterRegex: "wpa3_test/.*"
+    Add:
+      - clang-diagnostic-*
+      - clang-analyzer-*
+      - bugprone-*
+      - cert-*
+      - cppcoreguidelines-*
+      - modernize-*
+      - performance-*
+      - readability-*
+      - modernize-loop-convert
+    Remove:
+      - modernize-use-trailing-return-type
+      - readability-magic-numbers
+      - cppcoreguidelines-avoid-magic-numbers
+      - readability-identifier-length
+      - cppcoreguidelines-pro-bounds-pointer-arithmetic
+      - cppcoreguidelines-pro-type-reinterpret-cast
+      - cert-err58-cpp
+      - modernize-use-designated-initializers
+      - readability-braces-around-statements
+      - cppcoreguidelines-pro-bounds-constant-array-index
+      - cppcoreguidelines-pro-bounds-avoid-unchecked-container-access
+      - performance-avoid-endl
+      - cppcoreguidelines-avoid-non-const-global-variables
+      - readability-implicit-bool-conversion
+      - readability-math-missing-parentheses
+      - "*-throwing-static-initialization"
+      - llvm-namespace-comment
+      - google-readability-namespace-comments
     CheckOptions:
       readability-function-cognitive-complexity.Threshold: "25"
       bugprone-easily-swappable-parameters.MinimumLength: "3"

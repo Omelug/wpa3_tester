@@ -8,8 +8,8 @@
       crossPkgs = pkgs.pkgsCross.aarch64-multiplatform;
 
       commonDeps = with pkgs; [
-        cmake ninja ccache mold clang gnumake pkg-config flex bison
-        clang-tools cppcheck valgrind trace-cmd
+        cmake ninja ccache mold clang_18 gnumake pkg-config flex bison
+        clang-tools_18 cppcheck valgrind trace-cmd
       ];
 
       libDeps = with pkgs; [
@@ -51,8 +51,8 @@
         export PKG_CONFIG_PATH="${pkgs.lib.makeSearchPathOutput "dev" "lib/pkgconfig" (libDeps ++ [pkgs.stdenv.cc.cc])}:$PKG_CONFIG_PATH"
         export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath (libDeps ++ [pkgs.stdenv.cc.cc])}:$LD_LIBRARY_PATH"
         export CMAKE_PREFIX_PATH="${pkgs.lib.makeSearchPath "" (libDeps ++ commonDeps ++ [pkgs.stdenv.cc.cc])}:$CMAKE_PREFIX_PATH"
-        export CC="clang"
-        export CXX="clang++"
+        export CC="clang-18"
+        export CXX="clang++-18"
       '';
 
       crossHook = ''

@@ -6,6 +6,10 @@
 #include "config/global_config.h"
 #include "logger/error_log.h"
 #include "logger/log.h"
+#include "net_parser/channel_defs.h"
+#include "net_parser/dot11_defs.h"
+#include "net_parser/radiotap_defs.h"
+#include "scan/active/scan_active.h"
 #include "scan/active/scan_STA.h"
 #include "system/hw_capabilities.h"
 #include <pcap/pcap.h>
@@ -13,29 +17,29 @@
 
 namespace wpa3_tester{
 using namespace std;
-using namespace Tins;
-
-#define INVALID_VALUE (0)
-
 //TODO integration tests?
-
-void RunStatus::solve_new_pdu(PDU &pdu, ActorMACMap &seen, AssocMap &assoc){
-	int8_t signal = INVALID_VALUE;
-	uint16_t freq = INVALID_VALUE;
-	if(const auto *rt = pdu.find_pdu<RadioTap>()){
-		try{ signal = rt->dbm_signal(); } catch(...){} // not avaible TODO check fsc forst? ?
-		try{ freq = rt->channel_freq(); } catch(...){} //TODO not
-	}
-
-	const auto add_conn = [&](const HWAddress<6> &sta, const HWAddress<6> &ap, const string &reason){
-		const MacAddr sta_mac(sta.to_string()), ap_mac(ap.to_string());
-		if(assoc.contains(sta_mac)) return;
-		log(LogLevel::DEBUG, "Connection: {} -> AP {} ({})", sta_mac, ap_mac, reason);
-		assoc[sta_mac] = ap_mac;
+void RunStatus::solve_new_pdu(const frame_raw_t &frame, ActorMACMap &seen, AssocMap &assoc){
+	const uint16_t rt_len = radiotap::get_rt_len(frame);
+	if(!rt_len) return;
+	if(components::radiotap_bad_fcs(frame, rt_len)) return;
+	if(frame.size() < rt_len + sizeof(dot11::MgmtHdr)) return;
+	const int8_t  signal = radiotap::get_signal(frame, rt_len);
+	const uint16_t freq  = radiotap::get_channel_freq(frame, rt_len);
+	const uint8_t fc0     = frame[rt_len];
+	const uint8_t fc1     = frame[rt_len + 1];
+	const uint8_t type    = (fc0 >> dot11::FC_TYPE_SHIFT) & dot11::FC_TYPE_MASK;
+	const uint8_t subtype = (fc0 >> dot11::FC_SUBTYPE_SHIFT) & dot11::FC_SUBTYPE_MASK;
+	const auto *hdr = reinterpret_cast<const dot11::MgmtHdr *>(frame.data() + rt_len);
+	const MacAddr addr1(hdr->addr1);
+	const MacAddr addr2(hdr->addr2);
+	const uint8_t *body     = frame.data() + rt_len + sizeof(dot11::MgmtHdr);
+	const size_t   body_len = frame.size() - rt_len - sizeof(dot11::MgmtHdr);
+	const auto add_conn = [&](const MacAddr &sta, const MacAddr &ap, const string &reason){
+		if(assoc.contains(sta)) return;
+		log(LogLevel::DEBUG, "Connection: {} -> AP {} ({})", sta, ap, reason);
+		assoc[sta] = ap;
 	};
-
-	const auto add_entity = [&](const HWAddress<6> &hw, const bool is_ap, const string &ssid = ""){
-		const MacAddr mac(hw.to_string());
+	const auto add_entity = [&](const MacAddr &mac, const bool is_ap, const string &ssid = ""){
 		if(mac.is_multicast() || mac.is_broadcast()) return;
 		ActorPtr actor;
 		const bool is_new = !seen.contains(mac);
@@ -51,11 +55,14 @@ void RunStatus::solve_new_pdu(PDU &pdu, ActorMACMap &seen, AssocMap &assoc){
 		if(!ssid.empty()) actor->set(SK::ssid, ssid);
 		if(!actor[BK::AP].has_value())  actor->set(BK::AP,  is_ap);
 		if(!actor[BK::STA].has_value()) actor->set(BK::STA, !is_ap);
-		if(freq != INVALID_VALUE){
-			if(freq >= dot11::FREQ_2_4_MIN && freq <= dot11::FREQ_2_4_MAX)      actor->set(BK::GHz2_4, true);
-			else if(freq >= dot11::FREQ_5_MIN && freq <= dot11::FREQ_5_MAX)     actor->set(BK::GHz5,   true);
-			else if(freq >= dot11::FREQ_6_MIN && freq <= dot11::FREQ_6_MAX)     actor->set(BK::GHz6,   true);
-			actor->set(SK::channel, to_string(dot11::freq_to_channel(freq)));
+		if(freq != 0){
+			switch(dot11::freq_to_band(freq).value_or(WifiBand::BAND_2_4_or_5)) {
+			case WifiBand::BAND_2_4: actor->set(BK::GHz2_4, true); break;
+			case WifiBand::BAND_5:   actor->set(BK::GHz5,   true); break;
+			case WifiBand::BAND_6:   actor->set(BK::GHz6,   true); break;
+			default: break;
+			}
+			try { actor->set(SK::channel, to_string(dot11::freq_to_channel(freq))); } catch(...) {}
 		}
 		if(signal != INVALID_VALUE) actor->set(SK::signal, to_string(signal));
 	};
@@ -91,6 +98,8 @@ void RunStatus::solve_new_pdu(PDU &pdu, ActorMACMap &seen, AssocMap &assoc){
 				if (ap_bssid.is_unicast()) {
 					add_conn(sta_hw, ap_bssid, mgmt->subtype() == Dot11::ManagementSubtypes::ASSOC_REQ ? "assoc-req" : "reassoc-req");
 				}
+				if(!addr1.is_multicast())
+					add_conn(addr2, addr1, subtype == dot11::MGMT_ASSOC_REQ ? "assoc-req" : "reassoc-req");
 			}
 		}
 	} else if (const auto *data = pdu.find_pdu<Dot11Data>()) {
@@ -111,17 +120,6 @@ void RunStatus::solve_new_pdu(PDU &pdu, ActorMACMap &seen, AssocMap &assoc){
 		}
 	}
 }
-
-void RunStatus::solve_new_pdu(const frame_raw_t &frame, ActorMACMap &seen, AssocMap &assoc){
-	const uint16_t rt_len = radiotap::get_rt_len(frame);
-	if(!rt_len) return;
-	if(components::radiotap_bad_fcs(frame, rt_len)) return;
-	try {
-		RadioTap rt(frame.data(), frame.size());
-		solve_new_pdu(rt, seen, assoc);
-	} catch(...) {}
-}
-
 static pcap_t *open_scan_pcap(const string &iface, const ActorPtr &scanner){
 	scanner->set_monitor_mode();
 	scanner->set_iface_up();

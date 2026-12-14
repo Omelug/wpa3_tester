@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -17,6 +18,13 @@ constexpr uint8_t CH_6_MIN   =   1; constexpr uint8_t CH_6_MAX   = 233;
 constexpr uint16_t FREQ_2_4_MIN = 2412; constexpr uint16_t FREQ_2_4_MAX = 2484;
 constexpr uint16_t FREQ_5_MIN   = 5180; constexpr uint16_t FREQ_5_MAX   = 5885;
 constexpr uint16_t FREQ_6_MIN   = 5955; constexpr uint16_t FREQ_6_MAX   = 7115;
+// Map frequency (MHz) to WifiBand - IEEE 802.11-2024, Annex E.
+inline std::optional<WifiBand> freq_to_band(const int freq) {
+	if(freq >= FREQ_2_4_MIN && freq <= FREQ_2_4_MAX) return WifiBand::BAND_2_4;
+	if(freq >= FREQ_5_MIN   && freq <= FREQ_5_MAX)   return WifiBand::BAND_5;
+	if(freq >= FREQ_6_MIN   && freq <= FREQ_6_MAX)   return WifiBand::BAND_6;
+	return std::nullopt;
+}
 // Map frequency (MHz) to channel number - IEEE 802.11-2024, Annex E.
 inline int freq_to_channel(const int freq) {
 	if(freq == FREQ_2_4_MAX) return 14;

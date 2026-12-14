@@ -1,0 +1,1 @@
+add_doctest_exe(run_mac_addr_tests SOURCES test_mac_addr.cpp TEST_NAME MacAddrTests)

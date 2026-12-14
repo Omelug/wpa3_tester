@@ -5,6 +5,7 @@
       <w>ANTSIGNAL</w>
       <w>Addrs</w>
       <w>CALLGRAPH</w>
+      <w>DEAUTHFLOOD</w>
       <w>Disassoc</w>
       <w>Dlink</w>
       <w>Exch</w>
@@ -21,6 +22,7 @@
       <w>Pstore</w>
       <w>QUANTENNA</w>
       <w>REISERFS</w>
+      <w>ROOTUSER</w>
       <w>RSNE</w>
       <w>Realtek</w>
       <w>Reasso</w>
@@ -31,6 +33,7 @@
       <w>TESTMODE</w>
       <w>UAPSD</w>
       <w>UUUUUU</w>
+      <w>XXXXXX</w>
       <w>aabbccddee</w>
       <w>acces</w>
       <w>acker</w>
@@ -95,6 +98,7 @@
       <w>dellink</w>
       <w>depmod</w>
       <w>destmac</w>
+      <w>devmac</w>
       <w>dfata</w>
       <w>dhclient</w>
       <w>dirent</w>
@@ -172,6 +176,7 @@
       <w>iwinfo</w>
       <w>iwlwifi</w>
       <w>journalctl</w>
+      <w>jraw</w>
       <w>jsonfilter</w>
       <w>kdlen</w>
       <w>keyack</w>
@@ -255,6 +260,7 @@
       <w>noscan</w>
       <w>noseq</w>
       <w>notitle</w>
+      <w>nowtm</w>
       <w>npos</w>
       <w>nullopt</w>
       <w>numpairs</w>
@@ -271,10 +277,12 @@
       <w>outputpath</w>
       <w>ownmac</w>
       <w>pbac</w>
+      <w>pcaps</w>
       <w>peap</w>
       <w>peermac</w>
       <w>permaddr</w>
       <w>pfds</w>
+      <w>phyname</w>
       <w>pidof</w>
       <w>pidstat</w>
       <w>pipefd</w>
@@ -371,6 +379,7 @@
       <w>usec</w>
       <w>userconf</w>
       <w>vermagic</w>
+      <w>verylongiface</w>
       <w>vline</w>
       <w>vprintf</w>
       <w>vuln</w>

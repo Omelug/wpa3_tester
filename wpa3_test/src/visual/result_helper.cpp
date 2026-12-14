@@ -226,8 +226,7 @@ described_bool get_ap_disconnected(const RunStatus &rs, const string &client_mac
 			ap_disconnected += {!get_time_logs(rs, "ap", "AP-STA-DISCONNECTED", window).empty(), "hostapd"};
 		}
 		if(program_str == "openwrt"){
-			const Tins::HWAddress<6> mac(client_mac);
-			ap_disconnected += {openwrt::sta_disconnected_from_openwrt_log(ap_log, mac, window), "openwrt log"};
+			ap_disconnected += {openwrt::sta_disconnected_from_openwrt_log(ap_log, client_mac, window), "openwrt log"};
 		}
 	}
 	return ap_disconnected;

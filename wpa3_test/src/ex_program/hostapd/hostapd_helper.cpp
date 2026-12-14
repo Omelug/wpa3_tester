@@ -17,7 +17,6 @@ namespace wpa3_tester::hostapd{
 using namespace std;
 using namespace filesystem;
 using namespace wpa3_tester;
-using namespace Tins;
 
 namespace{
 struct RepoConfig{
@@ -383,7 +382,7 @@ string get_channel(const nlohmann::json &program_config, const string &config_pa
 }
 
 //TODO test
-static optional<HWAddress<6>> extract_mac_from_line(const string &line) {
+static optional<MacAddr> extract_mac_from_line(const string &line) {
 	// "STA", "from", "WPA: <MAC>", "dest=", "A2=" (Supplicant in PTK)
 	static const regex client_mac_re(
 		R"((?:STA|from|dest=|A2=)\s*([0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5})|WPA:\s*([0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5})\s+WPA_PTK)"
@@ -392,7 +391,7 @@ static optional<HWAddress<6>> extract_mac_from_line(const string &line) {
 	smatch m;
 	if (regex_search(line, m, client_mac_re)) {
 		const string mac_str = m[1].matched ? m[1].str() : m[2].str();
-		return HWAddress<6>(mac_str);
+		return MacAddr(mac_str);
 	}
 	return nullopt;
 }
@@ -406,7 +405,7 @@ static vector<string> read_all_lines(const path &p, LineReader read_line, const 
 	return lines;
 }
 
-static optional<HWAddress<6>> nearest_associated_mac(const vector<string> &lines, const size_t idx,
+static optional<MacAddr> nearest_associated_mac(const vector<string> &lines, const size_t idx,
 					   const size_t max_distance = 15){
 	const size_t limit = (idx >= max_distance) ? (idx - max_distance) : 0;
 
@@ -521,10 +520,10 @@ string get_mfp_from_supplicant(const path &conf){
 	return {};
 }
 
-string akm_from_ap_log(const path &log_path, const HWAddress<6> &client_mac, const TimeWindow window){
+string akm_from_ap_log(const path &log_path, const MacAddr &client_mac, const TimeWindow window){
 	const vector<string> lines = read_all_lines(log_path, get_line_before_window, window);
 	string akm_fallback;
-	const bool has_filter = client_mac != HWAddress<6>();
+	const bool has_filter = !client_mac.is_zero();
 
 	// Only computed for lines that actually matched one of the patterns below.
 	const auto mac_ok_at = [&](const size_t i){
@@ -572,10 +571,10 @@ string akm_from_ap_log(const path &log_path, const HWAddress<6> &client_mac, con
 	return akm_fallback;
 }
 
-string mfp_from_ap_log(const path &log_path, const HWAddress<6> &client_mac, const TimeWindow window){
+string mfp_from_ap_log(const path &log_path, const MacAddr &client_mac, const TimeWindow window){
 	const vector<string> lines = read_all_lines(log_path, get_line_before_window, window);
 	string mfp_fallback; // from older MFPC=/MFPR= log lines
-	const bool has_filter = client_mac != HWAddress<6>();
+	const bool has_filter = !client_mac.is_zero();
 
 	const auto mac_ok_at = [&](const size_t i){
 		if(!has_filter) return true;
@@ -609,9 +608,9 @@ string mfp_from_ap_log(const path &log_path, const HWAddress<6> &client_mac, con
 	return mfp_fallback;
 }
 
-string client_akm_from_ap_log(const path &log_path, const HWAddress<6> &client_mac, const TimeWindow window) {
+string client_akm_from_ap_log(const path &log_path, const MacAddr &client_mac, const TimeWindow window) {
 	const vector<string> lines = read_all_lines(log_path, get_line_in_window, window);
-	const bool has_filter = client_mac != HWAddress<6>();
+	const bool has_filter = !client_mac.is_zero();
 
 	for (size_t i = 0; i < lines.size(); ++i) {
 		const string &line = lines[i];
@@ -639,7 +638,7 @@ string client_akm_from_ap_log(const path &log_path, const HWAddress<6> &client_m
 	return {};
 }
 
-string client_scanning_from_ap_log(const path &ap_log, const HWAddress<6> &client_mac, const TimeWindow window){
+string client_scanning_from_ap_log(const path &ap_log, const MacAddr &client_mac, const TimeWindow window){
 	const vector<string> lines = read_all_lines(ap_log, get_line_in_window, window);
 	const string mac_str = client_mac.to_string();
 
@@ -673,9 +672,9 @@ string client_scanning_from_ap_log(const path &ap_log, const HWAddress<6> &clien
 }
 
 string owe_trans_bssid(const string &primary_mac){
-	const auto addr = Tins::HWAddress<6>(primary_mac);
+	const MacAddr addr(primary_mac);
 	return format("{:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x}",
-				addr[0], addr[1], addr[2], addr[3], addr[4], addr[5] ^ 1);
+				addr.bytes[0], addr.bytes[1], addr.bytes[2], addr.bytes[3], addr.bytes[4], addr.bytes[5] ^ 1);
 }
 
 string get_conf_value(const path &cfg, initializer_list<string_view> keys){

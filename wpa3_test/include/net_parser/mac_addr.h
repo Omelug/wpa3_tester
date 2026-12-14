@@ -19,7 +19,7 @@ struct MacAddr {
     explicit MacAddr(const uint8_t *src) {
         std::copy_n(src, len, bytes.begin());
     }
-    explicit MacAddr(const std::string_view  s) {
+    MacAddr(const std::string_view  s) {
         if(s.size() != str_len)
             throw std::invalid_argument("MacAddr: expected \"xx:xx:xx:xx:xx:xx\"");
         auto hex_nibble = [](char c) -> uint8_t {
@@ -45,6 +45,8 @@ struct MacAddr {
     auto operator<=>(const MacAddr &) const = default;
 };
 }
+inline bool operator==(const wpa3_tester::MacAddr &a, std::string_view b) { return a.to_string() == b; }
+inline bool operator==(std::string_view a, const wpa3_tester::MacAddr &b) { return a == b.to_string(); }
 inline std::ostream &operator<<(std::ostream &os, const wpa3_tester::MacAddr &m) {
     return os << m.to_string();
 }

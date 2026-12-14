@@ -11,16 +11,16 @@ using namespace filesystem;
 namespace{
 
 struct AssociatedSta{
-	Tins::HWAddress<6> mac;
+	MacAddr mac;
 	string auth_alg;
 };
 
-optional<Tins::HWAddress<6>> mac_after_tag(const string &line, const string_view tag){
+optional<MacAddr> mac_after_tag(const string &line, const string_view tag){
 	const auto pos = line.find(tag);
 	if(pos == string::npos) return nullopt;
 	const auto start = pos + tag.size();
 	const auto end = line.find_first_of(" \t\n\r", start);
-	try{ return Tins::HWAddress<6>(line.substr(start, end == string::npos ? string::npos : end - start)); }
+	try{ return MacAddr(line.substr(start, end == string::npos ? string::npos : end - start)); }
 	catch(...){ return nullopt; }
 }
 
@@ -126,10 +126,10 @@ string uci_get_option(const path &uci_file, string_view block_type,
 	return {};
 }
 
-string  akm_from_openwrt_log(const path &log_path, const Tins::HWAddress<6> &client_mac, const TimeWindow window){
+string  akm_from_openwrt_log(const path &log_path, const MacAddr &client_mac, const TimeWindow window){
 	ifstream f(log_path);
 	string line;
-	const bool has_filter = client_mac != Tins::HWAddress<6>();
+	const bool has_filter = !client_mac.is_zero();
 	optional<AssociatedSta> last;
 
 	while(get_line_before_window(f, line, window)){
@@ -145,10 +145,10 @@ string  akm_from_openwrt_log(const path &log_path, const Tins::HWAddress<6> &cli
 	return name;
 }
 
-string mfp_from_openwrt_log(const path &log_path, const Tins::HWAddress<6> &client_mac, const TimeWindow window){
+string mfp_from_openwrt_log(const path &log_path, const MacAddr &client_mac, const TimeWindow window){
 	ifstream f(log_path);
 	string line;
-	const bool has_filter = client_mac != Tins::HWAddress<6>();
+	const bool has_filter = !client_mac.is_zero();
 	optional<AssociatedSta> last;
 
 	while(get_line_before_window(f, line, window)){
@@ -170,10 +170,10 @@ described_bool pbac_from_uci(const path &uci_conf, const string_view radio) {
 	return result;
 }
 
-bool sta_disconnected_from_openwrt_log(const path &log_path, const Tins::HWAddress<6> &client_mac, const TimeWindow window){
+bool sta_disconnected_from_openwrt_log(const path &log_path, const MacAddr &client_mac, const TimeWindow window){
 	ifstream f(log_path);
 	string line;
-	const bool has_filter = client_mac != Tins::HWAddress<6>();
+	const bool has_filter = !client_mac.is_zero();
 	while(get_line_in_window(f, line, window)){
 		const auto mac = mac_after_tag(line, "AP-STA-DISCONNECTED ");
 		if(!mac) continue;

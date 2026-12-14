@@ -1,5 +1,7 @@
 #include "attacks/enterprise/eap_helper.h"
 #include <chrono>
+#include <map>
+#include <span>
 #include <tins/llc.h>
 #include <tins/rawpdu.h>
 #include "attacks/components/sniffer_helper.h"
@@ -13,6 +15,38 @@ using namespace std;
 using namespace chrono;
 using namespace Tins;
 using namespace wpa3_tester::eap;
+string extract_identity(span<const uint8_t> payload) {
+	// RFC 3748 Sec.5.1: Type-Data starts at EAP_HDR_SIZE+1 (after code+id+len+type)
+	constexpr size_t TYPE_DATA_OFF = EAP_HDR_SIZE + 1;
+	if(payload.size() < TYPE_DATA_OFF) return "Empty";
+	const uint16_t eap_len = (static_cast<uint16_t>(payload[2]) << 8) | payload[3];
+	if(eap_len <= TYPE_DATA_OFF || eap_len > payload.size()) return "Empty";
+	return { reinterpret_cast<const char *>(payload.data() + TYPE_DATA_OFF),
+		static_cast<size_t>(eap_len - TYPE_DATA_OFF) };
+}
+EAP_Info parse_eap_frame(span<const uint8_t> payload) {
+	// RFC 3748 Sec.4: Code(1) + ID(1) + Length(2) [+ Type(1) + Type-Data] for Req/Resp
+	// RFC 3748 Sec.4.2-4.3: Success/Failure = Code + ID + Length only (4 bytes, no Type)
+	EAP_Info info;
+	if(payload.size() < EAP_HDR_SIZE) return info;
+	info.code = payload[0];
+	if(info.code == CODE_SUCCESS || info.code == CODE_FAILURE) return info;
+	if(payload.size() < EAP_HDR_SIZE + 1) return info;
+	const auto type = static_cast<EapType>(payload[EAP_HDR_SIZE]);
+	info.type_code = static_cast<uint8_t>(type);
+	if(type == TYPE_IDENTITY) {
+		info.identity = extract_identity(payload);
+	} else if(const auto it = eap_type_names.find(type); it != eap_type_names.end()) {
+		info.method = string(it->second);
+	} else {
+		info.method = "Unknown-" + std::to_string(static_cast<uint8_t>(type));
+	}
+	// RFC 3748 Sec.5.7: Expanded = Type(1)+Vendor-Id(3)+Vendor-Type(4) = 8 bytes after EAP header
+	if(type == TYPE_EXPANDED && payload.size() >= EAP_HDR_SIZE + 8) {
+		info.method = "Expanded-Method (Vendor: " + std::to_string(payload[EAP_HDR_SIZE + 1]) + ")";
+	}
+	return info;
+}
 // EAP-pwd https://datatracker.ietf.org/doc/html/rfc5931
 // EAPOL byte layout (after SNAP has been stripped):
 //   [0]   EAPOL version

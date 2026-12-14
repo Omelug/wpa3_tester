@@ -2,28 +2,18 @@
 #include <map>
 #include <set>
 #include <sys/poll.h>
-#include <tins/rawpdu.h>
-
 #include "attacks/components/sniffer_helper.h"
-#include "attacks/enterprise/eap_defs.h"
+#include "attacks/enterprise/eap_helper.h"
 #include "logger/log.h"
-
+#include "net_parser/dot11_defs.h"
+#include "net_parser/mac_addr.h"
+#include "net_parser/radiotap_defs.h"
 namespace wpa3_tester::scan {
 using namespace std;
 using namespace chrono;
-using namespace Tins;
-
-using namespace wpa3_tester::eap;
-
-struct EAP_Info {
-	uint8_t code = 0;
-	optional<string> identity;
-	optional<string> method;
-	uint8_t type_code = 0;
-};
-
+using namespace eap;
+using namespace eap_helper;
 enum class AuthStatus { UNKNOWN, IN_PROGRESS, SUCCESS, FAILED };
-
 struct EAP_Session {
 	set<string> identities;
 	set<string> methods;
@@ -31,81 +21,41 @@ struct EAP_Session {
 	uint8_t last_type_code = 0;
 	steady_clock::time_point last_seen;
 };
-
-string extract_identity(const vector<uint8_t> &payload) {
-	if(payload.size() <= 5) return "Empty"; // (Code, ID, LenH, LenL, Type, [Data...])
-	return { payload.begin() + 5, payload.end() };
-}
-
-EAP_Info parse_eap_frame(const RawPDU &raw) {
-	const auto &payload = raw.payload();
-	EAP_Info info;
-
-	if(payload.size() < 5) return info;
-
-	info.code = payload[0];
-
-	// Success/Failure has no other info
-	if(info.code == CODE_SUCCESS || info.code == CODE_FAILURE) { return info; }
-
-	const uint8_t type = payload[4];
-	info.type_code = type;
-
-	static const map<uint8_t, string> method_names = {
-		{ TYPE_MD5, "EAP-MD5" },
-		{ TYPE_GTC, "EAP-GTC" },
-		{ TYPE_TLS, "EAP-TLS" },
-		{ TYPE_LEAP, "EAP-LEAP" },
-		{ TYPE_SIM, "EAP-SIM" },
-		{ TYPE_TTLS, "EAP-TTLS" },
-		{ TYPE_AKA, "EAP-AKA" },
-		{ TYPE_PEAP, "EAP-PEAP" },
-		{ TYPE_MSCHAPV2, "EAP-MSCHAPv2" },
-		{ TYPE_POTP, "EAP-POTP" },
-		{ TYPE_FAST, "EAP-FAST" },
-		{ TYPE_EKE, "EAP-EKE" },
-		{ TYPE_TEAP, "EAP-TEAP" },
-		{ TYPE_AKA_PRIME, "EAP-AKA-PRIME" },
-		{ TYPE_PWD, "EAP-PWD" },
-		{ TYPE_EXPANDED, "Expanded-Type" },
-	};
-
-	if(type == TYPE_IDENTITY) {
-		info.identity = extract_identity(payload);
-	} else if(const auto it = method_names.find(type); it != method_names.end()) {
-		info.method = it->second;
-	} else {
-		info.method = "Unknown-" + std::to_string(type);
-	}
-
-	if(type == TYPE_EXPANDED && payload.size() >= 12) {
-		// bytes 5-7: Vendor-Id
-		// bytes 8-11: Vendor-Type
-		info.method = "Expanded-Method (Vendor: " + std::to_string(payload[5]) + ")";
-	}
-	return info;
-}
-
-static optional<monostate> handle_eap_pdu(
-	PDU &pdu, const HWAddress<6> &target_ap_mac, map<HWAddress<6>, EAP_Session> &sessions) {
-	const auto *dot11_data = pdu.find_pdu<Dot11Data>();
-	const auto *raw = pdu.find_pdu<RawPDU>();
-	if(!dot11_data || !raw) return nullopt;
-
-	const HWAddress<6> client_mac = (dot11_data->addr1() == target_ap_mac) ? dot11_data->addr2() : dot11_data->addr1();
-
-	const auto [code, identity, method, type_code] = parse_eap_frame(*raw);
-
+static optional<monostate> handle_eap_frame(
+	const frame_raw_t &frame, const MacAddr &ap_mac, map<MacAddr, EAP_Session> &sessions) {
+	const uint16_t rt_len = radiotap::get_rt_len(frame);
+	if(!rt_len) return nullopt;
+	if(frame.size() < rt_len + sizeof(dot11::MgmtHdr)) return nullopt;
+	const auto *hdr = reinterpret_cast<const dot11::MgmtHdr *>(frame.data() + rt_len);
+	if(hdr->type() != dot11::TYPE_DATA) return nullopt;
+	const uint8_t sub = hdr->subtype();
+	if(sub == dot11::DATA_NULL || sub == dot11::CF_ACK || sub == dot11::CF_POLL ||
+	   sub == dot11::CF_ACK_POLL || sub == dot11::QOS_NULL) return nullopt;
+	const bool qos       = hdr->subtype() >= dot11::QOS_DATA;
+	const bool four_addr = hdr->is_set(dot11::FC1_TO_DS) && hdr->is_set(dot11::FC1_FROM_DS);
+	const size_t hdr_size = sizeof(dot11::MgmtHdr) + (four_addr ? MacAddr::len : 0) + (qos ? 2 : 0);
+	// RFC 3748 Sec.4: minimum EAP frame = EAP_HDR_SIZE bytes (Success/Failure)
+	if(frame.size() < rt_len + hdr_size + LLC_SNAP_SIZE + EAPOL_HDR_SIZE + EAP_HDR_SIZE) return nullopt;
+	const uint8_t *llc = frame.data() + rt_len + hdr_size;
+	if(llc[0] != LLC_SNAP_DSAP || llc[1] != LLC_SNAP_DSAP || llc[2] != LLC_SNAP_CTRL) return nullopt;
+	if(llc[SNAP_ETYPE_OFF] != ETHERTYPE_EAPOL_HI || llc[SNAP_ETYPE_OFF + 1] != ETHERTYPE_EAPOL_LO) return nullopt;
+	const uint8_t *eapol = llc + LLC_SNAP_SIZE;
+	if(eapol[EAPOL_TYPE_OFF] != EAPOL_EAP) return nullopt;
+	const uint8_t *eap_start = eapol + EAPOL_HDR_SIZE;
+	const size_t available = frame.size() - (rt_len + hdr_size + LLC_SNAP_SIZE + EAPOL_HDR_SIZE);
+	// cap at EAPOL body-length field to exclude FCS appended by some adapters
+	const uint16_t eapol_body_len = (static_cast<uint16_t>(eapol[EAPOL_LEN_OFF]) << 8) | eapol[EAPOL_LEN_OFF + 1];
+	const size_t eap_len = min(static_cast<size_t>(eapol_body_len), available);
+	const MacAddr mac1(hdr->addr1), mac2(hdr->addr2);
+	const MacAddr client_mac = (mac1 == ap_mac) ? mac2 : mac1;
+	const auto [code, identity, method, type_code] = parse_eap_frame({ eap_start, eap_len });
 	auto &session = sessions[client_mac];
 	session.last_seen = steady_clock::now();
 	session.last_type_code = type_code;
-
 	if(identity && session.identities.insert(*identity).second)
 		log(LogLevel::INFO, "[*] New Identity for {}: {}", client_mac, *identity);
-
 	if(method && session.methods.insert(*method).second)
 		log(LogLevel::INFO, "[+] New Method for {}: {}", client_mac, *method);
-
 	switch(code) {
 	case CODE_REQUEST:
 	case CODE_RESPONSE:
@@ -125,13 +75,15 @@ static optional<monostate> handle_eap_pdu(
 		break;
 	default: throw run_err("Unknown EAP code: " + std::to_string(code));
 	}
-
 	return nullopt; // until timeout
 }
-
 void active_eap_identity_scan(const string &iface, const string &target_ap_mac, const int timeout_sec) {
-	map<HWAddress<6>, EAP_Session> sessions;
-	components::poll_sniffer_pdu<monostate>(
-		[&](PDU &pdu) { return handle_eap_pdu(pdu, target_ap_mac, sessions); }, iface, "", seconds(timeout_sec));
+	map<MacAddr, EAP_Session> sessions;
+	const MacAddr ap_mac(target_ap_mac);
+	components::poll_sniffer<monostate>(nullptr, seconds(timeout_sec),
+		[&](const frame_raw_t &frame) -> optional<monostate> {
+			return handle_eap_frame(frame, ap_mac, sessions);
+		},
+		iface, "");
 }
 }

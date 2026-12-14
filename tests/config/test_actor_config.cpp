@@ -584,3 +584,20 @@ TEST_CASE("ActorPtr::to_json - empty filter produces empty selection") {
 	REQUIRE(j.contains("selection"));
 	CHECK(j["selection"].empty());
 }
+
+TEST_CASE("Actor_config::get_iface_name") {
+	Actor_config actor;
+	actor.set(SK::iface, "wlan0");
+	SUBCASE("get_ap_iface") { CHECK_EQ(actor.get_ap_iface(), "ap_wlan0"); }
+	SUBCASE("get_mon_iface") { CHECK_EQ(actor.get_mon_iface(), "mon_wlan0"); }
+	SUBCASE("custom prefix and suffix") { CHECK_EQ(actor.get_iface_name("hwsim_", "1"), "hwsim_wlan01"); }
+	SUBCASE("truncates to IFNAMSIZ-1") {
+		actor.set(SK::iface, "verylongiface00");   // 15 chars; with "ap_" = 18 > 15
+		const auto result = actor.get_ap_iface();
+		CHECK_EQ(result.size(), IFNAMSIZ - 1);
+		CHECK_EQ(result, "ap_verylongiface");
+	}
+	SUBCASE("prefix too long throws") {
+		CHECK_THROWS_AS(actor.get_iface_name(std::string(IFNAMSIZ, 'x')), config_err);
+	}
+}

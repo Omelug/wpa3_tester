@@ -28,12 +28,14 @@ void RunStatus::solve_new_pdu(PDU &pdu, ActorMACMap &seen, AssocMap &assoc){
 	}
 
 	const auto add_conn = [&](const HWAddress<6> &sta, const HWAddress<6> &ap, const string &reason){
-		if(assoc.contains(sta)) return;
-		log(LogLevel::DEBUG, "Connection: {} -> AP {} ({})", sta, ap, reason);
-		assoc[sta] = ap;
+		const MacAddr sta_mac(sta.to_string()), ap_mac(ap.to_string());
+		if(assoc.contains(sta_mac)) return;
+		log(LogLevel::DEBUG, "Connection: {} -> AP {} ({})", sta_mac, ap_mac, reason);
+		assoc[sta_mac] = ap_mac;
 	};
 
-	const auto add_entity = [&](const HWAddress<6> &mac, const bool is_ap, const string &ssid = ""){
+	const auto add_entity = [&](const HWAddress<6> &hw, const bool is_ap, const string &ssid = ""){
+		const MacAddr mac(hw.to_string());
 		if(mac.is_multicast() || mac.is_broadcast()) return;
 		ActorPtr actor;
 		const bool is_new = !seen.contains(mac);
@@ -73,8 +75,9 @@ void RunStatus::solve_new_pdu(PDU &pdu, ActorMACMap &seen, AssocMap &assoc){
 	} else if (const auto *mgmt = pdu.find_pdu<Dot11ManagementFrame>()) {
 		if (mgmt->subtype() == Dot11::ManagementSubtypes::ASSOC_REQ ||
 			mgmt->subtype() == Dot11::ManagementSubtypes::REASSOC_REQ) {
-			const HWAddress<6> sta_mac = mgmt->addr2();
-			if (sta_mac.is_unicast()) {
+			const HWAddress<6> sta_hw = mgmt->addr2();
+			const MacAddr sta_mac(sta_hw.to_string());
+			if (sta_hw.is_unicast()) {
 				if (!seen.contains(sta_mac))
 					seen.emplace(
 						sta_mac,
@@ -86,7 +89,7 @@ void RunStatus::solve_new_pdu(PDU &pdu, ActorMACMap &seen, AssocMap &assoc){
 				}
 				const HWAddress<6> ap_bssid = mgmt->addr1();
 				if (ap_bssid.is_unicast()) {
-					add_conn(sta_mac, ap_bssid, mgmt->subtype() == Dot11::ManagementSubtypes::ASSOC_REQ ? "assoc-req" : "reassoc-req");
+					add_conn(sta_hw, ap_bssid, mgmt->subtype() == Dot11::ManagementSubtypes::ASSOC_REQ ? "assoc-req" : "reassoc-req");
 				}
 			}
 		}
@@ -177,7 +180,7 @@ vector<EntityInfo> RunStatus::list_external_entities(const string &iface, const 
 	vector<EntityInfo> result;
 	result.reserve(seen.size());
 	for(const auto &[mac, actor]: seen){
-		const HWAddress<6> peer = assoc.contains(mac) ? assoc.at(mac) : HWAddress<6>{};
+		const MacAddr peer = assoc.contains(mac) ? assoc.at(mac) : MacAddr{};
 		result.emplace_back(actor, make_pair(mac, peer));
 	}
 	return result;
@@ -237,7 +240,7 @@ vector<ActorPtr> RunStatus::external_bb_options(
 
 bool RunStatus::process_single_pdu(
 	const frame_raw_t &frame,
-	ActorMACMap &seen, AssocMap &assoc, set<HWAddress<6>> &reported,
+	ActorMACMap &seen, AssocMap &assoc, set<MacAddr> &reported,
 	const ActorMap &actors, const vector<pair<string,string>> &conn_conds,
 	const std::vector<std::string> &disabled_tests_hash_filler
 ) {
@@ -272,8 +275,8 @@ bool RunStatus::process_single_pdu(
 				// both (STA and AP) have to be scanned
 				if (!assignment.contains(sta_name) || !assignment.contains(ap_name)) return false;
 
-				const HWAddress<6> sta_mac(assignment.at(sta_name)->get(SK::mac));
-				const HWAddress<6> ap_mac(assignment.at(ap_name)->get(SK::mac));
+				const MacAddr sta_mac(assignment.at(sta_name)->get(SK::mac));
+				const MacAddr ap_mac(assignment.at(ap_name)->get(SK::mac));
 
 				// STA not connected or not connected to AP
 				if (!assoc.contains(sta_mac) || assoc.at(sta_mac) != ap_mac)  return false;
@@ -301,7 +304,7 @@ vector<ActorPtr> RunStatus::scan_until_match(const string &iface, const vector<u
 
 	ActorMACMap seen;
 	AssocMap assoc;
-	set<HWAddress<6>> reported;
+	set<MacAddr> reported;
 	const auto on_frame = [&](const frame_raw_t &frame) -> optional<bool> {
 		return process_single_pdu(frame, seen, assoc, reported, actors, conn_conds, disabled_tests_hash_filler) ? optional{true} : nullopt;
 	};

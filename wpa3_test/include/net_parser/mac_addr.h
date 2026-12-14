@@ -50,3 +50,14 @@ struct std::formatter<wpa3_tester::MacAddr>: formatter<string> {
 		return formatter<string>::format(m.to_string(), ctx);
 	}
 };
+
+template<>
+struct std::hash<wpa3_tester::MacAddr> {
+	size_t operator()(const wpa3_tester::MacAddr &m) const noexcept {
+		// pack 6 bytes into uint64_t, hash the whole value at once
+		uint64_t v = 0;
+		for(size_t i = 0; i < wpa3_tester::MacAddr::len; ++i)
+			v = (v << 8) | m.bytes[i];
+		return std::hash<uint64_t>{}(v);
+	}
+};

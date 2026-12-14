@@ -12,21 +12,10 @@
 #include "RunSuiteStatus.h"
 #include "Run_Config.h"
 #include "logger/log.h"
+#include "net_parser/mac_addr.h"
 #include "observer/graph/graph_elements.h"
 #include "system/ProcessManager.h"
 #include "system/utils.h"
-
-// hash for ActorMACMap
-template<>
-struct std::hash<Tins::HWAddress<6>> {
-	size_t operator()(const Tins::HWAddress<6> &addr) const noexcept {
-		size_t result = 0;
-		for(const uint8_t byte: addr) {
-			result ^= std::hash<uint8_t>{}(byte) + 0x9e3779b9 + (result << 6) + (result >> 2);
-		}
-		return result;
-	}
-};
 
 namespace wpa3_tester {
 enum CONFIG_TYPE { TEST, TEST_SUITE };
@@ -50,10 +39,9 @@ class ExternalConn;
 class GraphElements;
 
 using ActorMap = std::unordered_map<std::string, ActorPtr>;
-using ActorMACMap = std::unordered_map<Tins::HWAddress<6>, ActorPtr>;
-using AssocMap = std::unordered_map<Tins::HWAddress<6>, Tins::HWAddress<6>>; // STA -> AP BSSID
-using EntityInfo =
-	std::pair<ActorPtr, std::pair<Tins::HWAddress<6>, Tins::HWAddress<6>>>; // (actor, (own_mac, peer_mac))
+using ActorMACMap = std::unordered_map<MacAddr, ActorPtr>;
+using AssocMap = std::unordered_map<MacAddr, MacAddr>; // STA -> AP BSSID
+using EntityInfo = std::pair<ActorPtr, std::pair<MacAddr, MacAddr>>; // (actor, (own_mac, peer_mac))
 using ObserverMap = std::unordered_map<std::string, observer::ObserverPtr>;
 
 typedef std::string actor_name_t;
@@ -152,7 +140,7 @@ protected: // external BB
 	std::vector<ActorPtr> external_bb_options(
 		const ActorMap &ex_bb_actors = {}, const std::vector<std::string> &disabled_tests_hash_filler = {});
 	static bool process_single_pdu(const frame_raw_t &frame, ActorMACMap &seen, AssocMap &assoc,
-		std::set<Tins::HWAddress<6>> &reported, const ActorMap &actors,
+		std::set<MacAddr> &reported, const ActorMap &actors,
 		const std::vector<std::pair<std::string, std::string>> &conn_conds,
 		const std::vector<std::string> &disabled_tests_hash_filler = {});
 	static std::vector<ActorPtr> scan_until_match(const std::string &iface, const std::vector<uint8_t> &channels,

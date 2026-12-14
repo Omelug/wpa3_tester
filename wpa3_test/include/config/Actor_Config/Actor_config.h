@@ -5,9 +5,9 @@
 #include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <string>
-#include <tins/tins.h>
 #include "actor_keys.h"
 #include "logger/log.h"
+#include "net_parser/mac_addr.h"
 #include "system/hw_info.h"
 #include "system/wifi_channel.h"
 namespace wpa3_tester {
@@ -46,7 +46,7 @@ public:
 			}
 		}
 	};
-	void set(const MacSK key, const Tins::HWAddress<6> &addr) { set(key.key, addr.to_string()); }
+	void set(const MacSK key, const MacAddr &addr) { set(key.key, addr.to_string()); }
 	std::shared_ptr<ExternalConn> conn;
 	[[nodiscard]] std::optional<std::string> &operator[](SK key);
 	[[nodiscard]] const std::optional<std::string> &operator[](SK key) const;
@@ -86,7 +86,7 @@ public:
 	virtual void set_iface_up() const;
 	virtual void up_sniff_iface() const;
 	virtual void set_managed_mode() const;
-	virtual void set_mac_address(const Tins::HWAddress<6> &mac);
+	virtual void set_mac_address(const MacAddr &mac);
 	virtual void set_monitor_mode(bool add_flags) const;
 	void set_monitor_mode() const { set_monitor_mode(true); }
 	void set_wifi_type(nl80211_iftype type, const std::vector<std::string> &monitor_flags = {}) const;

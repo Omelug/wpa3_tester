@@ -4,17 +4,17 @@
 #include <cstdint>
 #include <map>
 #include <string_view>
+#include "net_parser/mac_addr.h"
 // IEEE Std 802.11-2024, Section 9.3.3.2, Table 9-1
 // "Valid type and subtype combinations"
 namespace wpa3_tester::dot11 {
 // MAC frame header - IEEE 802.11-2024, Section 9.3.3.3, Figure 9-128
-constexpr size_t MAC_ADDRESS_SIZE = 6;
 struct MgmtHdr {
 	uint16_t fc;
 	uint16_t duration;
-	uint8_t  addr1[MAC_ADDRESS_SIZE];
-	uint8_t  addr2[MAC_ADDRESS_SIZE];
-	uint8_t  addr3[MAC_ADDRESS_SIZE];
+	uint8_t  addr1[MacAddr::len];
+	uint8_t  addr2[MacAddr::len];
+	uint8_t  addr3[MacAddr::len];
 	uint16_t seq_ctl;
 };
 static_assert(sizeof(MgmtHdr) == 24);
@@ -258,7 +258,7 @@ using AID            = uint16_t; // 9.4.1.8  - association identifier
 // Management frame fixed-field sizes (bytes before first IE) - IEEE 802.11-2024, Section 9.3.3
 constexpr size_t ASSOC_REQ_FIXED   = sizeof(CapInfo) + sizeof(ListenInterval);
 constexpr size_t ASSOC_RESP_FIXED  = sizeof(CapInfo) + sizeof(Status) + sizeof(AID);
-constexpr size_t REASSOC_REQ_FIXED = sizeof(CapInfo) + sizeof(ListenInterval) + MAC_ADDRESS_SIZE;
+constexpr size_t REASSOC_REQ_FIXED = sizeof(CapInfo) + sizeof(ListenInterval) + MacAddr::len;
 constexpr size_t BEACON_FIXED      = sizeof(Timestamp) + sizeof(BeaconInterval) + sizeof(CapInfo);
 // RSN AKM suite selectors - IEEE 802.11-2024, Section 9.4.2.23.3, Table 9-190 (OUI 00-0F-AC)
 // NOTE: incomplete, only values used in this project

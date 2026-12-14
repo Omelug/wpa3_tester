@@ -38,7 +38,7 @@ public:
 	NetworkConfig netconfig;
 	std::unique_ptr<Tins::Dot11Beacon> beacon;
 	std::unique_ptr<Tins::Dot11ProbeResponse> probe_resp;
-	using DisasEntry = std::pair<std::chrono::steady_clock::time_point, Tins::HWAddress<6>>;
+	using DisasEntry = std::pair<std::chrono::steady_clock::time_point, MacAddr>;
 	std::vector<DisasEntry> disas_queue;
 	// move to private and add exists_client ?
 	ClientState client_state;

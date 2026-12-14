@@ -149,14 +149,14 @@ Dot11Beacon append_csa(const Dot11Beacon &beacon, const Channel &new_channel, co
 	return copy;
 }
 void start_ap(RunStatus &rs, const string &ap_iface, const ActorPtr &base_actor, const Channel &channel,
-	const Dot11Beacon &beacon, optional<HWAddress<6>> mac, int interval, int dtim_period) {
+	const Dot11Beacon &beacon, optional<MacAddr> mac, int interval, int dtim_period) {
 	// in order of priority: provided ssid, ssid from beacon, or default
 	const auto *ssid_ie = beacon.search_option(Dot11ManagementFrame::SSID);
 	if(!ssid_ie || ssid_ie->data_size() <= 0) throw run_err("invalid beacon for start ap");
 	auto ap_ssid = string(reinterpret_cast<const char *>(ssid_ie->data_ptr()), ssid_ie->data_size());
 	const optional<string> &netns = base_actor[SK::netns];
 	// split beacon into head (before TIM) and tail (after TIM)
-	const auto bssid = mac.has_value() ? HWAddress(*mac) : beacon.addr2();
+	const auto bssid = mac.has_value() ? tins_mac(*mac) : beacon.addr2();
 	Dot11Beacon head(beacon.addr1(), bssid);
 	head.addr3(bssid);
 	head.interval(beacon.interval());
@@ -227,7 +227,7 @@ void start_ap(RunStatus &rs, const string &ap_iface, const ActorPtr &base_actor,
 	//hw_capabilities::run_cmd({"iw", "dev", ap_iface, "set", "power_save", "off"}, netns); //TODO disable for test ?
 }
 void start_ap_hostapd(RunStatus &rs, const string &ap_iface, const ActorPtr &base_actor, const Channel &channel,
-	optional<HWAddress<6>> bssid) {
+	optional<MacAddr> bssid) {
 	if(ap_iface.size() >= IFNAMSIZ)
 		throw std::runtime_error("start_ap_hostapd: iface name '" + ap_iface + "' is " +
 			std::to_string(ap_iface.size()) + " chars, exceeds IFNAMSIZ-1=" + std::to_string(IFNAMSIZ - 1));
@@ -264,7 +264,7 @@ void stop_ap(const string &iface, const optional<string> &netns) {
 	log(LogLevel::INFO, "Stopping AP: iw dev {} del", iface);
 	hw_capabilities::run_cmd({ "iw", "dev", iface, "del" }, netns, RunPrint::PRINT);
 }
-bool setup_ack_iface(RunStatus &rs, const ActorPtr &actor, const HWAddress<6> &mac, const Channel &channel,
+bool setup_ack_iface(RunStatus &rs, const ActorPtr &actor, const MacAddr &mac, const Channel &channel,
 	const bool prefer_active, const string &ap_iface, const Dot11Beacon &beacon) {
 	if(prefer_active) {
 		if(const auto needs_active = TwoIfaceActive::find_cache_needs_active(actor)) {
@@ -436,12 +436,12 @@ void strip_power_mgmt_caps(frame_raw_t &raw) {
 		i += dot11::IE_HDR_SIZE + ie_len;
 	}
 }
-void rewrite_bssid_in_frame(frame_raw_t &raw, const HWAddress<6> &bssid) {
+void rewrite_bssid_in_frame(frame_raw_t &raw, const MacAddr &bssid) {
 	const uint16_t rt_len = radiotap::get_rt_len(raw);
 	const size_t hdr =
 		(rt_len >= radiotap::RT_HDR_SIZE && raw.size() >= rt_len && raw[0] == radiotap::VERSION) ? rt_len : 0;
 	if(hdr + offsetof(dot11::MgmtHdr, seq_ctl) > raw.size()) return;
-	ranges::copy(bssid, raw.begin() + static_cast<ptrdiff_t>(hdr + offsetof(dot11::MgmtHdr, addr2)));
-	ranges::copy(bssid, raw.begin() + static_cast<ptrdiff_t>(hdr + offsetof(dot11::MgmtHdr, addr3)));
+	ranges::copy(bssid.bytes, raw.begin() + static_cast<ptrdiff_t>(hdr + offsetof(dot11::MgmtHdr, addr2)));
+	ranges::copy(bssid.bytes, raw.begin() + static_cast<ptrdiff_t>(hdr + offsetof(dot11::MgmtHdr, addr3)));
 }
 }

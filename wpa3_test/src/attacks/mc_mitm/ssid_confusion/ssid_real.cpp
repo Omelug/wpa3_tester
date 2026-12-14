@@ -111,7 +111,7 @@ void SsidConfusion::handle_rx_real_chan(const std::unique_ptr<PDU> &pdu, const f
 			auto relayed = ensure_radiotap(raw);
 			const size_t rt_len = radiotap::get_rt_len(relayed);
 			if(relayed.size() >= rt_len + offsetof(dot11::MgmtHdr, addr2))
-				ranges::copy(HWAddress<6>(sta.get(SK::mac)), relayed.begin() + static_cast<ptrdiff_t>(rt_len + offsetof(dot11::MgmtHdr, addr1)));
+				ranges::copy(MacAddr(sta.get(SK::mac)).bytes, relayed.begin() + static_cast<ptrdiff_t>(rt_len + offsetof(dot11::MgmtHdr, addr1)));
 			rewrite_bssid_in_frame(relayed, rogue_ap.get(SK::mac));
 			send_to_rogue(relayed);
 			display_traffic(*dot11, "Real channel", "-- Auth relay to client");

@@ -7,10 +7,16 @@
 #include "config/RunStatus.h"
 #include "net_parser/dot11_defs.h"
 #include "net_parser/eap_defs.h"
+#include "net_parser/mac_addr.h"
 #include "system/wifi_channel.h"
 namespace wpa3_tester {
 using eap::EapolMsg;
 using eap::eapol_msg_labels;
+// ponytail: bridge helpers until Tins is fully removed
+inline MacAddr from_tins(const Tins::HWAddress<6> &hw) { return MacAddr(hw.begin()); }
+inline Tins::HWAddress<6> tins_mac(const MacAddr &m) { return Tins::HWAddress<6>(m.bytes.data()); }
+inline bool operator==(const MacAddr &m, const Tins::HWAddress<6> &h) { return m == from_tins(h); }
+inline bool operator==(const Tins::HWAddress<6> &h, const MacAddr &m) { return from_tins(h) == m; }
 int get_channel(const std::string &iface);
 int chan2freq(Channel ch);
 std::string get_ssid(const Tins::Dot11Beacon &beacon);
@@ -34,16 +40,16 @@ Tins::Dot11Beacon append_csa(const Tins::Dot11Beacon &beacon, const Channel &new
 // EAPOL helpers
 uint64_t get_eapol_replay_num(const Tins::Dot11Data &frame);
 void start_ap(RunStatus &rs, const std::string &ap_iface, const ActorPtr &base_actor, const Channel &channel,
-	const Tins::Dot11Beacon &beacon, std::optional<Tins::HWAddress<6>> mac = std::nullopt, int interval = 100,
+	const Tins::Dot11Beacon &beacon, std::optional<MacAddr> mac = std::nullopt, int interval = 100,
 	int dtim_period = 1);
 void start_ap_hostapd(RunStatus &rs, const std::string &ap_iface, const ActorPtr &base_actor, const Channel &channel,
-	std::optional<Tins::HWAddress<6>> bssid = std::nullopt);
+	std::optional<MacAddr> bssid = std::nullopt);
 void stop_ap(const std::string &iface, const std::optional<std::string> &netns);
-void set_station_authorized(const std::string &ap_iface, const Tins::HWAddress<6> &mac, const std::optional<std::string> &netns);
-void add_station_authorized(const std::string &ap_iface, const Tins::HWAddress<6> &mac, const std::optional<std::string> &netns);
+void set_station_authorized(const std::string &ap_iface, const MacAddr &mac, const std::optional<std::string> &netns);
+void add_station_authorized(const std::string &ap_iface, const MacAddr &mac, const std::optional<std::string> &netns);
 // Set up hardware ACK mechanism: active monitor if prefer_active + cache allows, else start_ap.
 // Returns true if active monitor was used (no AP VIF created).
-bool setup_ack_iface(RunStatus &rs, const ActorPtr &actor, const Tins::HWAddress<6> &mac,
+bool setup_ack_iface(RunStatus &rs, const ActorPtr &actor, const MacAddr &mac,
 	const Channel &channel, bool prefer_active,
 	const std::string &ap_iface, const Tins::Dot11Beacon &beacon);
 // clears APSD/U-APSD bits for disabling sleep mode
@@ -69,7 +75,7 @@ void patch_apsd(MgmtFrame &frame) {
 	}
 }
 void rewrite_ssid_in_frame(frame_raw_t &raw, const std::string &new_ssid);
-void rewrite_bssid_in_frame(frame_raw_t &raw, const Tins::HWAddress<6> &bssid);
+void rewrite_bssid_in_frame(frame_raw_t &raw, const MacAddr &bssid);
 void strip_pmkid_from_rsn_ie(frame_raw_t &raw);
 // strip all power-management capabilities from a raw Assoc{Req,Resp}
 // - Capability Info APSD bit, QoS Capability IE, WME Info/Param IE  (U-APSD)

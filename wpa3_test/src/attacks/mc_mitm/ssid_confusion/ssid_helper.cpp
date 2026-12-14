@@ -39,10 +39,10 @@ bool strip_pmkid_kde(frame_raw_t &raw) {
 	return true;
 }
 unique_ptr<Dot11Beacon> SsidConfusion::make_confused_beacon(const Dot11Beacon &real,
-	const HWAddress<6> &rogue_mac, const Channel &rogue_ch,
+	const MacAddr &rogue_mac, const Channel &rogue_ch,
 	const optional<string> &confused_ssid) {
-	auto b = Dot11Beacon(real.addr1(), rogue_mac);
-	b.addr3(rogue_mac);
+	auto b = Dot11Beacon(real.addr1(), tins_mac(rogue_mac));
+	b.addr3(tins_mac(rogue_mac));
 	b.timestamp(real.timestamp());
 	b.interval(real.interval());
 	b.capabilities() = real.capabilities();

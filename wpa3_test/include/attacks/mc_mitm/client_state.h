@@ -1,16 +1,14 @@
 #pragma once
 #include <string>
-#include <tins/tins.h>
 #include "logger/log.h"
+#include "net_parser/mac_addr.h"
 #include "system/utils.h"
 #include "system/wifi_channel.h"
-
 namespace wpa3_tester {
 struct NetworkConfig {
 	Channel real_channel = {};
 	Channel rogue_channel = {};
 };
-
 class ClientState {
 public:
 	enum State {
@@ -32,27 +30,23 @@ public:
 	};
 protected:
 	State state = Unknown;
-	Tins::HWAddress<6> macaddr;
+	MacAddr macaddr;
 	std::optional<std::filesystem::path> log_folder;
 	using time_point = std::chrono::steady_clock::time_point;
 	time_point last_real = std::chrono::steady_clock::now();
 	time_point last_rogue = std::chrono::steady_clock::now();
 public:
 	virtual ~ClientState() = default;
-
-	[[nodiscard]] Tins::HWAddress<6> get_mac() const { return macaddr; } //TODO need if sta-> =get(SK::mac) ?
+	[[nodiscard]] MacAddr get_mac() const { return macaddr; } //TODO need if sta-> =get(SK::mac) ?
 	[[nodiscard]] State get_state() const { return state; }
-
-	explicit ClientState(const Tins::HWAddress<6> &mac, std::optional<std::filesystem::path> log_folder = std::nullopt):
+	explicit ClientState(const MacAddr &mac, std::optional<std::filesystem::path> log_folder = std::nullopt):
 		macaddr(mac),
 		log_folder(std::move(log_folder)) {}
-
-	explicit ClientState(const Tins::HWAddress<6> mac, const State state,
+	explicit ClientState(const MacAddr mac, const State state,
 		const std::optional<std::filesystem::path> &log_folder = std::nullopt):
 		state(state),
 		macaddr(mac),
 		log_folder(log_folder) {}
-
 	void update_state(const State s) {
 		//log(LogLevel::DEBUG, "Client {} moved to state {}", macaddr, state2str(s));
 		if(log_folder) {
@@ -73,9 +67,7 @@ public:
 		}
 		state = s;
 	}
-
 	[[nodiscard]] bool is_state(const State s) const { return this->state == s; }
-
 	static std::string state2str(const State state) {
 		static const std::string names[] = { "Unknown",
 			"Target",

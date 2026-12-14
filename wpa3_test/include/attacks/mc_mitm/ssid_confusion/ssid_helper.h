@@ -11,7 +11,7 @@ class SsidConfusion: public McMitm {
 	int beacon_ms;
 public:
 	static std::unique_ptr<Tins::Dot11Beacon> make_confused_beacon(const Tins::Dot11Beacon &real,
-		const Tins::HWAddress<6> &rogue_mac, const Channel &rogue_ch,
+		const MacAddr &rogue_mac, const Channel &rogue_ch,
 		const std::optional<std::string> &confused_ssid = std::nullopt);
 	SsidConfusion(const ActorPtr &rogue_sta, const ActorPtr &rogue_ap, const ActorPtr &sta, const ActorPtr &ap,
 		const std::optional<std::filesystem::path> &run_folder, const std::string & confused_ssid, const int beacon_ms):

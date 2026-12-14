@@ -194,7 +194,7 @@ void AmsduAttack::inject_amsdu_26144() {
     const auto ap_mac = HWAddress<6>(ap.get(SK::mac));
     const auto client_mac = client_state.get_mac();
     // Dot11QoSData: client -> AP (toDS=1, fromDS=0)
-    Dot11QoSData frame(ap_mac, client_mac);
+    Dot11QoSData frame(ap_mac, tins_mac(client_mac));
     frame.addr3(ap_mac);
     frame.to_ds(1);
     frame.from_ds(0);

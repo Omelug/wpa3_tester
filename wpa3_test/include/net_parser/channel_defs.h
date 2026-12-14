@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include "system/wifi_channel.h"
 // IEEE 802.11-2024 channel utilities shared between CSA and other components.
 namespace wpa3_tester::dot11 {
@@ -66,10 +67,25 @@ inline uint8_t vht_center_ch(const uint8_t ch) {
 inline uint8_t get_operating_class(const Channel &ch) {
 	if(ch.band == WifiBand::BAND_2_4) return 81;
 	const uint8_t n = ch.ch_num;
-	if(n >= 36  && n <= 48)  return 115;
-	if(n >= 52  && n <= 64)  return 118;
-	if(n >= 100 && n <= 140) return 121;
-	if(n >= 149 && n <= 169) return 124;
-	return n > 14 ? 115 : 81;
+	if(n >= CH_5_MIN_1 && n <= CH_5_MAX_1) return 115;
+	if(n >= CH_5_MIN_2 && n <= 64)         return 118;
+	if(n >= 100        && n <= 140)        return 121;
+	if(n >= CH_5_MIN_3 && n <= 169)        return 124;
+	return n > CH_2_4_MAX ? 115 : 81;
+}
+// Secondary Channel Offset field values - IEEE 802.11-2024, Section 9.4.2.57, Table 9-158
+// bits 0-1 of HT Operation IE byte[1]
+constexpr uint8_t HT_SEC_CHAN_MASK = 0x03;
+enum HtSecChanOffset : uint8_t {
+	HT_SEC_CHAN_NONE  = 0, // no secondary channel (HT20)
+	HT_SEC_CHAN_ABOVE = 1, // secondary above primary (HT40+)
+	HT_SEC_CHAN_BELOW = 3, // secondary below primary (HT40-)
+};
+inline std::string_view to_string(const HtSecChanOffset offset) {
+	switch(offset) {
+	case HT_SEC_CHAN_ABOVE: return "HT40+";
+	case HT_SEC_CHAN_BELOW: return "HT40-";
+	default:               return "HT20";
+	}
 }
 }

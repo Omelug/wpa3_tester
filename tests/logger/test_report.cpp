@@ -18,14 +18,14 @@ path device_root() { return root_dir().parent_path() / DATA_DIR / DEVICES_DIR; }
 
 TEST_CASE("device - no device dir returns plain MAC") {
 	const test_helpers::IsolatedRootDir isolated("report_device_1");
-	const Tins::HWAddress<6> mac("aa:bb:cc:dd:ee:01");
+	const std::string mac = "aa:bb:cc:dd:ee:01";
 	CHECK_EQ(device(mac), string("aa:bb:cc:dd:ee:01"));
 }
 
 TEST_CASE("device - existing device dir returns markdown link") {
 	const test_helpers::IsolatedRootDir isolated("report_device_2");
-	const Tins::HWAddress<6> mac("aa:bb:cc:dd:ee:02");
-	const path dev_dir = device_root() / mac.to_string();
+	const std::string mac = "aa:bb:cc:dd:ee:02";
+	const path dev_dir = device_root() / mac;
 	create_directories(dev_dir);
 
 	const string result = device(mac);

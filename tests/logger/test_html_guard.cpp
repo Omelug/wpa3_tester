@@ -4,7 +4,6 @@
 #include <fstream>
 #include <optional>
 #include <string>
-#include <tins/hw_address.h>
 #include "overview/html_guard.h"
 
 using namespace std;
@@ -133,29 +132,26 @@ TEST_CASE("HtmlGuard - integer passthrough") {
 
 TEST_CASE("device() - no device page -> returns MAC string") {
 	HtmlFixture fx("dev_none");
-	const auto mac = Tins::HWAddress<6>("aa:bb:cc:dd:ee:ff");
-	CHECK_EQ(device(mac.to_string(), fx.dir), string("aa:bb:cc:dd:ee:ff"));
+	CHECK_EQ(device("aa:bb:cc:dd:ee:ff", fx.dir), string("aa:bb:cc:dd:ee:ff"));
 }
 
 TEST_CASE("device() - device page at root -> returns relative link") {
 	HtmlFixture fx("dev_root");
 	const string mac_str = "aa:bb:cc:dd:ee:ff";
-	const auto mac = Tins::HWAddress<6>(mac_str);
 	const path dev_dir = fx.dir / DEVICES_DIR / mac_str;
 	create_directories(dev_dir);
 	{ ofstream(dev_dir / "index.html") << "device"; }
-	CHECK_EQ(device(mac.to_string(), fx.dir), "<a href=\"devices/aa:bb:cc:dd:ee:ff/index.html\">aa:bb:cc:dd:ee:ff</a>");
+	CHECK_EQ(device(mac_str, fx.dir), "<a href=\"devices/aa:bb:cc:dd:ee:ff/index.html\">aa:bb:cc:dd:ee:ff</a>");
 }
 
 TEST_CASE("device() - device page found via ancestor -> link uses correct depth") {
 	HtmlFixture fx("dev_nested");
 	const string mac_str = "bb:cc:dd:ee:ff:00";
-	const auto mac = Tins::HWAddress<6>(mac_str);
 	const path dev_dir = fx.dir / DEVICES_DIR / mac_str;
 	create_directories(dev_dir);
 	{ ofstream(dev_dir / "index.html") << "device"; }
 	const path nested = fx.dir / "attacks" / "DoS_soft" / "channel_switch";
-	CHECK_EQ(device(mac.to_string(), nested),
+	CHECK_EQ(device(mac_str, nested),
 		"<a href=\"../../../devices/bb:cc:dd:ee:ff:00/index.html\">bb:cc:dd:ee:ff:00</a>");
 }
 

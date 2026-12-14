@@ -146,7 +146,7 @@ private:
 void attack_config_table(ReportGuard &report, const RunStatus &rs);
 void attack_mapping_table(ReportGuard &report, const RunStatus &rs);
 
-std::string device(Tins::HWAddress<6> mac);
+std::string device(const std::string &mac);
 Link link(std::string text, std::filesystem::path link_path);
 
 }

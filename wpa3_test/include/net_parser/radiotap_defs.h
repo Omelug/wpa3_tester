@@ -53,7 +53,11 @@ constexpr uint8_t VERSION = 0;
 constexpr size_t RT_HDR_SIZE = 8; // version + pad + it_len + first it_present word
 constexpr size_t RT_PRESENT_OFFSET = 4; // first it_present word starts right after it_len
 constexpr size_t RT_TSFT_SIZE = sizeof(uint64_t);
-
+// Vendor namespace block layout: OUI(3) + sub_namespace(1) + skip_length(2)
+// https://www.radiotap.org/fields/Vendor%20Namespace.html
+constexpr size_t VENDOR_NS_ALIGN    = 2; // 2-byte alignment
+constexpr size_t VENDOR_NS_SKIP_OFF = 4; // offset of skip_length (u16 LE) within the block
+constexpr size_t VENDOR_NS_HDR_SIZE = 6; // OUI(3) + sub_namespace(1) + skip_length(2)
 inline const std::map<int, std::string_view> field_names = {
 	{ TSFT, "TSFT" },
 	{ FLAGS, "Flags" },
@@ -161,11 +165,12 @@ inline std::optional<size_t> field_offset(
 			}
 			if(bit == VENDOR_NAMESPACE) {
 				radiotap_namespace = false;
-				field_off = (field_off + 1) & ~size_t{ 1 };
-				if(field_off > rt_len || rt_len - field_off < 6) return std::nullopt;
-				const size_t vendor_data_len = raw[field_off + 4] | (static_cast<size_t>(raw[field_off + 5]) << 8);
-				if(vendor_data_len > rt_len - field_off - 6) return std::nullopt;
-				field_off += 6 + vendor_data_len;
+				field_off = (field_off + VENDOR_NS_ALIGN - 1) & ~(VENDOR_NS_ALIGN - 1);
+				if(field_off > rt_len || rt_len - field_off < VENDOR_NS_HDR_SIZE) return std::nullopt;
+				const size_t vendor_data_len = raw[field_off + VENDOR_NS_SKIP_OFF]
+				                             | (static_cast<size_t>(raw[field_off + VENDOR_NS_SKIP_OFF + 1]) << 8);
+				if(vendor_data_len > rt_len - field_off - VENDOR_NS_HDR_SIZE) return std::nullopt;
+				field_off += VENDOR_NS_HDR_SIZE + vendor_data_len;
 				continue;
 			}
 			if(mask == RT_EXT || !radiotap_namespace) continue;
@@ -184,9 +189,23 @@ inline std::optional<size_t> field_offset(
 
 // Returns the radiotap header length from raw frame bytes (little-endian it_len at offset 2).
 // Returns 0 if raw is too short to hold a radiotap header.
+// it_len: https://www.radiotap.org/ - "length of the whole radiotap header in bytes"
 inline uint16_t get_rt_len(const std::vector<uint8_t> &raw) {
 	if(raw.size() < RT_HDR_SIZE) return 0;
 	return static_cast<uint16_t>(raw[2] | (static_cast<uint16_t>(raw[3]) << 8));
 }
+// return dBm signal strength from the DBM_ANTSIGNAL field
+// 0 = field absent
+inline int8_t get_signal(const std::vector<uint8_t> &raw, const uint16_t rt_len) {
+	const auto off = field_offset(raw, rt_len, DBM_ANTSIGNAL);
+	return off ? static_cast<int8_t>(raw[*off]) : 0;
+}
 
+// returns channel frequency (MHz) from the CHANNEL field (first 2 bytes, LE)
+// 0 = field absent.
+inline uint16_t get_channel_freq(const std::vector<uint8_t> &raw, const uint16_t rt_len) {
+	const auto off = field_offset(raw, rt_len, CHANNEL);
+	if(!off || *off + 2 > rt_len) return 0;
+	return static_cast<uint16_t>(raw[*off] | (static_cast<uint16_t>(raw[*off + 1]) << 8));
+}
 }

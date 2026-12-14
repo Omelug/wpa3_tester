@@ -50,9 +50,9 @@ void McMitm::display_traffic(const frame_raw_t &raw, const string &prefix, const
 	const size_t hdr =
 		(rt_len >= radiotap::RT_HDR_SIZE && raw.size() >= rt_len && raw[0] == radiotap::VERSION) ? rt_len : 0;
 	if(hdr + sizeof(dot11::MgmtHdr) > raw.size()) return;
-	const uint8_t fc0 = raw[hdr + offsetof(dot11::MgmtHdr, fc)];
-	const uint8_t type = (fc0 >> dot11::FC_TYPE_SHIFT) & dot11::FC_TYPE_MASK;
-	const uint8_t sub = (fc0 >> dot11::FC_SUBTYPE_SHIFT) & dot11::FC_SUBTYPE_MASK;
+	const auto *dot11hdr = reinterpret_cast<const dot11::MgmtHdr *>(raw.data() + hdr);
+	const uint8_t type = dot11hdr->type();
+	const uint8_t sub  = dot11hdr->subtype();
 	if(type == dot11::TYPE_CTRL) return;
 	const HWAddress<6> addr1(raw.data() + hdr + offsetof(dot11::MgmtHdr, addr1));
 	const HWAddress<6> addr2(raw.data() + hdr + offsetof(dot11::MgmtHdr, addr2));

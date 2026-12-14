@@ -107,9 +107,9 @@ void update_time_CSA_frames(vector<frame_raw_t> &frames, const uint64_t ap_tsf_b
 	for(auto &raw : frames) {
 		const uint16_t rt_len = radiotap::get_rt_len(raw);
 		if(rt_len >= raw.size()) continue;
-		const uint8_t fc0 = raw[rt_len];
-		if((fc0 >> dot11::FC_TYPE_SHIFT    & dot11::FC_TYPE_MASK)    != dot11::TYPE_MGMT)   continue;
-		if((fc0 >> dot11::FC_SUBTYPE_SHIFT & dot11::FC_SUBTYPE_MASK) != dot11::MGMT_BEACON) continue;
+		const auto *hdr = reinterpret_cast<const dot11::MgmtHdr *>(raw.data() + rt_len);
+		if(hdr->type()    != dot11::TYPE_MGMT)   continue;
+		if(hdr->subtype() != dot11::MGMT_BEACON) continue;
 		const size_t ts_off = rt_len + sizeof(dot11::MgmtHdr);
 		if(ts_off + sizeof(uint64_t) > raw.size()) continue;
 		for(size_t i = 0; i < sizeof(uint64_t); ++i)

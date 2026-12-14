@@ -133,7 +133,7 @@ vector<uint8_t> ensure_radiotap(const frame_raw_t &raw) {
 	if(raw.size() < radiotap::RT_HDR_SIZE) throw run_err("ensure_radiotap: frame too short ({} bytes)", raw.size());
 	const uint16_t rt_len = radiotap::get_rt_len(raw);
 	if(raw[0] == radiotap::VERSION && rt_len >= radiotap::RT_HDR_SIZE && raw.size() >= rt_len) return raw;
-	if(((raw[0] >> dot11::FC_TYPE_SHIFT) & dot11::FC_TYPE_MASK) > dot11::TYPE_DATA)
+	if(reinterpret_cast<const dot11::MgmtHdr *>(raw.data())->type() > dot11::TYPE_DATA)
 		throw run_err("ensure_radiotap: not a valid 802.11 frame, FC=0x{:02x}", raw[0]);
 	vector<uint8_t> result;
 	result.reserve(radiotap::MINIMAL_INJECT_HDR.size() + raw.size());
@@ -296,8 +296,9 @@ static size_t mgmt_ie_start(const frame_raw_t &raw) {
 	const uint16_t rt_len = radiotap::get_rt_len(raw);
 	const size_t hdr =
 		(rt_len >= radiotap::RT_HDR_SIZE && raw.size() >= rt_len && raw[0] == radiotap::VERSION) ? rt_len : 0;
-	if(hdr >= raw.size()) return raw.size();
-	const uint8_t sub = (raw[hdr] >> dot11::FC_SUBTYPE_SHIFT) & dot11::FC_SUBTYPE_MASK;
+	if(hdr + sizeof(dot11::MgmtHdr) > raw.size()) return raw.size();
+	const auto *dot11hdr = reinterpret_cast<const dot11::MgmtHdr *>(raw.data() + hdr);
+	const uint8_t sub = dot11hdr->subtype();
 	const size_t fixed = (sub == dot11::MGMT_REASSOC_REQ)					 ? dot11::REASSOC_REQ_FIXED
 		: (sub == dot11::MGMT_PROBE_RESP || sub == dot11::MGMT_BEACON)		 ? dot11::BEACON_FIXED
 		: (sub == dot11::MGMT_ASSOC_RESP || sub == dot11::MGMT_REASSOC_RESP) ? dot11::ASSOC_RESP_FIXED

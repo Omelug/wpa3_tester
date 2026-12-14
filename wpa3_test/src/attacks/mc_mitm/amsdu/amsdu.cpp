@@ -60,12 +60,11 @@ bool AmsduAttack::is_trigger_frame(const frame_raw_t &raw) const {
     if(raw.size() < rt_len + 26u) return false;  // need MAC hdr + QoS byte
     const size_t inner = raw.size() - rt_len;
     if(inner != watch_inner_size && inner != watch_inner_size + 4) return false;  // +4: FCS appended by some adapters
-    const uint8_t fc0 = raw[rt_len];
-    const uint8_t fc1 = raw[rt_len + 1];
-    if((fc0 >> 2 & 0x03) != 2) return false;   // type must be DATA (2)
-    if(fc0 >> 4 != 8) return false;             // subtype must be QoS Data (8)
-    if(!(fc1 & 0x02)) return false;               // FromDS must be 1 (from AP)
-    if(fc1 & 0x01) return false;                  // ToDS must be 0 (to client)
+    const auto *hdr = reinterpret_cast<const dot11::MgmtHdr *>(raw.data() + rt_len);
+    if(hdr->type()    != dot11::TYPE_DATA)  return false;
+    if(hdr->subtype() != dot11::QOS_DATA)   return false;
+    if(!hdr->is_set(dot11::FC1_FROM_DS))    return false;
+    if(hdr->is_set(dot11::FC1_TO_DS))       return false;
     return true;
 }
 void AmsduAttack::flip_amsdu_bit(frame_raw_t &raw) {

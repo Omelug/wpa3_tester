@@ -275,16 +275,14 @@ vector<uint8_t> extract_eapol(const frame_raw_t &p, const HWAddress<6> &our_mac)
 	const uint16_t rt_len = radiotap::get_rt_len(p);
 	if(!rt_len) return {};
 	if(components::radiotap_bad_fcs(p, rt_len)) return {};
-	// FC byte 0: bits 3-2 = type, must be 0b10 (data); bit 7 = QoS subtype flag
 	if(p.size() <= rt_len + 1u) return {};
-	const uint8_t fc0 = p[rt_len];
-	if((fc0 >> dot11::FC_TYPE_SHIFT & dot11::FC_TYPE_MASK) != dot11::TYPE_DATA) return {};
+	const auto *hdr = reinterpret_cast<const dot11::MgmtHdr *>(p.data() + rt_len);
+	if(hdr->type() != dot11::TYPE_DATA) return {};
 	// addr1 = FC(2) + Duration(2) = offset 4 inside dot11 header
 	if(p.size() < rt_len + offsetof(dot11::MgmtHdr, addr2)) return {};
 	const HWAddress<6> addr1(p.data() + rt_len + 4);
 	if(addr1 != our_mac && addr1 != HWAddress<6>::broadcast) return {};
-	// QoS Data (subtype bit 7 set) adds 2-byte QoS Control field
-	const size_t dot11_hdr = fc0 & dot11::FC_QOS_BIT ? dot11::QOS_DATA_HDR_SIZE : sizeof(dot11::MgmtHdr);
+	const size_t dot11_hdr = hdr->subtype() >= dot11::QOS_DATA ? dot11::QOS_DATA_HDR_SIZE : sizeof(dot11::MgmtHdr);
 	// LLC+SNAP: AA AA 03 | OUI(3) | EtherType(2) = 8 bytes total
 	const size_t llc_off = rt_len + dot11_hdr;
 	if(p.size() < llc_off + LLC_SNAP_SIZE) return {};

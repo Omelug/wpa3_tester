@@ -108,12 +108,11 @@ MonitorSocket::RecvResult MonitorSocket::parse_frame(const frame_raw_t &frame) {
 		// Data frames: libtins throws when building SNAP/EAPOL inner PDU.
 		// Parse just the 802.11 header (no inner PDU) so addr extraction and relay still work.
 		const uint16_t rt_len = radiotap::get_rt_len(frame);
-		if(rt_len && rt_len + offsetof(dot11::MgmtHdr, duration) <= frame.size()) { // fc0+fc1 (Frame Control = 2 bytes)
-			const uint8_t fc0 = frame[rt_len];
-			const uint8_t fc1 = frame[rt_len + 1];
-			if((fc0 >> dot11::FC_TYPE_SHIFT & dot11::FC_TYPE_MASK) == dot11::TYPE_DATA) {
-				const bool qos = (fc0 & 0x80) != 0;
-				const bool has_4addr = (fc1 & 0x03) == 0x03;
+		if(rt_len && rt_len + offsetof(dot11::MgmtHdr, duration) <= frame.size()) {
+			const auto *hdr = reinterpret_cast<const dot11::MgmtHdr *>(frame.data() + rt_len);
+			if(hdr->type() == dot11::TYPE_DATA) {
+				const bool qos       = hdr->subtype() >= dot11::QOS_DATA;
+				const bool has_4addr = hdr->is_set(dot11::FC1_TO_DS) && hdr->is_set(dot11::FC1_FROM_DS);
 				const size_t hdr = sizeof(dot11::MgmtHdr) + (qos ? 2u : 0u) + (has_4addr ? 6u : 0u);
 				const size_t trunc = rt_len + hdr;
 				if(trunc <= frame.size()) {

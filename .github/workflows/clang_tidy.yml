@@ -35,10 +35,12 @@ jobs:
           for doc in yaml.safe_load_all(open(".clangd")):
               ct = (doc or {}).get("Diagnostics", {}).get("ClangTidy", {})
               if ct:
+                  add = ct.get("Add", [])
+                  remove = ct.get("Remove", [])
+                  checks = ",".join(add) + ("," if add and remove else "") + ",".join("-" + r for r in remove)
                   config = {
-                      "Checks": ",".join(ct.get("Checks", [])),
-                      "WarningsAsErrors": ct.get("WarningsAsErrors", ""),
-                      "HeaderFilterRegex": ct.get("HeaderFilterRegex", ""),
+                      "Checks": checks,
+                      "HeaderFilterRegex": "wpa3_test/.*",
                       "CheckOptions": ct.get("CheckOptions", {}),
                   }
                   with open(sys.argv[1], "w") as out:

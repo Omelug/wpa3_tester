@@ -64,59 +64,47 @@ void RunStatus::solve_new_pdu(const frame_raw_t &frame, ActorMACMap &seen, Assoc
 			}
 			try { actor->set(SK::channel, to_string(dot11::freq_to_channel(freq))); } catch(...) {}
 		}
-		if(signal != INVALID_VALUE) actor->set(SK::signal, to_string(signal));
+		if(signal != 0) actor->set(SK::signal, to_string(signal));
 	};
-
-	if(const auto *beacon = pdu.find_pdu<Dot11Beacon>()){
-		string ssid;
-		try{ ssid = beacon->ssid(); } catch(...){}
-		add_entity(beacon->addr2(), true, ssid);
-	} else if (const auto *probe_resp = pdu.find_pdu<Dot11ProbeResponse>()) {
-		string ssid;
-		try{ ssid = probe_resp->ssid(); } catch(...){}
-		add_entity(probe_resp->addr2(), true, ssid);
-	} else if(const auto *probe_req = pdu.find_pdu<Dot11ProbeRequest>()){
-		string ssid;
-		try{ ssid = probe_req->ssid(); } catch(...){}
-		add_entity(probe_req->addr2(), false, ssid);
-	} else if (const auto *mgmt = pdu.find_pdu<Dot11ManagementFrame>()) {
-		if (mgmt->subtype() == Dot11::ManagementSubtypes::ASSOC_REQ ||
-			mgmt->subtype() == Dot11::ManagementSubtypes::REASSOC_REQ) {
-			const HWAddress<6> sta_hw = mgmt->addr2();
-			const MacAddr sta_mac(sta_hw.to_string());
-			if (sta_hw.is_unicast()) {
-				if (!seen.contains(sta_mac))
-					seen.emplace(
-						sta_mac,
-						ActorPtr(make_shared<Actor_Config_external>()));
-				if (auto *ext = dynamic_cast<Actor_Config_external *>(
-						seen.at(sta_mac).get())) {
-					scan::fill_actor_caps_from_assoc_req(pdu, *ext);
-					ext->set(SK::permanent_mac, sta_mac);
-				}
-				const HWAddress<6> ap_bssid = mgmt->addr1();
-				if (ap_bssid.is_unicast()) {
-					add_conn(sta_hw, ap_bssid, mgmt->subtype() == Dot11::ManagementSubtypes::ASSOC_REQ ? "assoc-req" : "reassoc-req");
+	const auto get_ssid = [](const uint8_t *ies, const size_t len) -> string {
+		const auto ie = dot11::find_ie(ies, len, dot11::IE_SSID);
+		return ie.empty() ? "" : string(reinterpret_cast<const char *>(ie.data()), ie.size());
+	};
+	if(type == dot11::TYPE_MGMT){
+		if(subtype == dot11::MGMT_BEACON || subtype == dot11::MGMT_PROBE_RESP){
+			const size_t fixed = dot11::BEACON_FIXED;
+			const string ssid = body_len > fixed ? get_ssid(body + fixed, body_len - fixed) : "";
+			add_entity(addr2, true, ssid);
+		} else if(subtype == dot11::MGMT_PROBE_REQ){
+			add_entity(addr2, false, get_ssid(body, body_len));
+		} else if(subtype == dot11::MGMT_ASSOC_REQ || subtype == dot11::MGMT_REASSOC_REQ){
+			if(!addr2.is_multicast()){
+				if(!seen.contains(addr2))
+					seen.emplace(addr2, ActorPtr(make_shared<Actor_Config_external>()));
+				if(auto *ext = dynamic_cast<Actor_Config_external *>(seen.at(addr2).get())){
+					const size_t fixed = (subtype == dot11::MGMT_ASSOC_REQ)
+					                      ? dot11::ASSOC_REQ_FIXED : dot11::REASSOC_REQ_FIXED;
+					if(body_len > fixed)
+						scan::fill_caps_from_ies(body + fixed, body_len - fixed, signal, freq, *ext);
+					ext->set(SK::mac, addr2);
+					ext->set(SK::permanent_mac, addr2);
+					scan::set_role_flags(*ext, false);
 				}
 				if(!addr1.is_multicast())
 					add_conn(addr2, addr1, subtype == dot11::MGMT_ASSOC_REQ ? "assoc-req" : "reassoc-req");
 			}
 		}
-	} else if (const auto *data = pdu.find_pdu<Dot11Data>()) {
-		const bool to_ds = data->to_ds();
-		const bool from_ds = data->from_ds();
-		if (to_ds && !from_ds) {
-			add_entity(data->addr2(), false);
-			add_entity(data->addr1(), true);
-			if (data->addr2().is_unicast() && data->addr1().is_unicast()) {
-				add_conn(data->addr2(), data->addr1(), "data-to-ds");
-			}
-		} else if (!to_ds && from_ds) {
-			add_entity(data->addr1(), false);
-			add_entity(data->addr2(), true);
-			if (data->addr1().is_unicast() && data->addr2().is_unicast()) {
-				add_conn(data->addr1(), data->addr2(), "data-from-ds");
-			}
+	} else if(type == dot11::TYPE_DATA){
+		const bool to_ds   = (fc1 & dot11::FC1_TO_DS)   != 0;
+		const bool from_ds = (fc1 & dot11::FC1_FROM_DS) != 0;
+		if(to_ds && !from_ds){
+			add_entity(addr2, false);
+			add_entity(addr1, true);
+			if(!addr2.is_multicast() && !addr1.is_multicast()) add_conn(addr2, addr1, "data-to-ds");
+		} else if(!to_ds && from_ds){
+			add_entity(addr1, false);
+			add_entity(addr2, true);
+			if(!addr1.is_multicast() && !addr2.is_multicast()) add_conn(addr1, addr2, "data-from-ds");
 		}
 	}
 }

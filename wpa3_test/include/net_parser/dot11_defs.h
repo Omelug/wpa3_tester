@@ -38,6 +38,8 @@ enum FC0Flags : uint8_t {
 // Frame Control byte 1 flags - IEEE 802.11-2024, Section 9.2.4.1.2, Figure 9-3
 // NOTE: incomplete, only values used in this project
 enum FC1Flags : uint8_t {
+	FC1_TO_DS    = 1u << 0, // B8  - To DS
+	FC1_FROM_DS  = 1u << 1, // B9  - From DS
 	FC1_RETRY    = 1u << 3, // B11 - Retry
 	FC1_PWR_MGMT = 1u << 4, // B12 - Power Management
 };

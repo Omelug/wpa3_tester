@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <format>
+#include <ostream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -43,6 +44,9 @@ struct MacAddr {
     [[nodiscard]] bool is_zero() const { return bytes == std::array<uint8_t, len>{}; }
     auto operator<=>(const MacAddr &) const = default;
 };
+}
+inline std::ostream &operator<<(std::ostream &os, const wpa3_tester::MacAddr &m) {
+    return os << m.to_string();
 }
 template<>
 struct std::formatter<wpa3_tester::MacAddr>: formatter<string> {

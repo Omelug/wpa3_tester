@@ -6,17 +6,19 @@
 #include "config/RunStatus.h"
 #include "logger/devices.h"
 #include "logger/report.h"
+#include "net_parser/channel_defs.h"
+#include "net_parser/dot11_defs.h"
+#include "net_parser/radiotap_defs.h"
 #include "scan/active/scan_STA.h"
 #include "scan/active/scan_active.h"
 #include "visual/suite_helper.h"
 
 using namespace std;
-using namespace Tins;
 using namespace chrono;
 
 namespace wpa3_tester::external_info {
-static void try_add_sta(ApInfoMap &ap_map, StaInfoMap &sta_map, const HWAddress<6> &bssid, const HWAddress<6> &mac) {
-	if(mac == HWAddress<6>("ff:ff:ff:ff:ff:ff") || mac == bssid) return;
+static void try_add_sta(ApInfoMap &ap_map, StaInfoMap &sta_map, const MacAddr &bssid, const MacAddr &mac) {
+	if(mac.is_broadcast() || mac == bssid) return;
 	ap_map[bssid].stations.insert(mac);
 	if(!sta_map.contains(mac)) {
 		Actor_Config_external cfg;
@@ -26,47 +28,57 @@ static void try_add_sta(ApInfoMap &ap_map, StaInfoMap &sta_map, const HWAddress<
 	}
 }
 
-static bool parse_frame(PDU &pdu, ApInfoMap &ap_map, StaInfoMap &sta_map) {
-	if(const auto *beacon = pdu.find_pdu<Dot11Beacon>()) {
-		const HWAddress<6> bssid = beacon->addr3();
-		if(!ap_map.contains(bssid)) {
-			scan::fill_actor_caps_from_beacon(pdu, ap_map[bssid].cfg);
-			log(LogLevel::DEBUG, "Found AP: {} on channel {}", bssid, ap_map[bssid].cfg[SK::channel].value_or("?"));
-			return true;
-		}
-		return false;
-	}
+static bool parse_frame(const frame_raw_t &frame, ApInfoMap &ap_map, StaInfoMap &sta_map) {
+	const uint16_t rt_len = radiotap::get_rt_len(frame);
+	if(!rt_len || components::radiotap_bad_fcs(frame, rt_len)) return false;
+	if(frame.size() < rt_len + sizeof(dot11::MgmtHdr)) return false;
 
-	if(const auto *mgmt = pdu.find_pdu<Dot11ManagementFrame>()) {
-		const HWAddress<6> sta = mgmt->addr2();
-		switch(mgmt->subtype()) {
-		case Dot11::ASSOC_REQ:
-		case Dot11::REASSOC_REQ: {
-			const HWAddress<6> bssid = mgmt->addr1();
-			scan::fill_actor_caps_from_assoc_req(pdu, sta_map[sta]);
+	const auto *hdr     = reinterpret_cast<const dot11::MgmtHdr *>(frame.data() + rt_len);
+	const uint8_t *body     = frame.data() + rt_len + sizeof(dot11::MgmtHdr);
+	const size_t   body_len = frame.size() - rt_len - sizeof(dot11::MgmtHdr);
+
+	if(hdr->type() == dot11::TYPE_MGMT) {
+		const MacAddr sta(hdr->addr2);
+		switch(hdr->subtype()) {
+		case dot11::MGMT_BEACON:
+		case dot11::MGMT_PROBE_RESP: {
+			const MacAddr bssid(hdr->addr3);
+			if(!ap_map.contains(bssid)) {
+				scan::fill_actor_caps_from_beacon(frame, ap_map[bssid].cfg);
+				log(LogLevel::DEBUG, "Found AP: {} on channel {}", bssid, ap_map[bssid].cfg[SK::channel].value_or("?"));
+				return true;
+			}
+			return false;
+		}
+		case dot11::MGMT_ASSOC_REQ:
+		case dot11::MGMT_REASSOC_REQ: {
+			const MacAddr bssid(hdr->addr1);
+			scan::fill_actor_caps_from_assoc_req(frame, sta_map[sta]);
 			if(ap_map.contains(bssid)) ap_map[bssid].stations.insert(sta);
 			log(LogLevel::DEBUG, "STA caps from assoc/reassoc-req: {}", sta);
 			break;
 		}
-		case Dot11::PROBE_REQ: { // HT/VHT/HE caps + signal, no RSN
+		case dot11::MGMT_PROBE_REQ: { // HT/VHT/HE caps + signal from probe-req IEs
 			auto &cfg = sta_map[sta];
 			cfg.set(SK::mac, sta);
 			cfg.set(SK::permanent_mac, sta);
-			scan::apply_radiotap(pdu, cfg);
-			scan::apply_ht_vht_he(*mgmt, cfg);
+			scan::fill_caps_from_ies(body, body_len,
+				radiotap::get_signal(frame, rt_len), radiotap::get_channel_freq(frame, rt_len), cfg);
 			cfg.set(BK::STA, true);
 			cfg.set(BK::AP, false);
 			log(LogLevel::DEBUG, "STA caps from probe-req: {}", sta);
 			break;
 		}
-		case Dot11::AUTH: { // auth: signal + SAE detection from algorithm field
+		case dot11::MGMT_AUTH: { // signal + SAE detection from algorithm field
 			auto &cfg = sta_map[sta];
 			cfg.set(SK::mac, sta);
 			cfg.set(SK::permanent_mac, sta);
-			scan::apply_radiotap(pdu, cfg);
-			if(const auto *auth = pdu.find_pdu<Dot11Authentication>()) {
-				if(auth->auth_algorithm() == 3) // SAE
-					cfg.set(BK::WPA3_SAE, true);
+			scan::fill_caps_from_ies(nullptr, 0,
+				radiotap::get_signal(frame, rt_len), radiotap::get_channel_freq(frame, rt_len), cfg);
+			if(body_len >= sizeof(dot11::AuthAlg)) {
+				const auto alg = static_cast<dot11::AuthAlg>(
+					static_cast<uint16_t>(body[0]) | (static_cast<uint16_t>(body[1]) << 8));
+				if(alg == dot11::AUTH_ALG_SAE) cfg.set(BK::WPA3_SAE, true);
 			}
 			cfg.set(BK::STA, true);
 			cfg.set(BK::AP, false);
@@ -78,10 +90,9 @@ static bool parse_frame(PDU &pdu, ApInfoMap &ap_map, StaInfoMap &sta_map) {
 		return false;
 	}
 
-	// data frames: addr2==BSSID -> STA is addr1; addr1==BSSID -> STA is addr2
-	if(const auto *data = pdu.find_pdu<Dot11Data>()) {
-		const HWAddress<6> a1 = data->addr1();
-		const HWAddress<6> a2 = data->addr2();
+	if(hdr->type() == dot11::TYPE_DATA) {
+		const MacAddr a1(hdr->addr1);
+		const MacAddr a2(hdr->addr2);
 		if(ap_map.contains(a2))
 			try_add_sta(ap_map, sta_map, a2, a1);
 		else if(ap_map.contains(a1))
@@ -109,15 +120,13 @@ void run_attack(RunStatus &rs) {
 
 	const string filter = "type mgt subtype beacon or type mgt subtype assoc-req or type mgt subtype reassoc-req "
 						  "or type mgt subtype probe-req or type mgt subtype auth or type data";
-	components::poll_sniffer_pdu<monostate>(
-		[&](PDU &pdu) -> optional<monostate> {
-			const bool new_ap = parse_frame(pdu, ap_map, sta_map);
+	components::poll_sniffer<monostate>(nullptr, seconds(timeout_sec),
+		[&](const frame_raw_t &frame) -> optional<monostate> {
+			const bool new_ap = parse_frame(frame, ap_map, sta_map);
 			if(new_ap && actor_limit > 0 && static_cast<int>(ap_map.size()) >= actor_limit) return monostate{};
 			return nullopt;
 		},
-		scanner.get(SK::iface),
-		filter,
-		seconds(timeout_sec));
+		scanner.get(SK::iface), filter);
 
 	auto passes_filter = [&](const Actor_Config_external &cfg) -> bool {
 		return !actor_filter || actor_filter->matches(cfg);
@@ -128,7 +137,7 @@ void run_attack(RunStatus &rs) {
 		if(!passes_filter(entry.cfg)) continue;
 		auto ap_json = entry.cfg.to_json();
 		nlohmann::json sta_list = nlohmann::json::array();
-		for(const auto &mac: entry.stations) sta_list.push_back(mac);
+		for(const auto &mac: entry.stations) sta_list.push_back(mac.to_string());
 		ap_json["sta_count"] = static_cast<int>(entry.stations.size());
 		ap_json["stations"] = sta_list;
 		aps.push_back(ap_json);
@@ -154,11 +163,11 @@ void run_attack(RunStatus &rs) {
 	});
 }
 
-static HWAddress<6> hw_from_json(const nlohmann::json &j) {
-	if(j.is_string()) return j.get<string>();
+static MacAddr hw_from_json(const nlohmann::json &j) {
+	if(j.is_string()) return MacAddr(j.get<string>());
 	uint8_t b[6]{};
 	for(size_t i = 0; i < 6 && i < j.size(); ++i) b[i] = j[i].get<uint8_t>();
-	return b;
+	return MacAddr(b);
 }
 
 void stats(const RunStatus &rs) {
@@ -167,14 +176,14 @@ void stats(const RunStatus &rs) {
 	StaInfoMap sta_map;
 	for(const auto &ap_json: result.at("aps")) {
 		Actor_Config_external cfg(ap_json);
-		const HWAddress<6> bssid(ap_json.at("selection").at("mac").get<string>());
+		const MacAddr bssid(ap_json.at("selection").at("mac").get<string>());
 		ApEntry &entry = ap_map[bssid];
 		entry.cfg = std::move(cfg);
 		for(const auto &mac_j: ap_json.at("stations")) entry.stations.insert(hw_from_json(mac_j));
 	}
 	for(const auto &sta_json: result.at("stations"))
 		sta_map.emplace(
-			HWAddress<6>(sta_json.at("selection").at("mac").get<string>()), Actor_Config_external(sta_json));
+			MacAddr(sta_json.at("selection").at("mac").get<string>()), Actor_Config_external(sta_json));
 	generate_report(rs, ap_map, sta_map);
 }
 

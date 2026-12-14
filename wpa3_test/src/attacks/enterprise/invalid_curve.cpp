@@ -9,8 +9,6 @@
 #include <openssl/ec.h>
 #include <openssl/evp.h>
 #include <openssl/hmac.h>
-#include <tins/hw_address.h>
-
 #include "attacks/components/sniffer_helper.h"
 #include "attacks/enterprise/eap_defs.h"
 #include "attacks/enterprise/eap_helper.h"
@@ -271,8 +269,8 @@ void run_attack(RunStatus &rs) {
 	const string ssid = ap_actor->get(SK::ssid);
 	const auto channel = ap_actor->get_channel();
 
-	const HWAddress<6> our_mac(attacker.get(SK::mac));
-	const HWAddress<6> ap_mac(ap_actor.get(SK::mac));
+	const MacAddr our_mac = attacker.get(SK::mac);
+	const MacAddr ap_mac = ap_actor.get(SK::mac);
 
 	MonitorSocket sock(iface, attacker[SK::netns]);
 

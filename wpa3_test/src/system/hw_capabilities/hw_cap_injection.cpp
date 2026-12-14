@@ -246,20 +246,20 @@ InjectionTestResult hw_capabilities::test_injection_order(MonitorSocket &sout, M
 }
 InjectionTestResult hw_capabilities::test_injection_retrans(const MonitorSocket &sout, MonitorSocket &sin,
 	const MacAddr &addr1, const MacAddr &addr2, const Channel &ch) {
-	auto make_frame = [&](const HWAddress<6> &a1, const HWAddress<6> &a2) -> Dot11Data {
-		Dot11Data p(a1, a2);
+	auto make_frame = [&](const MacAddr &a1, const MacAddr &a2) -> Dot11Data {
+		Dot11Data p(tins_mac(a1), tins_mac(a2));
 		p.to_ds(1);
 		p.seq_num(33); //FIXME magic number
 		return p;
 	};
-	auto count = [&](const HWAddress<6> &a1, const HWAddress<6> &a2) -> int {
+	auto count = [&](const MacAddr &a1, const MacAddr &a2) -> int {
 		auto p = make_frame(a1, a2);
 		// TX_ORDER only (0x20), no NOACK - driver retransmits when ACK doesn't arrive
 		return static_cast<int>(inject_and_capture(sout, sin, p, ch, 0, 1, TX_ORDER).size());
 	};
-	const int n_dummy = count({ "00:11:00:00:02:01" }, { "00:11:00:00:02:01" });
-	const int n_spoofed = count(tins_mac(addr1), { "00:22:00:00:00:01" });
-	const int n_real = count(tins_mac(addr1), tins_mac(addr2));
+	const int n_dummy = count(MacAddr("00:11:00:00:02:01"), MacAddr("00:11:00:00:02:01"));
+	const int n_spoofed = count(addr1, MacAddr("00:22:00:00:00:01"));
+	const int n_real = count(addr1, addr2);
 	it_test_result result = PASSED;
 	string detail;
 	if(n_dummy == 0 || n_spoofed == 0 || n_real == 0) {

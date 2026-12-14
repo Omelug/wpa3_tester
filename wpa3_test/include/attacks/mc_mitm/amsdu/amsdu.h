@@ -3,6 +3,7 @@
 #include <tins/tins.h>
 #include "attacks/mc_mitm/mc_mitm.h"
 #include "config/RunStatus.h"
+#include "net_parser/mac_addr.h"
 namespace wpa3_tester::amsdu {
 class AmsduAttack : public McMitm {
 public:
@@ -55,8 +56,8 @@ private:
         const Tins::IPv6Address &dns);
     // Build A-MSDU subframe:  dest(6) + src(6) + length(2) + data + padding
     static std::vector<uint8_t> build_subframe(
-        const Tins::HWAddress<6> &dst,
-        const Tins::HWAddress<6> &src,
+        const MacAddr &dst,
+        const MacAddr &src,
         const std::vector<uint8_t> &data,
         bool last);
 };

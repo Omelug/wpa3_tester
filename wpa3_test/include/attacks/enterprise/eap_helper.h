@@ -4,9 +4,9 @@
 #include <span>
 #include <string>
 #include <string_view>
-#include <tins/hw_address.h>
 #include <vector>
 #include "attacks/components/sniffer_helper.h"
+#include "net_parser/mac_addr.h"
 #include "attacks/enterprise/eap_defs.h"
 #include "attacks/mc_mitm/MonitorSocket.h"
 #include "system/wifi_channel.h"
@@ -27,8 +27,8 @@ struct EapPwdFrame {
 struct EAP_Att {
 	MonitorSocket &sock;
 	const Channel &channel;
-	const Tins::HWAddress<6> &att_mac;
-	const Tins::HWAddress<6> &ap_mac;
+	const MacAddr &att_mac;
+	const MacAddr &ap_mac;
 	std::string_view ssid;
 	std::string_view identity;
 	std::chrono::milliseconds timeout;
@@ -58,7 +58,7 @@ bool eap_pwd_wait_for_success(EAP_Att &eap_att);
 bool do_auth(EAP_Att &eap_att);
 bool do_assoc(EAP_Att &eap_att);
 void send_eapol(const EAP_Att &eap_att, const frame_raw_t &eapol);
-std::vector<uint8_t> extract_eapol(const frame_raw_t &p, const Tins::HWAddress<6> &our_mac);
+std::vector<uint8_t> extract_eapol(const frame_raw_t &p, const MacAddr &our_mac);
 inline auto get_frame(std::optional<EapPwdFrame> &frame, eap::PwdOpcode opcode) {
 	return [&frame, opcode](const frame_raw_t &v) -> bool {
 		const auto f = parse_eap_pwd(v);

@@ -7,6 +7,7 @@
 #include "attacks/components/sniffer_helper.h"
 #include "attacks/enterprise/eap_defs.h"
 #include "attacks/mc_mitm/MonitorSocket.h"
+#include "attacks/mc_mitm/wifi_util.h"
 #include "attacks/sae_helper.h"
 #include "logger/log.h"
 #include "net_parser/dot11_defs.h"
@@ -201,8 +202,8 @@ bool eap_pwd_wait_for_success(EAP_Att &eap_att) {
 	return false;
 }
 bool do_auth(EAP_Att &eap_att) {
-	Dot11Authentication auth(eap_att.ap_mac, eap_att.att_mac);
-	auth.addr3(eap_att.ap_mac);
+	Dot11Authentication auth(tins_mac(eap_att.ap_mac), tins_mac(eap_att.att_mac));
+	auth.addr3(tins_mac(eap_att.ap_mac));
 	auth.auth_algorithm(dot11::AUTH_ALG_OPEN);
 	auth.auth_seq_number(dot11::AUTH_SEQ_REQ);
 	auth.status_code(dot11::STATUS_SUCCESS);
@@ -240,8 +241,8 @@ bool do_auth(EAP_Att &eap_att) {
 	return false;
 }
 bool do_assoc(EAP_Att &eap_att) {
-	Dot11AssocRequest assoc(eap_att.ap_mac, eap_att.att_mac);
-	assoc.addr3(eap_att.ap_mac);
+	Dot11AssocRequest assoc(tins_mac(eap_att.ap_mac), tins_mac(eap_att.att_mac));
+	assoc.addr3(tins_mac(eap_att.ap_mac));
 	assoc.capabilities().ess(true);
 	assoc.capabilities().short_preamble(true);
 	assoc.capabilities().sst(true);
@@ -298,14 +299,14 @@ void send_eapol(const EAP_Att &eap_att, const frame_raw_t &eapol) {
 	llc.inner_pdu(RawPDU(snap_eapol));
 	llc.type(LLC::UNNUMBERED);
 	llc.modifier_function(LLC::UI);
-	Dot11Data dot11(eap_att.ap_mac, eap_att.att_mac);
-	dot11.addr3(eap_att.ap_mac);
+	Dot11Data dot11(tins_mac(eap_att.ap_mac), tins_mac(eap_att.att_mac));
+	dot11.addr3(tins_mac(eap_att.ap_mac));
 	dot11.to_ds(1);
 	dot11.from_ds(0);
 	dot11.inner_pdu(llc);
 	eap_att.sock.send(dot11, eap_att.channel);
 }
-vector<uint8_t> extract_eapol(const frame_raw_t &p, const HWAddress<6> &our_mac) {
+vector<uint8_t> extract_eapol(const frame_raw_t &p, const MacAddr &our_mac) {
 	const uint16_t rt_len = radiotap::get_rt_len(p);
 	if(!rt_len) return {};
 	if(components::radiotap_bad_fcs(p, rt_len)) return {};
@@ -314,8 +315,8 @@ vector<uint8_t> extract_eapol(const frame_raw_t &p, const HWAddress<6> &our_mac)
 	if(hdr->type() != dot11::TYPE_DATA) return {};
 	// addr1 = FC(2) + Duration(2) = offset 4 inside dot11 header
 	if(p.size() < rt_len + offsetof(dot11::MgmtHdr, addr2)) return {};
-	const HWAddress<6> addr1(p.data() + rt_len + 4);
-	if(addr1 != our_mac && addr1 != HWAddress<6>::broadcast) return {};
+	const MacAddr addr1(p.data() + rt_len + 4);
+	if(addr1 != our_mac && !addr1.is_broadcast()) return {};
 	const size_t dot11_hdr = hdr->subtype() >= dot11::QOS_DATA ? dot11::QOS_DATA_HDR_SIZE : sizeof(dot11::MgmtHdr);
 	// LLC+SNAP: AA AA 03 | OUI(3) | EtherType(2) = 8 bytes total
 	const size_t llc_off = rt_len + dot11_hdr;

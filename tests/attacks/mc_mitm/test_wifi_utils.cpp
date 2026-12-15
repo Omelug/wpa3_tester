@@ -27,14 +27,14 @@ TEST_CASE("beacon_to_probe_resp") {
 }
 // ------ get_addrs
 static constexpr auto PCAP_BEACON = "test_data/wifi_util/beacon.pcapng";
-static HWAddress<6> BEACON_ADDR1 = "ff:ff:ff:ff:ff:ff"; // always broadcast
-static HWAddress<6> BEACON_ADDR2 = "24:ec:99:bf:b0:a1"; // AP BSSID from your capture
+static MacAddr BEACON_ADDR1 = MacAddr::broadcast(); // always broadcast
+static MacAddr BEACON_ADDR2 = "24:ec:99:bf:b0:a1"; // AP BSSID from your capture
 static constexpr auto PCAP_DATA_QOS = "test_data/wifi_util/data_qos.pcapng";
-static HWAddress<6> DATA_ADDR1 = "78:98:e8:55:3e:8d"; // receiver MAC
-static HWAddress<6> DATA_ADDR2 = "24:ec:99:bf:e0:cd"; // transmitter MAC
+static MacAddr DATA_ADDR1 = "78:98:e8:55:3e:8d"; // receiver MAC
+static MacAddr DATA_ADDR2 = "24:ec:99:bf:e0:cd"; // transmitter MAC
 static constexpr auto PCAP_CTRL_ACTION_PROTECTED = "test_data/wifi_util/action_protected.pcapng";
-static HWAddress<6> ACTION_ADDR1 = "78:98:e8:55:3e:8d"; // receiver MAC (in raw bytes)
-static HWAddress<6> ACTION_ADDR2 = "24:ec:99:bf:e0:cd"; // transmitter MAC (in raw bytes)
+static MacAddr ACTION_ADDR1 = "78:98:e8:55:3e:8d"; // receiver MAC (in raw bytes)
+static MacAddr ACTION_ADDR2 = "24:ec:99:bf:e0:cd"; // transmitter MAC (in raw bytes)
 TEST_SUITE("get_addrs") {
 	TEST_CASE("management frame: addr2 resolved via Dot11ManagementFrame") {
 		auto [rt, raw] = test_helpers::load_frame(PCAP_BEACON);
@@ -61,8 +61,8 @@ TEST_SUITE("get_addrs") {
 		IP ip("1.2.3.4", "5.6.7.8");
 		const auto raw = ip.serialize();
 		const auto addrs = get_addrs(ip, raw);
-		CHECK_EQ(addrs.addr1, HWAddress<6>());
-		CHECK_EQ(addrs.addr2, HWAddress<6>());
+		CHECK_EQ(addrs.addr1, MacAddr());
+		CHECK_EQ(addrs.addr2, MacAddr());
 	}
 }
 // --- get_eapol_msg_num

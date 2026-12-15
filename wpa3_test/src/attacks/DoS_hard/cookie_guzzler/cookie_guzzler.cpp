@@ -35,7 +35,7 @@ void run_attack(RunStatus &rs) {
 		get_commit_values(rs, gc.get(SK::iface), attacker.get(SK::iface), ap.get(SK::ssid), ap.get(SK::mac), 30);
 	if(!sae_params.has_value()) throw run_err("SAE Commit capture failed");
 
-	const HWAddress<6> ap_mac = ap.get(SK::mac);
+	const MacAddr ap_mac = ap.get(SK::mac);
 	const string att_mac = attacker.get(SK::mac);
 	const size_t burst_size = att_cfg.at("burst_size").get<size_t>();
 
@@ -50,7 +50,7 @@ void run_attack(RunStatus &rs) {
 	dos_helpers::timed_burst(fd, sock_addr, att_cfg.at("attack_time_sec").get<int>(),
 		burst_size, att_cfg.at("frames_per_second_limit").get<size_t>(),
 		[&]() -> optional<RadioTap> {
-			const HWAddress<6> current_mac(firmware::get_rotating_ath_masker_mac(att_mac));
+			const MacAddr current_mac(firmware::get_rotating_ath_masker_mac(att_mac));
 
 			if(hasty) {
 				// hasty peer - commit/confirm frames - 50%/50%

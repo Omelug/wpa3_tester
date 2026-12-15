@@ -7,10 +7,10 @@ using namespace std;
 
 namespace wpa3_tester::scan {
 RSNCapFlags parse_rsn_caps(const uint16_t caps) {
-	return { // 80211-2024 / 9.4.2.23.4 RSN Capabilities
-		.mfp_capable = static_cast<bool>(caps & 1u << 7),
-		.mfp_required = static_cast<bool>(caps & 1u << 6),
-		.ocvc = static_cast<bool>(caps & 1u << 14)
+	return {
+		.mfp_capable = static_cast<bool>(caps & dot11::RSN_CAPS_MFP_CAPABLE),
+		.mfp_required = static_cast<bool>(caps & dot11::RSN_CAPS_MFP_REQUIRED),
+		.ocvc = static_cast<bool>(caps & dot11::RSN_CAPS_OCVC),
 	};
 }
 

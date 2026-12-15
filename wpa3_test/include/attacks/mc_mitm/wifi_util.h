@@ -12,17 +12,20 @@
 namespace wpa3_tester {
 using eap::EapolMsg;
 using eap::eapol_msg_labels;
+
 // ponytail: bridge helpers until Tins is fully removed
 inline MacAddr from_tins(const Tins::HWAddress<6> &hw) { return MacAddr(hw.begin()); }
 inline Tins::HWAddress<6> tins_mac(const MacAddr &m) { return Tins::HWAddress<6>(m.bytes.data()); }
 inline bool operator==(const MacAddr &m, const Tins::HWAddress<6> &h) { return m == from_tins(h); }
 inline bool operator==(const Tins::HWAddress<6> &h, const MacAddr &m) { return from_tins(h) == m; }
+
+
 int get_channel(const std::string &iface);
 int chan2freq(Channel ch);
 std::string get_ssid(const Tins::Dot11Beacon &beacon);
 struct Dot11Addrs {
-	Tins::HWAddress<6> addr1;
-	Tins::HWAddress<6> addr2;
+	MacAddr addr1;
+	MacAddr addr2;
 };
 Dot11Addrs get_addrs(const Tins::PDU &pdu, const frame_raw_t &raw);
 Tins::Dot11ProbeResponse beacon_to_probe_resp(const Tins::Dot11Beacon &beacon, const Channel &rogue_channel);

@@ -1,7 +1,4 @@
 #include "config/RunStatus.h"
-#include <future>
-#include <sstream>
-#include <sys/poll.h>
 
 #include "logger/devices.h"
 #include "attacks/DoS_hard/PMK_gobbler/pmk_gobbler.h"
@@ -65,19 +62,7 @@ void run_attack(RunStatus &rs){
 	}
 
 	if(att_cfg.value("EAP_scan", false)){
-		bool is_eap = false;
-		if(scan_ap.rsn){
-			for(const auto &suite: scan_ap.rsn.value().akm_cyphers()){
-				// Tins::RSNInformation::AKMSuites
-				if(suite == RSNInformation::EAP || suite == RSNInformation::EAP_FT || suite ==
-					RSNInformation::EAP_SHA256 || suite == RSNInformation::EAP_SHA256_FIPSB || suite ==
-					RSNInformation::EAP_SHA384){
-					is_eap = true;
-					break;
-				}
-			}
-		}
-		if(is_eap){
+		if(scan_ap.is_enterprise()){
 			const auto timeout = att_cfg.value("EAP_timeout_sec", 10);
 			log(LogLevel::DEBUG, "AP supports EAP. Scanning identities for {} seconds", timeout);
 			scan::active_eap_identity_scan(scanner.get(SK::iface), target_ap.get(SK::mac), timeout);
@@ -115,21 +100,8 @@ void run_attack(RunStatus &rs){
 		}
 	}
 
-	string mfp = "?";
-	vector<string> akm;
-	if(scan_ap.rsn.has_value()){
-		const uint16_t caps = scan_ap.rsn->capabilities();
-		const bool mfpr = caps & 1 << 6;
-		const bool mfpc = caps & 1 << 7;
-		mfp = mfpr ? "REQUIRED" : mfpc ? "Capable" : "No";
-
-		akm.reserve(scan_ap.rsn->akm_cyphers().size());
-		for(const auto &a: scan_ap.rsn->akm_cyphers()){
-			stringstream ss;
-			scan::ScanAP::print_AKM(ss, a);
-			akm.push_back(ss.str());
-		}
-	}
+	const string mfp = scan_ap.mfp_str();
+	const vector<string> akm = scan_ap.akm_strings();
 
 	const auto &stas = scan_ap.stations;
 	vector<string> stations_vec;

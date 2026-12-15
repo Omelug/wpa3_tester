@@ -31,14 +31,14 @@ string McMitm::frame_to_str(const Dot11 &frame) {
 //TODO  add possibility to use log map (mac-> actor names)
 void McMitm::print_rx(const LogLevel level, const string &prefix, const Dot11 &frame, const string &suffix) {
 	if(frame.type() == Dot11::CONTROL) return;
-	HWAddress<6> addr2;
+	MacAddr addr2;
 	if(const auto *mgmt = frame.find_pdu<Dot11ManagementFrame>()) {
-		addr2 = mgmt->addr2();
+		addr2 = from_tins(mgmt->addr2());
 	} else if(const auto *data = frame.find_pdu<Dot11Data>()) {
-		addr2 = data->addr2();
+		addr2 = from_tins(data->addr2());
 	} else if(frame.type() == Dot11::MANAGEMENT) {
 		const auto raw = const_cast<Dot11 &>(frame).serialize();
-		if(raw.size() >= offsetof(dot11::MgmtHdr, addr3)) addr2 = HWAddress<6>(raw.data() + offsetof(dot11::MgmtHdr, addr2));
+		if(raw.size() >= offsetof(dot11::MgmtHdr, addr3)) addr2 = MacAddr(raw.data() + offsetof(dot11::MgmtHdr, addr2));
 	}
 	string msg = prefix + ": " + addr2.to_string() + " -> " + frame.addr1().to_string() + ": " + frame_to_str(frame);
 	if(!suffix.empty()) msg += suffix;
@@ -54,8 +54,8 @@ void McMitm::display_traffic(const frame_raw_t &raw, const string &prefix, const
 	const uint8_t type = dot11hdr->type();
 	const uint8_t sub  = dot11hdr->subtype();
 	if(type == dot11::TYPE_CTRL) return;
-	const HWAddress<6> addr1(raw.data() + hdr + offsetof(dot11::MgmtHdr, addr1));
-	const HWAddress<6> addr2(raw.data() + hdr + offsetof(dot11::MgmtHdr, addr2));
+	const MacAddr addr1(raw.data() + hdr + offsetof(dot11::MgmtHdr, addr1));
+	const MacAddr addr2(raw.data() + hdr + offsetof(dot11::MgmtHdr, addr2));
 	const bool is_null = type == dot11::TYPE_DATA && (sub == dot11::DATA_NULL || sub == dot11::QOS_NULL);
 	static constexpr uint8_t snap_eapol[] = { eap::ETHERTYPE_EAPOL_HI, eap::ETHERTYPE_EAPOL_LO };
 	const bool eapol = std::ranges::search(raw, snap_eapol).begin() != raw.end();

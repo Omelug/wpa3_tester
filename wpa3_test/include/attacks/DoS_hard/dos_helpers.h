@@ -82,6 +82,6 @@ void timed_burst(const int fd, const sockaddr_ll &addr, const int attack_time_se
 	log(LogLevel::INFO, "Done. Total packets sent: {}", counter);
 }
 
-std::vector<Tins::HWAddress<6>> get_connected_stas(RunStatus &rs);
+std::vector<MacAddr> get_connected_stas(RunStatus &rs);
 bool check_fcs_present(const frame_raw_t &frame);
 }

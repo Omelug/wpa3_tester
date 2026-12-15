@@ -17,8 +17,8 @@ int main(const int argc, char *argv[]) {
 		return 1;
 	}
 
-	const HWAddress<6> ap_mac(argv[1]);
-	const HWAddress<6> sta_mac(argv[2]);
+	const MacAddr ap_mac(argv[1]);
+	const MacAddr sta_mac(argv[2]);
 	const string iface_name = argv[3];
 	const string ssid = argv[4];
 	const Channel ap_channel{ static_cast<uint8_t>(stoi(argv[5])), WifiBand::BAND_2_4_or_5, nullopt };

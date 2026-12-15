@@ -31,21 +31,21 @@ string get_ssid(const Dot11Beacon &beacon) {
 Dot11Addrs get_addrs(const PDU &pdu, const frame_raw_t &raw) {
 	const auto *dot11 = pdu.find_pdu<Dot11>();
 	if(!dot11) return {};
-	HWAddress<6> addr1 = dot11->addr1();
-	HWAddress<6> addr2;
+	MacAddr addr1(dot11->addr1().to_string());
+	MacAddr addr2;
 	if(const auto *mgmt = pdu.find_pdu<Dot11ManagementFrame>()) {
-		addr2 = mgmt->addr2();
+		addr2 =  MacAddr(mgmt->addr2().to_string());
 	} else if(const auto *data = pdu.find_pdu<Dot11Data>()) {
-		addr2 = data->addr2();
+		addr2 = MacAddr(data->addr2().to_string());
 	} else if(pdu.find_pdu<Dot11Control>()) {
-		return { addr1, HWAddress<6>() };
+		return { addr1, MacAddr{} };
 	}
 	// fallback addresses from raw (libtins cant parse some encrypted frames)
-	if(addr2 == HWAddress<6>()) {
+	if(addr2.is_zero()) {
 		const uint16_t rt_len = radiotap::get_rt_len(raw);
 		if(rt_len && raw.size() >= static_cast<size_t>(rt_len) + offsetof(dot11::MgmtHdr, addr3)) {
-			addr1 = HWAddress<6>(raw.data() + rt_len + offsetof(dot11::MgmtHdr, addr1));
-			addr2 = HWAddress<6>(raw.data() + rt_len + offsetof(dot11::MgmtHdr, addr2));
+			addr1 = MacAddr(raw.data() + rt_len + offsetof(dot11::MgmtHdr, addr1));
+			addr2 = MacAddr(raw.data() + rt_len + offsetof(dot11::MgmtHdr, addr2));
 		}
 	}
 	return { addr1, addr2 };

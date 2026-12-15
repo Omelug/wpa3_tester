@@ -317,6 +317,12 @@ constexpr size_t RSN_GROUP_SIZE   = sizeof(Cipher);   // Section 9.4.2.23.2, Fig
 constexpr size_t RSN_SUITE_SIZE   = sizeof(Cipher);   // Section 9.4.2.23.2, Figure 9-368 - same format for pairwise/AKM
 constexpr size_t RSN_COUNT_SIZE   = 2;                // Section 9.4.2.23.2 - Pairwise/AKM/PMKID Count field
 constexpr size_t RSN_CAPS_SIZE    = 2;                // Section 9.4.2.23.4, Figure 9-369 - RSN Capabilities field
+// RSN Capabilities field bit masks - IEEE 802.11-2024, Section 9.4.2.23.4, Figure 9-369
+enum RsnCaps : uint16_t {
+	RSN_CAPS_MFP_REQUIRED = 1u << 6,  // B6  - MFPR: Management Frame Protection Required
+	RSN_CAPS_MFP_CAPABLE  = 1u << 7,  // B7  - MFPC: Management Frame Protection Capable
+	RSN_CAPS_OCVC         = 1u << 14, // B14 - OCVC: Operating Channel Validation Capable
+};
 constexpr size_t RSN_PMKID_SIZE   = 16;               // Section 9.4.2.23.5 - PMKID = Truncate-128 output
 // HT Operation IE fixed fields - IEEE 802.11-2024, Section 9.4.2.56, Figure 9-280
 struct [[gnu::packed]] HtOperationData {

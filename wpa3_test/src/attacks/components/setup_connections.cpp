@@ -134,13 +134,13 @@ void client_ap_setup(RunStatus &rs, const bool check_way_eapol) {
 				log(LogLevel::WARNING, "{}: could not parse MAC from '{}'", event, matched_line);
 				break;
 			}
-			const MacAddr mac(m[0].str());
+			const string mac = m[0].str();
 			if(required_mac.has_value() && mac != *required_mac) {
 				log(LogLevel::INFO, "Ignoring connection from {} (waiting for {})", mac, *required_mac);
 				continue;
 			}
-			rs.get_actor("client")->set(SK::mac, mac.to_string());
-			rs.get_actor("client")->set(SK::permanent_mac, mac.to_string());
+			rs.get_actor("client")->set(SK::mac, mac);
+			rs.get_actor("client")->set(SK::permanent_mac, mac);
 			log(LogLevel::INFO, "client connected: {}", matched_line);
 			break;
 		}

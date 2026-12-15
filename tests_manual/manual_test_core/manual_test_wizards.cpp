@@ -194,7 +194,7 @@ void print_external_entities(const vector<EntityInfo> &entities) {
 
 	vector<ActorPtr> aps;
 	vector<ActorPtr> stas;
-	const Tins::HWAddress<6> no_peer{};
+	const MacAddr no_peer{};
 
 	for(const auto &[actor, macs]: entities) {
 		if(actor[BK::AP].value_or(false)) {

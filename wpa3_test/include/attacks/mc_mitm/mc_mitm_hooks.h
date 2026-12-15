@@ -17,7 +17,7 @@ public:
 
 	// before AssocRequest rx on rogue channel
 	// return true if function should NOT continue to default
-	virtual bool on_assoc_request(McMitm &, Tins::Dot11 &, Tins::HWAddress<6> /*addr2*/) { return false; }
+	virtual bool on_assoc_request(McMitm &, Tins::Dot11 &, MacAddr /*addr2*/) { return false; }
 
 	virtual void on_client_connected(McMitm &) {}
 };

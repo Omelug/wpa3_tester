@@ -1,5 +1,6 @@
 #include "attacks/DoS_hard/cookie_guzzler/capture_commit_values.h"
 #include <attacks/components/sniffer_helper.h>
+#include "attacks/mc_mitm/wifi_util.h"
 #include <csignal>
 #include <fstream>
 #include <tins/hw_address.h>
@@ -21,7 +22,7 @@ using namespace chrono;
 
 namespace wpa3_tester::cookie_guzzler {
 optional<sae_helper::SAEPair> capture_sae_commit(
-	const HWAddress<6> &ap_mac, const int timeout_sec, pcap_t *handle, const string &iface) {
+	const MacAddr &ap_mac, const int timeout_sec, pcap_t *handle, const string &iface) {
 	char errbuf[PCAP_ERRBUF_SIZE];
 	const bool owns = handle == nullptr;
 	if(owns) {
@@ -101,7 +102,7 @@ static string create_wpa_supplicant_config(const string &ssid, const uint16_t sa
 }
 
 optional<sae_helper::SAEPair> get_commit_values(RunStatus &rs, const string &iface, const string &sniff_iface,
-	const string &ssid, const HWAddress<6> &ap_mac, const int timeout, const uint16_t sae_group) {
+	const string &ssid, const MacAddr &ap_mac, const int timeout, const uint16_t sae_group) {
 	if(iface == sniff_iface) throw invalid_argument("Interface names cant be same");
 	const string pid_file = "/tmp/wpa_supplicant_get_commit_values.pid";
 	const string conf_path = create_wpa_supplicant_config(ssid, sae_group);
@@ -130,21 +131,21 @@ sae_helper::SAEPair make_probe_pair(const uint16_t gid) {
 	p.group_id = static_cast<sae_defs::SaeGroup>(gid);
 	p.scalar.assign(len, 0); p.scalar.back() = 2;
 	p.element.resize(len * 2);
-	BN_bn2binpad(x, p.element.data(), len);
-	BN_bn2binpad(y, p.element.data() + len, len);
+	BN_bn2binpad(x, p.element.data(), static_cast<int>(len));
+	BN_bn2binpad(y, p.element.data() + len, static_cast<int>(len));
 	BN_free(x); BN_free(y); EC_GROUP_free(grp);
 	return p;
 }
 
 static unordered_map<uint16_t, sae_helper::SAEPair> probe_supported_groups(
-	const HWAddress<6> &ap_mac, const HWAddress<6> &att_mac, const string &mon_iface) {
+	const MacAddr &ap_mac, const MacAddr &att_mac, const string &mon_iface) {
 	unordered_map<uint16_t, sae_helper::SAEPair> result;
 	PacketSender sender(mon_iface);
 
 	for(const uint16_t gid : {static_cast<uint16_t>(19), static_cast<uint16_t>(20), static_cast<uint16_t>(21)}) {
 		char errbuf[PCAP_ERRBUF_SIZE];
 		// open before sending so AP's fast response lands in the kernel buffer
-		pcap_t *handle = pcap_open_live(mon_iface.c_str(), 2000, 1, 100, errbuf);
+		pcap_t *handle = pcap_open_live(mon_iface.c_str(), 2000, 1, 100, errbuf); //FIXME hardcoded
 		if(!handle) { log(LogLevel::WARNING, "probe group {}: pcap failed: {}", gid, errbuf); continue; }
 		pcap_setnonblock(handle, 1, errbuf);
 
@@ -166,7 +167,7 @@ static unordered_map<uint16_t, sae_helper::SAEPair> probe_supported_groups(
 }
 
 unordered_map<uint16_t, sae_helper::SAEPair> get_commit_values_all_groups(RunStatus &rs,
-	const string &sniff_iface, const HWAddress<6> &ap_mac) {
+	const string &sniff_iface, const MacAddr &ap_mac) {
 	const ActorPtr att = rs.get_actor("attacker");
 	const Channel ch = rs.get_actor("ap")->get_channel();
 

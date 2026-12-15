@@ -16,7 +16,7 @@ TEST_CASE("parse_acm_response - valid ACM commit packet from pcap") {
 	const ACMCookie &cookie = result.value();
 
 	// receiver address
-	HWAddress<6> expected_sta_mac("78:98:e8:55:3e:8d");
+	MacAddr expected_sta_mac("78:98:e8:55:3e:8d");
 	CHECK_EQ(cookie.sta_mac, expected_sta_mac);
 	REQUIRE(!cookie.token.empty());
 	// anti-Clogging Token: 0001d5e6fdae673642ddbb59598404fbf768f848820e3dcaaeffefa1c6d3ace7

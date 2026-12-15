@@ -11,8 +11,8 @@ using namespace wpa3_tester;
 TEST_CASE("MonitorSocket receives all auth frames from pcap") {
 	const string pcap_path = "./test_data/rogue_client_capture.pcapng";
 
-	const HWAddress<6> ap_mac = "78:98:e8:55:3e:8d";
-	const HWAddress<6> client_mac = "24:ec:99:bf:c7:cf";
+	const MacAddr ap_mac = "78:98:e8:55:3e:8d";
+	const MacAddr client_mac = "24:ec:99:bf:c7:cf";
 
 	int expected_ap_to_client = 0;
 	int expected_client_to_ap = 0;

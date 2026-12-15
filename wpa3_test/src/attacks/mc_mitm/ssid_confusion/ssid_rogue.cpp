@@ -17,30 +17,30 @@ void SsidConfusion::send_to_real(const frame_raw_t &raw) const {
 	sock_real->send(full_radiotap, netconfig.real_channel);
 }
 // response to all clients
-FrameProcess SsidConfusion::handle_probe(const HWAddress<6> addr2, const PDU *pdu, const Dot11 &dot11) {
+FrameProcess SsidConfusion::handle_probe(const MacAddr addr2, const PDU *pdu, const Dot11 &dot11) {
 	if(dot11.find_pdu<Dot11ProbeRequest>()) {
-		const bool directed = dot11.addr1() == HWAddress<6>(ap.get(SK::mac));
+		const bool directed = dot11.addr1() == MacAddr(ap.get(SK::mac));
 		const bool wildcard = dot11.addr1() == HWAddress<6>::broadcast;
 		if(!directed && !wildcard) return STOP;
-		probe_resp->addr1(addr2);
+		probe_resp->addr1(tins_mac(addr2));
 		const unique_ptr<Dot11ProbeResponse> resp(probe_resp->clone());
-		resp->addr1(addr2);
+		resp->addr1(tins_mac(addr2));
 		send_to_rogue(*resp);
 		display_traffic(*pdu, "Rogue channel", " -- Replied");
-		if(addr2 == HWAddress<6>(sta.get(SK::mac)) && client_state.get_state() < ClientState::Authenticated)
+		if(addr2 == MacAddr(sta.get(SK::mac)) && client_state.get_state() < ClientState::Authenticated)
 			client_state.update_state(ClientState::Finding);
 		return STOP;
 	}
 	if(dot11.find_pdu<Dot11ProbeResponse>()) return STOP;
 	return CONTINUE;
 }
-FrameProcess SsidConfusion::handle_open_auth(const HWAddress<6> &addr2, Dot11 &dot11) {
+FrameProcess SsidConfusion::handle_open_auth(const MacAddr &addr2, Dot11 &dot11) {
 	const auto *auth = dot11.find_pdu<Dot11Authentication>();
 	if(!auth) return CONTINUE;
 	if(client_state.get_state() >= ClientState::GotMitm) return STOP;
 	if(auth->auth_algorithm() == dot11::AUTH_ALG_OPEN && auth->auth_seq_number() == dot11::AUTH_SEQ_REQ) {
 		// Open: respond locally (no round-trip delay)
-		Dot11Authentication resp(addr2, rogue_ap->get(SK::mac));
+		Dot11Authentication resp(tins_mac(addr2), tins_mac(rogue_ap->get(SK::mac)));
 		resp.addr3(rogue_ap->get(SK::mac));
 		resp.auth_seq_number(dot11::AUTH_SEQ_RESP);
 		resp.auth_algorithm(dot11::AUTH_ALG_OPEN);
@@ -55,9 +55,9 @@ FrameProcess SsidConfusion::handle_open_auth(const HWAddress<6> &addr2, Dot11 &d
 	client_state.update_state(ClientState::Authenticated);
 	return STOP;
 }
-FrameProcess SsidConfusion::handle_eapol_rogue(const HWAddress<6> addr2, const PDU &pdu, const frame_raw_t &raw) const {
+FrameProcess SsidConfusion::handle_eapol_rogue(const MacAddr addr2, const PDU &pdu, const frame_raw_t &raw) const {
 	// EAPOL STA -> AP
-	if(addr2 == sta.get(SK::mac) && is_eapol(pdu)) {
+	if(addr2 == MacAddr(sta.get(SK::mac)) && is_eapol(pdu)) {
 		const auto msg = get_eapol_msg_num(raw);
 		if(msg == EapolMsg::Msg1 || msg == EapolMsg::Msg3) return STOP; //block cycles
 		if(msg == EapolMsg::Msg2 || msg == EapolMsg::Msg4) return CONTINUE;
@@ -67,7 +67,7 @@ FrameProcess SsidConfusion::handle_eapol_rogue(const HWAddress<6> addr2, const P
 	}
 	return CONTINUE;
 }
-FrameProcess SsidConfusion::handle_assoc_request(const HWAddress<6> &addr2, Dot11 &dot11, const frame_raw_t &raw) {
+FrameProcess SsidConfusion::handle_assoc_request(const MacAddr &addr2, Dot11 &dot11, const frame_raw_t &raw) {
 	if(!dot11.find_pdu<Dot11AssocRequest>() && !dot11.find_pdu<Dot11ReAssocRequest>())
 		return CONTINUE;
 	auto full_radiotap = ensure_radiotap(raw);
@@ -86,9 +86,9 @@ FrameProcess SsidConfusion::handle_assoc_request(const HWAddress<6> &addr2, Dot1
 	return STOP;
 }
 FrameProcess SsidConfusion::handle_mgmt_action_rogue(
-	const HWAddress<6> addr2, const Dot11 &dot11, const frame_raw_t &raw) const {
+	const MacAddr addr2, const Dot11 &dot11, const frame_raw_t &raw) const {
 	if(dot11.type() != dot11::TYPE_MGMT || dot11.subtype() != dot11::MGMT_ACTION) return CONTINUE;
-	if(addr2 != HWAddress<6>(sta.get(SK::mac))) return CONTINUE;
+	if(addr2 != MacAddr(sta.get(SK::mac))) return CONTINUE;
 	display_traffic(dot11, "Rogue channel", " MGMT_ACTION -- relay to real");
 	send_to_real(raw);
 	return STOP;
@@ -114,7 +114,7 @@ void SsidConfusion::handle_rx_rogue_chan(const std::unique_ptr<PDU> &pdu, const 
 	SOLVE_OR_CONTINUE(handle_eapol_rogue(addr2, *pdu, raw))
 	#undef SOLVE_OR_CONTINUE
 	if(handle_mgmt_action_rogue(addr2, *dot11, raw)) return;
-	if(addr2 == sta.get(SK::mac)) {
+	if(addr2 == MacAddr(sta.get(SK::mac))) {
 		handle_disconnect_rogue(*dot11);
 		if(dot11->type() == Dot11::DATA &&
 		   client_state.get_state() >= ClientState::Associated &&

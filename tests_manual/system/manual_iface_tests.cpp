@@ -20,12 +20,12 @@ struct TestConfig{
     static inline string base_iface = "wlan1"; // HARDCODED
     static inline optional<string> netns = nullopt;
     static inline int channel = 4;
-    static inline auto mac_addr = HWAddress<6>("00:11:22:33:44:55");
+    static inline auto mac_addr = MacAddr("00:11:22:33:44:55");
 };
 
 TEST_CASE("iface mac address change - to fake and back") {
-    HWAddress<6> target_mac = TestConfig::mac_addr;
-    HWAddress<6> original_mac = hw_capabilities::get_mac_address(TestConfig::base_iface, TestConfig::netns);
+    MacAddr target_mac = TestConfig::mac_addr;
+    MacAddr original_mac = hw_capabilities::get_mac_address(TestConfig::base_iface, TestConfig::netns);
 
     REQUIRE_NOTHROW(hw_capabilities::set_mac_address(TestConfig::base_iface, target_mac, TestConfig::netns));
     CHECK_EQ(hw_capabilities::get_mac_address(TestConfig::base_iface, TestConfig::netns),target_mac);

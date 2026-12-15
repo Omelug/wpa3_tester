@@ -130,17 +130,17 @@ TEST_CASE("make_sae_commit - base") {
 		sae_params.element = expected_element;
 		sae_params.status = 0;
 
-		const auto ap_mac = HWAddress<6>("11:22:33:44:55:66");
-		const auto sta_mac = HWAddress<6>("AA:BB:Cc:DD:EE:FF");
+		const auto ap_mac = MacAddr("11:22:33:44:55:66");
+		const auto sta_mac = MacAddr("AA:BB:Cc:DD:EE:FF");
 		rt = wpa3_tester::sae_helper::make_sae_commit(ap_mac, sta_mac, sae_params);
 	}
 	CHECK_EQ(rt.pdu_type(), Dot11::RADIOTAP);
 	Dot11Authentication auth;
 	CHECK_NOTHROW(auth = rt.rfind_pdu<Dot11Authentication>());
 
-	CHECK_EQ(auth.addr1(), HWAddress<6>("11:22:33:44:55:66"));
-	CHECK_EQ(auth.addr2(), HWAddress<6>("AA:BB:CC:DD:EE:FF"));
-	CHECK_EQ(auth.addr3(), HWAddress<6>("11:22:33:44:55:66"));
+	CHECK_EQ(auth.addr1(), MacAddr("11:22:33:44:55:66"));
+	CHECK_EQ(auth.addr2(), MacAddr("AA:BB:CC:DD:EE:FF"));
+	CHECK_EQ(auth.addr3(), MacAddr("11:22:33:44:55:66"));
 	CHECK_EQ(auth.subtype(), Dot11::AUTH);
 
 	auto raw = rt.serialize();

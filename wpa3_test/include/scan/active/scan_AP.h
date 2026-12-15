@@ -16,6 +16,9 @@ public:
 	static void print_AKMs(std::stringstream &ss, const Tins::RSNInformation::akm_type &akms);
 	static void print_AKM(std::stringstream &ss, Tins::RSNInformation::AKMSuites akm);
 	[[nodiscard]] std::string to_str() const;
+	[[nodiscard]] bool is_enterprise() const;
+	[[nodiscard]] std::string mfp_str() const;
+	[[nodiscard]] std::vector<std::string> akm_strings() const;
 	void load(const std::unique_ptr<Tins::Dot11Beacon> &beacon_to_load);
 };
 

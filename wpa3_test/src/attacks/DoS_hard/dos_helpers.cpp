@@ -11,9 +11,9 @@ using namespace Tins;
 
 namespace wpa3_tester::dos_helpers {
 // TODO make alternative external WB
-vector<HWAddress<6>> get_connected_stas(RunStatus &rs) {
+vector<MacAddr> get_connected_stas(RunStatus &rs) {
 	const ActorPtr ap = rs.get_actor("ap");
-	vector<HWAddress<6>> result;
+	vector<MacAddr> result;
 
 	const string ap_mac = ap.get(SK::mac);
 	const string out = ap->conn->exec("iw dev | awk '/Interface/{iface=$2} /type AP/{print iface}' | "

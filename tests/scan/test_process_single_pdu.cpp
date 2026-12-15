@@ -34,7 +34,7 @@ TEST_SUITE("process_single_pdu state") {
 		const vector<uint8_t> garbage = { 0xDE, 0xAD, 0xBE, 0xEF };
 		ActorMACMap seen;
 		AssocMap assoc;
-		set<HWAddress<6>> reported;
+		set<MacAddr> reported;
 
 		TestableRunStatus t{};
 		CHECK_FALSE(t.process_single_pdu(garbage, seen, assoc, reported, {}, {}));
@@ -46,7 +46,7 @@ TEST_SUITE("process_single_pdu state") {
 		constexpr vector<uint8_t> empty;
 		ActorMACMap seen;
 		AssocMap assoc;
-		set<HWAddress<6>> reported;
+		set<MacAddr> reported;
 
 		TestableRunStatus t{};
 		CHECK_FALSE(t.process_single_pdu(empty, seen, assoc, reported, {}, {}));
@@ -58,13 +58,13 @@ TEST_SUITE("process_single_pdu state") {
 		REQUIRE_FALSE(frames.empty());
 		ActorMACMap seen;
 		AssocMap assoc;
-		set<HWAddress<6>> reported;
+		set<MacAddr> reported;
 
 		TestableRunStatus t{};
 		t.process_single_pdu(frames[0], seen, assoc, reported, make_ap_req("mc_mitm_test"), {});
 
-		REQUIRE(seen.contains(HWAddress<6>("24:ec:99:bf:b0:a1")));
-		CHECK(seen.at(HWAddress<6>("24:ec:99:bf:b0:a1"))[BK::AP].value_or(false));
+		REQUIRE(seen.contains(MacAddr("24:ec:99:bf:b0:a1")));
+		CHECK(seen.at(MacAddr("24:ec:99:bf:b0:a1"))[BK::AP].value_or(false));
 	}
 
 	TEST_CASE("first new actor is inserted into reported set") {
@@ -72,12 +72,12 @@ TEST_SUITE("process_single_pdu state") {
 		REQUIRE_FALSE(frames.empty());
 		ActorMACMap seen;
 		AssocMap assoc;
-		set<HWAddress<6>> reported;
+		set<MacAddr> reported;
 
 		TestableRunStatus t{};
 		t.process_single_pdu(frames[0], seen, assoc, reported, {}, {});
 
-		CHECK(reported.contains(HWAddress<6>("24:ec:99:bf:b0:a1")));
+		CHECK(reported.contains(MacAddr("24:ec:99:bf:b0:a1")));
 	}
 
 	TEST_CASE("second call with same beacon does not re-insert into reported") {
@@ -85,7 +85,7 @@ TEST_SUITE("process_single_pdu state") {
 		REQUIRE_FALSE(frames.empty());
 		ActorMACMap seen;
 		AssocMap assoc;
-		set<HWAddress<6>> reported;
+		set<MacAddr> reported;
 
 		TestableRunStatus t{};
 		t.process_single_pdu(frames[0], seen, assoc, reported, {}, {});
@@ -103,7 +103,7 @@ TEST_SUITE("process_single_pdu requirements") {
 		REQUIRE_FALSE(frames.empty());
 		ActorMACMap seen;
 		AssocMap assoc;
-		set<HWAddress<6>> reported;
+		set<MacAddr> reported;
 		TestableRunStatus t{};
 		CHECK(t.process_single_pdu(frames[0], seen, assoc, reported, make_ap_req("mc_mitm_test"), {}));
 	}
@@ -113,7 +113,7 @@ TEST_SUITE("process_single_pdu requirements") {
 		REQUIRE_FALSE(frames.empty());
 		ActorMACMap seen;
 		AssocMap assoc;
-		set<HWAddress<6>> reported;
+		set<MacAddr> reported;
 
 		TestableRunStatus t{};
 		CHECK_FALSE(t.process_single_pdu(frames[0], seen, assoc, reported, make_ap_req("nonexistent_ssid"), {}));
@@ -124,7 +124,7 @@ TEST_SUITE("process_single_pdu requirements") {
 		REQUIRE_FALSE(frames.empty());
 		ActorMACMap seen;
 		AssocMap assoc;
-		set<HWAddress<6>> reported;
+		set<MacAddr> reported;
 
 		TestableRunStatus t{};
 		CHECK_FALSE(t.process_single_pdu(frames[0], seen, assoc, reported, make_sta_req(), {}));
@@ -141,7 +141,7 @@ TEST_SUITE("process_single_pdu conn_conds") {
 		REQUIRE_FALSE(frames.empty());
 		ActorMACMap seen;
 		AssocMap assoc;
-		set<HWAddress<6>> reported;
+		set<MacAddr> reported;
 
 		ActorMap actors;
 		auto sta_cfg = make_shared<Actor_Config_external>();
@@ -161,7 +161,7 @@ TEST_SUITE("process_single_pdu conn_conds") {
 		REQUIRE_FALSE(frames.empty());
 		ActorMACMap seen;
 		AssocMap assoc;
-		set<HWAddress<6>> reported;
+		set<MacAddr> reported;
 
 		TestableRunStatus t{};
 		CHECK_FALSE(

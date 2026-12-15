@@ -48,7 +48,7 @@ void manual_get_commit_values_test(){
     log(LogLevel::INFO, "Timeout: {} seconds", timeout);
 
     // Perform the capture
-    const HWAddress<6> ap_mac(ap_mac_str);
+    const MacAddr ap_mac(ap_mac_str);
     RunStatus rs;
     const optional<sae_helper::SAEPair> sae_params =
             cookie_guzzler::get_commit_values(rs, iface_name, iface_config->get_mon_iface(), ssid, ap_mac, timeout);

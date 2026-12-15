@@ -21,7 +21,7 @@ void SsidConfusion::send_to_rogue(const frame_raw_t &raw) const {
 	sock_rogue->send(full_radiotap, netconfig.rogue_channel);
 }
 FrameProcess SsidConfusion::handle_eapol_real(
-	const HWAddress<6> addr2, const PDU &pdu,
+	const MacAddr addr2, const PDU &pdu,
 	const frame_raw_t &raw) const {
 	// EAPOL AP -> STA on real channel
 	if(addr2 == ap.get(SK::mac) && is_eapol(pdu)) {
@@ -48,7 +48,7 @@ FrameProcess SsidConfusion::handle_eapol_real(
 	}
 	return CONTINUE;
 }
-FrameProcess SsidConfusion::handle_probe_real(const HWAddress<6> addr2, const Dot11 &dot11) {
+FrameProcess SsidConfusion::handle_probe_real(const MacAddr addr2, const Dot11 &dot11) {
 	if(dot11.find_pdu<Dot11ProbeRequest>() || dot11.find_pdu<Dot11ProbeResponse>()){
 		// only if not associated, to not disconnect of background scanning
 		if(addr2 == sta.get(SK::mac) && client_state.get_state() < ClientState::Associated){
@@ -59,7 +59,7 @@ FrameProcess SsidConfusion::handle_probe_real(const HWAddress<6> addr2, const Do
 	}
 	return CONTINUE;
 }
-FrameProcess SsidConfusion::handle_mgmt_action_real(const HWAddress<6> addr1, const Dot11 &dot11, const frame_raw_t &raw) const {
+FrameProcess SsidConfusion::handle_mgmt_action_real(const MacAddr addr1, const Dot11 &dot11, const frame_raw_t &raw) const {
 	//Don't know what exactly - for example SA Query Request from real AP -> relay to STA on rogue (transparent, MIC stays valid)
 	if(dot11.type() == dot11::TYPE_MGMT && dot11.subtype() == dot11::MGMT_ACTION && addr1 == rogue_sta.get(SK::mac)) {
 		display_traffic(dot11, "Real channel", " MGMT_ACTION -- relay to rogue");
@@ -69,7 +69,7 @@ FrameProcess SsidConfusion::handle_mgmt_action_real(const HWAddress<6> addr1, co
 	return CONTINUE;
 }
 FrameProcess SsidConfusion::handle_assoc_real(
-	const HWAddress<6> addr1, const PDU &pdu,
+	const MacAddr addr1, const PDU &pdu,
 	const frame_raw_t &raw) const {
 	auto *dot11 = pdu.find_pdu<Dot11>();
 	// relay real AP assoc response back to STA (rewrite BSSID so STA accepts it)
@@ -97,7 +97,7 @@ void SsidConfusion::handle_rx_real_chan(const std::unique_ptr<PDU> &pdu, const f
 			return;
 	}
 	const auto [addr1, addr2] = get_addrs(*pdu, raw);
-	if(addr2 == HWAddress<6>() && dot11->type() != Dot11::CONTROL){
+	if(addr2 == MacAddr() && dot11->type() != Dot11::CONTROL){
 		log(LogLevel::DEBUG, "Real channel: Unknown frame type");
 		return;
 	}
@@ -106,7 +106,7 @@ void SsidConfusion::handle_rx_real_chan(const std::unique_ptr<PDU> &pdu, const f
 	if(dot11->type() == dot11::TYPE_CTRL && dot11->subtype()) return;
 	if(dot11->find_pdu<Dot11Beacon>()) return; // don't relay real AP beacons
 	if(dot11->find_pdu<Dot11Authentication>()) {
-		if(addr1 == rogue_sta.get(SK::mac)) {
+		if(addr1 == MacAddr(rogue_sta.get(SK::mac))) {
 			// relay AP auth response back to client (SAE commit/confirm, or Open seq=2)
 			auto relayed = ensure_radiotap(raw);
 			const size_t rt_len = radiotap::get_rt_len(relayed);
@@ -131,7 +131,7 @@ void SsidConfusion::handle_rx_real_chan(const std::unique_ptr<PDU> &pdu, const f
 	SOLVE_OR_CONTINUE(handle_assoc_real(addr1, *pdu, raw))
 	SOLVE_OR_CONTINUE(handle_mgmt_action_real(addr1, *dot11, raw))
 	#undef SOLVE_OR_CONTINUE
-	if((addr1 == rogue_sta.get(SK::mac) || addr2 == ap.get(SK::mac)) && client_state.get_state() >= ClientState::Associated) {
+	if((addr1 == MacAddr(rogue_sta.get(SK::mac)) || addr2 == MacAddr(ap.get(SK::mac))) && client_state.get_state() >= ClientState::Associated) {
 		// libtins truncates SNAP/EAPOL frames -> handle_eapol_real misses msg1; strip here as fallback
 		auto to_send = raw;
 		strip_pmkid_kde(to_send);

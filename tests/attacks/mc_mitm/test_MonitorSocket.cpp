@@ -118,9 +118,9 @@ TEST_SUITE("MonitorSocket::build_inject_frame") {
 
 static vector<uint8_t> make_assoc_req_raw(const string &ssid) {
 	Dot11AssocRequest req;
-	req.addr1(HWAddress<6>("ff:ff:ff:ff:ff:ff"));
-	req.addr2(HWAddress<6>("aa:bb:cc:dd:ee:ff"));
-	req.addr3(HWAddress<6>("11:22:33:44:55:66"));
+	req.addr1(MacAddr::broadcast());
+	req.addr2(MacAddr("aa:bb:cc:dd:ee:ff"));
+	req.addr3(MacAddr("11:22:33:44:55:66"));
 	req.capabilities().ess(true);
 	req.capabilities().privacy(true);
 	req.capabilities().short_preamble(true);
@@ -142,9 +142,9 @@ static string ssid_from_raw(const frame_raw_t &raw) {
 
 static frame_raw_t make_beacon_raw(const string &ssid) {
 	Dot11Beacon beacon;
-	beacon.addr1(HWAddress<6>("ff:ff:ff:ff:ff:ff"));
-	beacon.addr2(HWAddress<6>("aa:bb:cc:dd:ee:ff"));
-	beacon.addr3(HWAddress<6>("aa:bb:cc:dd:ee:ff"));
+	beacon.addr1(MacAddr::broadcast());
+	beacon.addr2(MacAddr("aa:bb:cc:dd:ee:ff"));
+	beacon.addr3(MacAddr("aa:bb:cc:dd:ee:ff"));
 	beacon.add_option({ Dot11::SSID, static_cast<uint8_t>(ssid.size()),
 		reinterpret_cast<const uint8_t *>(ssid.data()) });
 	return beacon.serialize();

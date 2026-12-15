@@ -51,6 +51,7 @@ IncludeCategories:
     Priority: 3
 IncludeIsMainRegex: '([-_](test|unittest))?$'
 IndentPPDirectives: BeforeHash
+InsertBraces: true
 InsertNewlineAtEOF: true
 SpaceAfterTemplateKeyword: false
 SpaceBeforeCtorInitializerColon: false

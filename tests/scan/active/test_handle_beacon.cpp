@@ -13,7 +13,7 @@ TEST_SUITE("handle_beacon") {
 		// mock beacon PDU
 		Dot11Beacon beacon;
 		beacon.ssid("TestNetwork");
-		beacon.addr2(HWAddress<6>("00:11:22:33:44:55"));
+		beacon.addr2(MacAddr("00:11:22:33:44:55"));
 
 		RSNInformation rsn_info;
 		rsn_info.capabilities(0x0001); // MFP capable
@@ -21,21 +21,21 @@ TEST_SUITE("handle_beacon") {
 		rsn_info.add_akm_cypher(RSNInformation::EAP);
 		beacon.rsn_information(rsn_info);
 
-		auto result = handle_beacon(beacon, HWAddress<6>("00:11:22:33:44:55"), nullopt);
+		auto result = handle_beacon(beacon, MacAddr("00:11:22:33:44:55"), nullopt);
 		CHECK_NE(result, nullopt); //TODO Dadd more chacks
 	}
 
 	TEST_CASE("handle_beacon rejects different MAC") {
 		Dot11ProbeRequest probe_req;
-		probe_req.addr2(HWAddress<6>("00:11:22:33:44:55"));
-		auto result = handle_beacon(probe_req, HWAddress<6>("00:42:22:42:44:42"), nullopt);
+		probe_req.addr2(MacAddr("00:11:22:33:44:55"));
+		auto result = handle_beacon(probe_req, MacAddr("00:42:22:42:44:42"), nullopt);
 		CHECK_EQ(result, nullopt);
 	}
 
 	TEST_CASE("handle_beacon rejects non-beacon PDUs") {
 		Dot11ProbeRequest probe_req;
-		probe_req.addr2(HWAddress<6>("00:11:22:33:44:55"));
-		auto result = handle_beacon(probe_req, HWAddress<6>("00:11:22:33:44:55"), nullopt);
+		probe_req.addr2(MacAddr("00:11:22:33:44:55"));
+		auto result = handle_beacon(probe_req, MacAddr("00:11:22:33:44:55"), nullopt);
 		CHECK_EQ(result, nullopt);
 	}
 }

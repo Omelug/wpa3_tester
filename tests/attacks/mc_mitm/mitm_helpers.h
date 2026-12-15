@@ -19,8 +19,8 @@ public:
 	std::string rogue_pcap_path = "/tmp/mc_mitm_test_rogue.pcap";
 	void init_csa_frames() {
 		csa_frames = CSA_attack::get_CSA_frames(
-			Tins::HWAddress<6>(ap->get(SK::mac)), netconfig.real_channel, netconfig.rogue_channel,
-			beacon, Tins::HWAddress<6>(sta->get(SK::mac)));
+			MacAddr(ap->get(SK::mac)), netconfig.real_channel, netconfig.rogue_channel,
+			beacon, MacAddr(sta->get(SK::mac)));
 	}
 	void send_to_real(Tins::PDU &pdu) const override;
 	void send_to_real(const frame_raw_t &raw) const override;

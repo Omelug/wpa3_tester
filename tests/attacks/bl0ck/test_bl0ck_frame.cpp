@@ -10,8 +10,8 @@ using namespace filesystem;
 
 namespace wpa3_tester {
 TEST_CASE("send_bl0ck_frame - creates and saves BAR frames to pcap") {
-	const HWAddress<6> ap_mac("00:11:22:33:44:55");
-	const HWAddress<6> sta_mac("AA:BB:CC:DD:EE:FF");
+	const MacAddr ap_mac("00:11:22:33:44:55");
+	const MacAddr sta_mac("AA:BB:CC:DD:EE:FF");
 
 	const path output_dir = temp_directory_path() / "bl0ck_test";
 	create_directories(output_dir);

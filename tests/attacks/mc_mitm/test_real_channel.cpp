@@ -17,7 +17,7 @@ namespace wpa3_tester {
 namespace {
 
 // real channel EAPOL: addr1=STA(dst), addr2=AP(src) - fixture sta=addr1, ap=addr2
-unique_ptr<McMitmTestable> make_real_eapol_fixture(const char *pcap_path, HWAddress<6> &out_a1, HWAddress<6> &out_a2) {
+unique_ptr<McMitmTestable> make_real_eapol_fixture(const char *pcap_path, MacAddr &out_a1, MacAddr &out_a2) {
 	auto [rt, raw] = test_helpers::load_frame(pcap_path);
 	const auto addrs = get_addrs(rt, raw);
 	out_a1 = addrs.addr1; // STA (destination)
@@ -45,31 +45,31 @@ TEST_SUITE("handle_probe_real") {
     TEST_CASE("ProbeRequest -> STOP, 1 real send") {
         auto m = make_fixture();
         m->probe_resp = make_unique<Dot11ProbeResponse>();
-        m->probe_resp->addr2(HWAddress<6>(AP_MAC));
-        m->probe_resp->addr3(HWAddress<6>(AP_MAC));
+        m->probe_resp->addr2(MacAddr(AP_MAC));
+        m->probe_resp->addr3(MacAddr(AP_MAC));
 
         Dot11ProbeRequest req;
-        req.addr1(HWAddress<6>(AP_MAC));
-        req.addr2(HWAddress<6>(CLIENT_MAC));
+        req.addr1(MacAddr(AP_MAC));
+        req.addr2(MacAddr(CLIENT_MAC));
 
-        CHECK_EQ(m->handle_probe_real(HWAddress<6>(CLIENT_MAC), req), STOP);
+        CHECK_EQ(m->handle_probe_real(MacAddr(CLIENT_MAC), req), STOP);
         CHECK_EQ(m->real_send_count, 1);
     }
 
     TEST_CASE("ProbeResponse -> STOP, no send") {
         auto m = make_fixture();
         // auto avoids most-vexing-parse (both args are named constants)
-        auto resp = Dot11ProbeResponse(HWAddress<6>(CLIENT_MAC), HWAddress<6>(AP_MAC));
+        auto resp = Dot11ProbeResponse(MacAddr(CLIENT_MAC), MacAddr(AP_MAC));
 
-        CHECK_EQ(m->handle_probe_real(HWAddress<6>(AP_MAC), resp), STOP);
+        CHECK_EQ(m->handle_probe_real(MacAddr(AP_MAC), resp), STOP);
         CHECK_EQ(m->real_send_count, 0);
     }
 
     TEST_CASE("Beacon -> CONTINUE") {
         auto m = make_fixture();
-        Dot11Beacon beacon(HWAddress<6>("ff:ff:ff:ff:ff:ff"), HWAddress<6>(AP_MAC));
+        Dot11Beacon beacon(MacAddr::broadcast(), MacAddr(AP_MAC));
 
-        CHECK_EQ(m->handle_probe_real(HWAddress<6>(AP_MAC), beacon), CONTINUE);
+        CHECK_EQ(m->handle_probe_real(MacAddr(AP_MAC), beacon), CONTINUE);
     }
 }*/
 
@@ -79,21 +79,21 @@ TEST_SUITE("handle_auth_from_client_real") {
 		auto m = make_fixture();
 		m->beacon = make_unique<Dot11Beacon>();
 
-		Dot11Authentication auth(HWAddress<6>(AP_MAC), HWAddress<6>("de:ad:be:ef:00:01"));
+		Dot11Authentication auth(MacAddr(AP_MAC), MacAddr("de:ad:be:ef:00:01"));
 		auth.auth_algorithm(dot11::AUTH_ALG_OPEN);
 		auth.auth_seq_number(dot11::AUTH_SEQ_REQ);
 
-		CHECK_EQ(m->handle_auth_from_client_real(HWAddress<6>(AP_MAC), auth), CONTINUE);
+		CHECK_EQ(m->handle_auth_from_client_real(MacAddr(AP_MAC), auth), CONTINUE);
 		CHECK_EQ(m->real_send_count, 0);
 	}
 
 	TEST_CASE("addr1 != AP_MAC -> CONTINUE, no send") {
 		auto m = make_fixture();
-		auto auth = Dot11Authentication(HWAddress<6>(AP_MAC), HWAddress<6>(CLIENT_MAC));
+		auto auth = Dot11Authentication(MacAddr(AP_MAC), MacAddr(CLIENT_MAC));
 		auth.auth_algorithm(dot11::AUTH_ALG_OPEN);
 		auth.auth_seq_number(dot11::AUTH_SEQ_REQ);
 
-		CHECK_EQ(m->handle_auth_from_client_real(HWAddress<6>("00:00:00:00:00:01"), auth), CONTINUE);
+		CHECK_EQ(m->handle_auth_from_client_real(MacAddr("00:00:00:00:00:01"), auth), CONTINUE);
 		CHECK_EQ(m->real_send_count, 0);
 	}
 
@@ -104,11 +104,11 @@ TEST_SUITE("handle_auth_from_client_real") {
 		m->init_csa_frames(); // populate csa_frames before handler uses them
 
 		// auth->addr2() must equal client_state.get_mac() == CLIENT_MAC
-		auto auth = Dot11Authentication(HWAddress<6>(AP_MAC), HWAddress<6>(CLIENT_MAC));
+		auto auth = Dot11Authentication(MacAddr(AP_MAC), MacAddr(CLIENT_MAC));
 		auth.auth_algorithm(dot11::AUTH_ALG_OPEN);
 		auth.auth_seq_number(dot11::AUTH_SEQ_REQ);
 
-		CHECK_EQ(m->handle_auth_from_client_real(HWAddress<6>(AP_MAC), auth), STOP);
+		CHECK_EQ(m->handle_auth_from_client_real(MacAddr(AP_MAC), auth), STOP);
 		CHECK_GT(m->real_send_count, 0); // at least one CSA beacon injected
 		CHECK(m->client_state.is_state(ClientState::Sent_to_rogue));
 	}
@@ -120,7 +120,7 @@ TEST_SUITE("handle_eapol_real") {
 		auto m = make_fixture();
 		Dot11Beacon beacon;
 
-		CHECK_EQ(m->handle_eapol_real(HWAddress<6>("00:00:00:00:00:01"), HWAddress<6>(AP_MAC), beacon, {}), CONTINUE);
+		CHECK_EQ(m->handle_eapol_real(MacAddr("00:00:00:00:00:01"), MacAddr(AP_MAC), beacon, {}), CONTINUE);
 		CHECK_EQ(m->rogue_send_count, 0);
 	}
 
@@ -128,14 +128,14 @@ TEST_SUITE("handle_eapol_real") {
 		auto m = make_fixture();
 		Dot11Beacon beacon;
 
-		CHECK_EQ(m->handle_eapol_real(HWAddress<6>(CLIENT_MAC), HWAddress<6>("00:00:00:00:00:02"), beacon, {}), CONTINUE);
+		CHECK_EQ(m->handle_eapol_real(MacAddr(CLIENT_MAC), MacAddr("00:00:00:00:00:02"), beacon, {}), CONTINUE);
 		CHECK_EQ(m->rogue_send_count, 0);
 	}
 
 	TEST_CASE("EAPOL M1 from pcap, correct addrs -> STOP, 1 rogue send") {
-		HWAddress<6> addr1, addr2;
+		MacAddr addr1, addr2;
 		auto m = make_real_eapol_fixture("test_data/wifi_util/eapol_m1.pcapng", addr1, addr2);
-		REQUIRE_NE(addr2, HWAddress<6>());
+		REQUIRE_NE(addr2, MacAddr());
 
 		auto [rt, raw] = test_helpers::load_frame("test_data/wifi_util/eapol_m1.pcapng");
 		REQUIRE(is_eapol(rt));
@@ -149,13 +149,13 @@ TEST_SUITE("handle_from_ap_real") {
 
 	TEST_CASE("Beacon -> no forward, no state change") {
 		auto m = make_fixture();
-		Dot11Beacon beacon(HWAddress<6>("ff:ff:ff:ff:ff:ff"), HWAddress<6>(AP_MAC));
+		Dot11Beacon beacon(MacAddr::broadcast(), MacAddr(AP_MAC));
 
 		unique_ptr<PDU> pdu = make_unique<Dot11Beacon>(beacon);
 		auto *dot11 = pdu->find_pdu<Dot11>();
 		REQUIRE_NE(dot11, nullptr);
 
-		m->handle_from_ap_real(*dot11, HWAddress<6>(AP_MAC), pdu->serialize());
+		m->handle_from_ap_real(*dot11, MacAddr(AP_MAC), pdu->serialize());
 
 		CHECK_EQ(m->rogue_send_count, 0);
 		CHECK(m->client_state.is_state(ClientState::GotMitm)); // unchanged
@@ -164,16 +164,16 @@ TEST_SUITE("handle_from_ap_real") {
 	TEST_CASE("Auth seq=2 to client -> dropped (not forwarded)") {
 		auto m = make_fixture();
 
-		auto auth = Dot11Authentication(HWAddress<6>(CLIENT_MAC), HWAddress<6>(AP_MAC));
+		auto auth = Dot11Authentication(MacAddr(CLIENT_MAC), MacAddr(AP_MAC));
 		auth.auth_algorithm(dot11::AUTH_ALG_OPEN);
 		auth.auth_seq_number(dot11::AUTH_SEQ_RESP);
-		auth.addr3(HWAddress<6>(AP_MAC));
+		auth.addr3(MacAddr(AP_MAC));
 
 		unique_ptr<PDU> pdu = make_unique<Dot11Authentication>(auth);
 		auto *dot11 = pdu->find_pdu<Dot11>();
 		REQUIRE_NE(dot11, nullptr);
 
-		m->handle_from_ap_real(*dot11, HWAddress<6>(CLIENT_MAC), pdu->serialize());
+		m->handle_from_ap_real(*dot11, MacAddr(CLIENT_MAC), pdu->serialize());
 
 		CHECK_EQ(m->rogue_send_count, 0);
 	}
@@ -181,14 +181,14 @@ TEST_SUITE("handle_from_ap_real") {
 	TEST_CASE("Data frame to client -> forwarded to rogue") {
 		auto m = make_fixture();
 
-		auto data = Dot11Data(HWAddress<6>(CLIENT_MAC), HWAddress<6>(AP_MAC));
-		data.addr3(HWAddress<6>(AP_MAC));
+		auto data = Dot11Data(MacAddr(CLIENT_MAC), MacAddr(AP_MAC));
+		data.addr3(MacAddr(AP_MAC));
 
 		unique_ptr<PDU> pdu = make_unique<Dot11Data>(data);
 		auto *dot11 = pdu->find_pdu<Dot11>();
 		REQUIRE_NE(dot11, nullptr);
 
-		m->handle_from_ap_real(*dot11, HWAddress<6>(CLIENT_MAC), pdu->serialize());
+		m->handle_from_ap_real(*dot11, MacAddr(CLIENT_MAC), pdu->serialize());
 
 		CHECK_EQ(m->rogue_send_count, 1);
 	}

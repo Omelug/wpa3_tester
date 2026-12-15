@@ -5,6 +5,7 @@
 
 #include "config/RunStatus.h"
 #include "net_parser/dot11_defs.h"
+#include "net_parser/mac_addr.h"
 #include "net_parser/sae_defs.h"
 
 namespace wpa3_tester::sae_helper {
@@ -47,7 +48,7 @@ struct SAEPair {
 };
 
 struct AuthFrame {
-	Tins::HWAddress<6> addr1;
+	MacAddr addr1;
 	uint16_t algorithm{};
 	uint16_t seq{};
 	uint16_t status{};
@@ -56,12 +57,12 @@ struct AuthFrame {
 std::optional<AuthFrame> parse_auth_frame(const frame_raw_t &p);
 std::optional<SAEPair> parse_sae_commit(const frame_raw_t &frame_rt);
 Tins::RadioTap make_sae_commit(
-	const Tins::HWAddress<6> &ap_mac, const Tins::HWAddress<6> &sta_mac, const SAEPair &sae_params);
+	const MacAddr &ap_mac, const MacAddr &sta_mac, const SAEPair &sae_params);
 // Garbage SAE Confirm (seqnum=2) - verifier will fail AP's check, but AP still processes it
-Tins::RadioTap make_sae_confirm(const Tins::HWAddress<6> &ap_mac, const Tins::HWAddress<6> &sta_mac);
+Tins::RadioTap make_sae_confirm(const MacAddr &ap_mac, const MacAddr &sta_mac);
 // SAE Commit using hardcoded MODP scalar+element
 // groups 22/23/24, from RFC 5114
 // ECC brainpool groups (27-30) would need OpenSSL to generate valid EC points
 Tins::RadioTap make_modp_commit(
-	const Tins::HWAddress<6> &ap_mac, const Tins::HWAddress<6> &sta_mac, sae_defs::SaeGroup group_id);
+	const MacAddr &ap_mac, const MacAddr &sta_mac, sae_defs::SaeGroup group_id);
 }

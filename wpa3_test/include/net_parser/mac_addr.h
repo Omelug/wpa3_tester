@@ -19,7 +19,7 @@ struct MacAddr {
     explicit MacAddr(const uint8_t *src) {
         std::copy_n(src, len, bytes.begin());
     }
-    MacAddr(const std::string_view  s) {
+	explicit MacAddr(const std::string_view s) {
         if(s.size() != str_len)
             throw std::invalid_argument("MacAddr: expected \"xx:xx:xx:xx:xx:xx\"");
         auto hex_nibble = [](char c) -> uint8_t {
@@ -33,20 +33,26 @@ struct MacAddr {
             bytes[i] = static_cast<uint8_t>((hex_nibble(s[pos]) << 4) | hex_nibble(s[pos + 1]));
         }
     }
+    MacAddr(const std::string &s) : MacAddr(std::string_view(s)) {}
+    explicit MacAddr(const char *s) : MacAddr(std::string_view(s)) {}
     [[nodiscard]] std::string to_string() const {
         return std::format("{:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x}",
             bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5]);
     }
+    [[nodiscard]] static MacAddr broadcast() { MacAddr m; m.bytes.fill(broadcast_byte); return m; }
     [[nodiscard]] bool is_broadcast() const {
         return std::ranges::all_of(bytes, [](uint8_t b) { return b == broadcast_byte; });
     }
     [[nodiscard]] bool is_multicast() const { return (bytes[0] & multicast_bit) != 0; }
     [[nodiscard]] bool is_zero() const { return bytes == std::array<uint8_t, len>{}; }
     auto operator<=>(const MacAddr &) const = default;
+    [[nodiscard]] bool operator==(const MacAddr &) const = default;
+    friend bool operator==(const MacAddr &a, std::string_view b)       { return std::string_view(a.to_string()) == b; }
+    friend bool operator==(std::string_view a, const MacAddr &b)       { return a == std::string_view(b.to_string()); }
+    friend bool operator==(const MacAddr &a, const std::string &b)     { return a.to_string() == b; }
+    friend bool operator==(const std::string &a, const MacAddr &b)     { return a == b.to_string(); }
 };
 }
-inline bool operator==(const wpa3_tester::MacAddr &a, std::string_view b) { return a.to_string() == b; }
-inline bool operator==(std::string_view a, const wpa3_tester::MacAddr &b) { return a == b.to_string(); }
 inline std::ostream &operator<<(std::ostream &os, const wpa3_tester::MacAddr &m) {
     return os << m.to_string();
 }
@@ -62,8 +68,9 @@ struct std::hash<wpa3_tester::MacAddr> {
 	size_t operator()(const wpa3_tester::MacAddr &m) const noexcept {
 		// pack 6 bytes into uint64_t, hash the whole value at once
 		uint64_t v = 0;
-		for(size_t i = 0; i < wpa3_tester::MacAddr::len; ++i)
+		for(size_t i = 0; i < wpa3_tester::MacAddr::len; ++i) {
 			v = (v << 8) | m.bytes[i];
+		}
 		return std::hash<uint64_t>{}(v);
 	}
 };

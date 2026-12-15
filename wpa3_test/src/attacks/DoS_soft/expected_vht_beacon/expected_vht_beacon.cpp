@@ -46,7 +46,7 @@ Dot11Beacon build_legacy_beacon(const Dot11Beacon &src) {
 static void inject_legacy_beacons(
 	const MacAddr &ap_mac, const string &iface, const int attack_time_sec, const int ms_interval) {
 	log(LogLevel::INFO, "Scanning for AP beacon on {}", iface);
-	const auto real_beacon = scan::RSN_scan(iface, 20, tins_mac(ap_mac)); //TODO hardcoded
+	const auto real_beacon = scan::RSN_scan(iface, 20, ap_mac); //TODO hardcoded
 	if(!real_beacon) throw run_err("expected_vht_beacon: AP beacon not found - check channel and AP MAC");
 	log(LogLevel::INFO, "Beacon captured, stripping VHT IEs and injecting");
 	const Dot11Beacon legacy = build_legacy_beacon(*real_beacon);

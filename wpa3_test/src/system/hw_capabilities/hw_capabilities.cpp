@@ -7,11 +7,15 @@
 #include "system/netlink_helper.h"
 #include <cstdio>
 #include <fstream>
+#include <iterator>
+#include <mutex>
+#include <openssl/evp.h>
 #include <net/if.h>
 #include <random>
 #include <queue>
 #include <set>
 #include <sstream>
+#include <unordered_map>
 #include <unordered_set>
 #include <string>
 #include <sys/ioctl.h>
@@ -23,6 +27,56 @@
 namespace wpa3_tester{
 using namespace std;
 using namespace filesystem;
+
+namespace {
+mutex hash_cache_mutex;
+unordered_map<string, optional<string>> driver_hash_cache;
+unordered_map<string, optional<string>> module_hash_cache;
+
+string normalize_module_name(string name){
+	for(char &c: name) if(c == '-') c = '_';
+	return name;
+}
+
+optional<vector<string>> read_proc_modules_deps(const string &driver_name){
+	ifstream ifs("/proc/modules");
+	if(!ifs.is_open()) return nullopt;
+	const string target = normalize_module_name(driver_name);
+	string line;
+	while(getline(ifs, line)){
+		istringstream ls(line);
+		string name, size, refcnt, deps;
+		if(!(ls >> name >> size >> refcnt >> deps)) continue;
+		if(normalize_module_name(name) != target) continue;
+		vector<string> result;
+		if(deps != "-" && !deps.empty()){
+			stringstream ds(deps);
+			string tok;
+			while(getline(ds, tok, ',')){
+				while(!tok.empty() && isspace(static_cast<unsigned char>(tok.back()))) tok.pop_back();
+				if(!tok.empty()) result.push_back(tok);
+			}
+		}
+		return result;
+	}
+	return nullopt;
+}
+
+string md5_hex(const string &input){
+	unsigned char digest[EVP_MAX_MD_SIZE];
+	unsigned int digest_len = 0;
+	if(EVP_Digest(input.data(), input.size(), digest, &digest_len, EVP_md5(), nullptr) != 1)
+		throw config_err("md5_hex: EVP_Digest failed");
+	static constexpr char hex[] = "0123456789abcdef";
+	string out;
+	out.reserve(digest_len * 2);
+	for(unsigned int i = 0; i < digest_len; ++i){
+		out.push_back(hex[digest[i] >> 4]);
+		out.push_back(hex[digest[i] & 0x0f]);
+	}
+	return out;
+}
+}
 
 string hw_capabilities::read_sysfs(const string &iface, const string &file){
 	const string path = "/sys/class/net/" + iface + "/" + file;
@@ -45,66 +99,86 @@ string hw_capabilities::get_driver_name(const string &iface, const optional<stri
 }
 
 optional<string> hw_capabilities::get_driver_hash(const string &driver_name){
-	// try srcversion (fast, kernel-embedded)
 	{
-		ifstream ifs("/sys/module/" + driver_name + "/srcversion");
-		if(ifs.is_open()){
-			string s;
-			getline(ifs, s);
-			if(!s.empty()) return s;
-		}
+		scoped_lock lock(hash_cache_mutex);
+		if(const auto it = driver_hash_cache.find(driver_name); it != driver_hash_cache.end())
+			return it->second;
 	}
-	// fallback: read srcversion field from .ko file directly (same format as sysfs)
-	string sv = run_cmd_output({"modinfo", "-F", "srcversion", driver_name});
-	while(!sv.empty() && (sv.back() == '\n' || sv.back() == '\r' || sv.back() == ' ')) sv.pop_back();
-	if(!sv.empty()) return sv;
 
-	// md5sum the .ko binary
-	string ko_path = run_cmd_output({"modinfo", "-F", "filename", driver_name});
-	while(!ko_path.empty() && (ko_path.back() == '\n' || ko_path.back() == '\r' || ko_path.back() == ' ')) ko_path.pop_back();
-	if(ko_path.empty() || ko_path == "(builtin)") return nullopt;
-	const string md5_out = run_cmd_output({"md5sum", ko_path});
-	const auto space = md5_out.find(' ');
-	if(space == string::npos) return nullopt;
-	return md5_out.substr(0, space);
+	const auto compute = [&]() -> optional<string> {
+		// try srcversion (fast, kernel-embedded)
+		{
+			ifstream ifs("/sys/module/" + driver_name + "/srcversion");
+			if(ifs.is_open()){
+				string s;
+				getline(ifs, s);
+				if(!s.empty()) return s;
+			}
+		}
+		// fallback: read srcversion field from .ko file directly (same format as sysfs)
+		string sv = run_cmd_output({"modinfo", "-F", "srcversion", driver_name});
+		while(!sv.empty() && (sv.back() == '\n' || sv.back() == '\r' || sv.back() == ' ')) sv.pop_back();
+		if(!sv.empty()) return sv;
+
+		// md5sum the .ko binary
+		string ko_path = run_cmd_output({"modinfo", "-F", "filename", driver_name});
+		while(!ko_path.empty() && (ko_path.back() == '\n' || ko_path.back() == '\r' || ko_path.back() == ' ')) ko_path.pop_back();
+		if(ko_path.empty() || ko_path == "(builtin)") return nullopt;
+		ifstream ko(ko_path, ios::binary);
+		if(!ko.is_open()) return nullopt;
+		const string data{ istreambuf_iterator<char>(ko), istreambuf_iterator<char>{} };
+		return md5_hex(data);
+	};
+
+	const auto result = compute();
+	{
+		scoped_lock lock(hash_cache_mutex);
+		driver_hash_cache.emplace(driver_name, result);
+	}
+	return result;
 }
 
 optional<string> hw_capabilities::get_module_hash(const string &driver_name){
-	// module list: driver itself + comma-separated depends on from modinfo
-	vector<string> modules;
-	modules.push_back(driver_name);
-
-	string deps = run_cmd_output({"modinfo", "-F", "depends", driver_name});
-	while(!deps.empty() && (deps.back() == '\n' || deps.back() == '\r' || deps.back() == ' ')) deps.pop_back();
-	if(!deps.empty()){
-		stringstream ss(deps);
-		string tok;
-		while(getline(ss, tok, ',')){
-			while(!tok.empty() && (tok.back() == ' ' || tok.back() == '\r')) tok.pop_back();
-			if(!tok.empty()) modules.push_back(tok);
-		}
-	}
-
-	// collect "module:hash;" for each module (same fallback chain as get_driver_hash)
-	string combined;
-	for(const auto &mod: modules){
-		if(const auto h = get_driver_hash(mod)) combined += format("{}:{};", mod, *h);
-	}
-	if(combined.empty()) return nullopt;
-
-	// write to tmp file and hash - avoids shell injection
-	const auto tmp = temp_directory_path() / ("wpa3_mod_hash_" + driver_name);
 	{
-		ofstream f(tmp);
-		if(!f.is_open()) return nullopt;
-		f << combined;
+		scoped_lock lock(hash_cache_mutex);
+		if(const auto it = module_hash_cache.find(driver_name); it != module_hash_cache.end())
+			return it->second;
 	}
-	const string md5_out = run_cmd_output({"md5sum", tmp.string()});
-	filesystem::remove(tmp);
 
-	const auto space = md5_out.find(' ');
-	if(space == string::npos) return nullopt;
-	return md5_out.substr(0, space);
+	const auto compute = [&]() -> optional<string> {
+		// module list: driver itself + direct dependencies from /proc/modules (fallback modinfo)
+		vector<string> modules;
+		modules.push_back(driver_name);
+		if(const auto proc_deps = read_proc_modules_deps(driver_name)){
+			modules.insert(modules.end(), proc_deps->begin(), proc_deps->end());
+		} else {
+			string deps = run_cmd_output({"modinfo", "-F", "depends", driver_name});
+			while(!deps.empty() && (deps.back() == '\n' || deps.back() == '\r' || deps.back() == ' ')) deps.pop_back();
+			if(!deps.empty()){
+				stringstream ss(deps);
+				string tok;
+				while(getline(ss, tok, ',')){
+					while(!tok.empty() && (tok.back() == ' ' || tok.back() == '\r')) tok.pop_back();
+					if(!tok.empty()) modules.push_back(tok);
+				}
+			}
+		}
+
+		// collect "module:hash;" for each module (same fallback chain as get_driver_hash)
+		string combined;
+		for(const auto &mod: modules){
+			if(const auto h = get_driver_hash(mod)) combined += format("{}:{};", mod, *h);
+		}
+		if(combined.empty()) return nullopt;
+		return md5_hex(combined);
+	};
+
+	const auto result = compute();
+	{
+		scoped_lock lock(hash_cache_mutex);
+		module_hash_cache.emplace(driver_name, result);
+	}
+	return result;
 }
 
 string hw_capabilities::get_phy(const string &iface, const optional<string> &netns){

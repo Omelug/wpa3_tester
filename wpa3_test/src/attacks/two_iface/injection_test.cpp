@@ -1,6 +1,5 @@
 #include "attacks/two_iface/injection_test.h"
 #include <linux/nl80211.h>
-#include <tins/tins.h>
 #include "attacks/mc_mitm/MonitorSocket.h"
 #include "attacks/mc_mitm/wifi_util.h"
 #include "config/RunStatus.h"

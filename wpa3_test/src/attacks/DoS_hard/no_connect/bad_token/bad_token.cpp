@@ -10,7 +10,6 @@
 #include "net_parser/radiotap_defs.h"
 #include "visual/result_helper.h"
 using namespace std;
-using namespace Tins;
 namespace wpa3_tester::bad_token {
 void setup_attack(RunStatus &rs) {
 	components::setup_AP(rs, "ap");
@@ -26,7 +25,7 @@ void run_attack(RunStatus &rs) {
 			if(!sae_helper::parse_sae_commit(frame)) return nullopt;
 			const uint16_t rt_len = radiotap::get_rt_len(frame);
 			const MacAddr sta_mac(frame.data() + rt_len + offsetof(dot11::MgmtHdr, addr2));
-			const auto bytes = sae_helper::make_sae_confirm(ap_mac, sta_mac).serialize();
+			const auto bytes = sae_helper::make_sae_confirm(ap_mac, sta_mac);
 			for(int i = 0; i < burst_size; ++i) {
 				sendto(fd, bytes.data(), bytes.size(), MSG_DONTWAIT,
 					reinterpret_cast<const sockaddr *>(&addr), sizeof(addr));

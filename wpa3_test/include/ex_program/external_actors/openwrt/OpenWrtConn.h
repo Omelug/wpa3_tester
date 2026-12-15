@@ -1,9 +1,7 @@
 #pragma once
 #include <string>
-
 #include "config/RunStatus.h"
 #include "ex_program/external_actors/ExternalConn.h"
-
 namespace wpa3_tester {
 class OpenWrtConn: public ExternalConn {
 	std::thread logger_thread;
@@ -16,14 +14,11 @@ public:
 	void check_req(const nlohmann::json &config, const std::string &actor_name) override;
 	void forward_internet(const std::string &remote_ip) const;
 	void time_fix() const;
-
 	void setup_iface(
-		const std::string &radio_name, ActorPtr &actor, const nlohmann::json &config, RunStatus *rs = nullptr) override;
-
+		const std::string &radio_name, ActorPtr &actor, const nlohmann::json &config, RunStatus *rs) override;
 	explicit OpenWrtConn() = default;
 	bool connect(const ActorPtr &actor) override;
 	std::vector<std::string> get_radio_list() override;
-
 	void set_monitor_mode(const std::string &iface) const override;
 	void set_managed_mode(const std::string &iface) const override;
 	void set_ip(const std::string &iface, const std::string &ip_addr) const override;

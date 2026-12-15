@@ -54,26 +54,20 @@ public:
 	//TODO protected + fixture
 	// for handle function: STOP = frame consumed, CONTINUE = pass to next handler
 	// PProcess handle_beacon_rogue(MacAddr addr2, const Tins::Dot11 & dot11);
-	virtual FrameProcess handle_probe(MacAddr addr2, const Tins::PDU *pdu, const Tins::Dot11 &dot11);
-	virtual FrameProcess handle_open_auth(const MacAddr &addr2, Tins::Dot11 &dot11);
+	virtual FrameProcess handle_probe(MacAddr addr2, const frame_raw_t &raw);
+	virtual FrameProcess handle_open_auth(const MacAddr &addr2, const frame_raw_t &raw);
 	void send_synth_assoc_resp(const MacAddr &sta_mac) const;
-	FrameProcess handle_assoc_request(const MacAddr &addr2, Tins::Dot11 &dot11, const frame_raw_t &raw);
-	FrameProcess handle_eapol_rogue(MacAddr addr1, MacAddr addr2, Tins::PDU &pdu, const frame_raw_t &raw);
-	FrameProcess handle_auth_from_client_real(MacAddr addr1, const Tins::Dot11 &dot11);
-	FrameProcess handle_eapol_real(MacAddr addr1, MacAddr addr2, Tins::PDU &pdu, const frame_raw_t &raw) const;
-	void handle_from_ap_real(const Tins::Dot11 &dot11, const MacAddr &addr1, const frame_raw_t &raw);
-	void handle_disconnect_real(const Tins::Dot11 &dot11);
-	void handle_disconnect_rogue(const Tins::Dot11 &dot11);
-	void power_mgmt_response_real(MacAddr addr2, const Tins::Dot11 &dot11) const;
+	FrameProcess handle_assoc_request(const MacAddr &addr2, const frame_raw_t &raw);
+	FrameProcess handle_eapol_rogue(MacAddr addr1, MacAddr addr2, const frame_raw_t &raw);
+	FrameProcess handle_auth_from_client_real(MacAddr addr1, const frame_raw_t &raw);
+	FrameProcess handle_eapol_real(MacAddr addr1, MacAddr addr2, const frame_raw_t &raw) const;
+	void handle_from_ap_real(const MacAddr &addr1, const frame_raw_t &raw);
+	void handle_disconnect_real(const frame_raw_t &raw);
+	void handle_disconnect_rogue(const frame_raw_t &raw);
+	void power_mgmt_response_real(MacAddr addr2, const frame_raw_t &raw) const;
 	void power_mgmt_response_rogue(MacAddr addr2, const frame_raw_t &raw) const;
 	virtual void handle_rx_real_chan(const frame_raw_t &raw);
 	virtual void handle_rx_rogue_chan(const frame_raw_t &raw);
-	// print helpers
-	static std::string frame_to_str(const Tins::Dot11 &frame);
-private:
-	static void print_rx(
-		LogLevel level, const std::string &prefix, const Tins::Dot11 &frame, const std::string &suffix = "");
-public:
 	static void display_traffic(const frame_raw_t &raw, const std::string &prefix, const std::string &suffix = "");
 	static void display_traffic(const Tins::PDU &pdu, const std::string &prefix, const std::string &suffix = "");
 };

@@ -11,7 +11,6 @@
 #include "config/global_config.h"
 #include "default.h"
 #include "ex_program/external_actors/openwrt/OpenWrtConn.h"
-#include "ex_program/hostapd/hostapd_helper.h"
 #include "interrupt.h"
 #include "logger/error_log.h"
 #include "logger/log_util.h"
@@ -52,28 +51,48 @@ void RunStatus::clean() {
 	actors.clear();
 	observers.clear();
 }
-bool RunStatus::should_skip_folder(const path &p) const {
-	if(_run_config.get_rewrite() == RewriteMode::none && (exists(p / ERROR_FILE) || exists(p / DONE_FILE)))
-		return true;
-	if(_run_config.get_rewrite() == RewriteMode::errors && !(exists(p / ERROR_FILE) || !exists(p / DONE_FILE)))
-		return true;
-	return false;
+void RunStatus::execute() {
+	globalRunStatus = this;
+	if(prepare_run_folder()) { return; }
+	create_public_dirs(_run_folder);
+	set_log_file(tester_log());
+	struct LogGuard {
+		~LogGuard() { close_log_file(); }
+	} log_guard;
+	if(getenv("WPA3_DEBUG_THROW")) {
+		do_run();
+	} else {
+		try {
+			do_run();
+		} catch(const exception &e) { write_error_log(e); }
+	}
+}
+void RunStatus::get_or_create_connection(const ActorPtr &actor) {
+	if(actor->conn && actor->conn->is_connected()) { return; }
+	shared_ptr<ExternalConn> conn;
+	if(actor.get(SK::external_OS) == "openwrt") {
+		conn = make_shared<OpenWrtConn>();
+	} else {
+		throw not_implemented_err("Not known external_OS: " + actor.get(SK::external_OS));
+	}
+	if(!conn->connect(actor)) { throw config_err("Failed to connect to external actor"); }
+	actor->conn = conn;
 }
 bool RunStatus::prepare_run_folder() {
-	if(!exists(_run_folder)) return false;
+	if(!exists(_run_folder)) { return false; }
 	if(access(_run_folder.string().c_str(), W_OK) != 0) {
 		log(LogLevel::WARNING,
 			"Run folder not writable (created by different user?), removing: {}",
 			absolute(_run_folder));
 		error_code ec;
 		remove_all(_run_folder, ec);
-		if(ec) throw run_err("Run folder not writable and cannot remove: {}:{}", _run_folder, ec.message());
+		if(ec) { throw run_err("Run folder not writable and cannot remove: {}:{}", _run_folder, ec.message()); }
 		return false;
 	}
 	if(should_skip_folder(_run_folder)) {
 		if(_run_config.get_rewrite() == RewriteMode::errors) {
 			log(LogLevel::WARNING, "Skipping already successfully run test : {}", absolute(_run_folder));
-		}else {
+		} else {
 			log(LogLevel::DEBUG, "Skipping: {}", absolute(_run_folder));
 		}
 		return true;
@@ -84,20 +103,29 @@ bool RunStatus::prepare_run_folder() {
 	}
 	return false;
 }
+bool RunStatus::should_skip_folder(const path &p) const {
+	if(_run_config.get_rewrite() == RewriteMode::none && (exists(p / ERROR_FILE) || exists(p / DONE_FILE))) {
+		return true;
+	}
+	if(_run_config.get_rewrite() == RewriteMode::errors && !(exists(p / ERROR_FILE) || !exists(p / DONE_FILE))) {
+		return true;
+	}
+	return false;
+}
 vector<string> RunStatus::do_not_rewrite_actor_filler(const path &run_folder) const {
 	vector<string> result;
 	const path parent = run_folder.parent_path();
-	if(!is_directory(parent)) return result;
+	if(!is_directory(parent)) { return result; }
 	error_code ec;
 	for(const auto &entry: directory_iterator(parent, ec)) {
-		if(!entry.is_directory() || entry.path() == run_folder) continue;
+		if(!entry.is_directory() || entry.path() == run_folder) { continue; }
 		const path &p = entry.path();
-		if(!exists(p / TEST_CONFIG_NAME)) continue;
-		if(access(p.string().c_str(), W_OK) != 0) continue;
-		if(!should_skip_folder(p)) continue;
+		if(!exists(p / TEST_CONFIG_NAME)) { continue; }
+		if(access(p.string().c_str(), W_OK) != 0) { continue; }
+		if(!should_skip_folder(p)) { continue; }
 		const string name = p.filename().string();
 		const auto sep = name.rfind('_');
-		if(sep != string::npos) result.push_back(name.substr(sep + 1));
+		if(sep != string::npos) { result.push_back(name.substr(sep + 1)); }
 	}
 	return result;
 }
@@ -112,14 +140,15 @@ void RunStatus::do_run() {
 	}
 	_rssi_checked = false;
 	vector<string> disabled_tests_hash_filler = {};
-	if(_config_path.string().ends_with(ACTOR_FILLER_SUFFIX)) // actor_filler
+	if(_config_path.string().ends_with(ACTOR_FILLER_SUFFIX)) { // actor_filler
 		disabled_tests_hash_filler = do_not_rewrite_actor_filler(_run_folder);
+	}
 	while(config_requirement(disabled_tests_hash_filler)) {
 		log(LogLevel::WARNING, "Config needs to be reloaded for new actors software info");
 	} //include req validation
 	requirement_prebuild(_config);
 	auto interrupted = [&] {
-		if(!g_interrupted) return false;
+		if(!g_interrupted) { return false; }
 		log(LogLevel::WARNING, "Test stopped by Ctrl+C");
 		clean();
 		return true;
@@ -127,19 +156,19 @@ void RunStatus::do_run() {
 	// if failed, at least this will be available for debug
 	save_yaml(_config, _run_folder / TEST_CONFIG_NAME);
 	setup_test();
-	if(interrupted()) return;
+	if(interrupted()) { return; }
 	if(_config_path.string().ends_with(ACTOR_FILLER_SUFFIX)) {
 		change_filler_hash(actors); //only needed for actor_filler
 	}
 	save_yaml(_config, _run_folder / TEST_CONFIG_NAME);
 	run_test();
-	if(interrupted()) return;
+	if(interrupted()) { return; }
 	stats_test();
-	if(interrupted()) return;
+	if(interrupted()) { return; }
 	write_done();
 }
 void RunStatus::write_error_log(const exception &e) {
-	if(g_interrupted) log(LogLevel::WARNING, "{}:{}: Test stopped by Ctrl+C", __FILE__, __LINE__);
+	if(g_interrupted) { log(LogLevel::WARNING, "{}:{}: Test stopped by Ctrl+C", __FILE__, __LINE__); }
 	const path error_file = run_folder() / ERROR_FILE;
 	ofstream err_log(error_file, ios::out | ios::app);
 	if(!err_log.is_open()) {
@@ -174,52 +203,6 @@ void RunStatus::write_error_log(const exception &e) {
 	log(LogLevel::INFO, "Cleaning up resources before exit...");
 	clean();
 }
-void RunStatus::execute() {
-	globalRunStatus = this;
-	if(prepare_run_folder()) return;
-	create_public_dirs(_run_folder);
-	set_log_file(tester_log());
-	struct LogGuard {
-		~LogGuard() { close_log_file(); }
-	} log_guard;
-	if(getenv("WPA3_DEBUG_THROW")) {
-		do_run();
-	} else {
-		try {
-			do_run();
-		} catch(const exception &e) { write_error_log(e); }
-	}
-}
-void RunStatus::get_or_create_connection(const ActorPtr &actor) {
-	if(actor->conn && actor->conn->is_connected()) { return; }
-	shared_ptr<ExternalConn> conn;
-	if(actor.get(SK::external_OS) == "openwrt") {
-		conn = make_shared<OpenWrtConn>();
-	} else {
-		throw not_implemented_err("Not known external_OS: " + actor.get(SK::external_OS));
-	}
-	if(!conn->connect(actor)) { throw config_err("Failed to connect to external actor"); }
-	actor->conn = conn;
-}
-void RunStatus::disable_external_aps() {
-	// whitebox may own several AP actors (ap + ap_5GHZ/ap_2_4GHZ) sharing ExternalConn
-	// disable all its AP radios once, while SSH is alive
-	unordered_set<ExternalConn *> seen;
-	for(const auto &[name, actor]: actors) {
-		if(!actor->conn || !actor->conn->is_connected()) continue;
-		if(!seen.insert(actor->conn.get()).second) continue;
-		try {
-			actor->conn->disable_all_aps();
-		} catch(const exception &e) {
-			log(LogLevel::WARNING, "disable_all_aps failed for actor {}: {}", name, e.what());
-		}
-	}
-}
-
-void RunStatus::teardown_test() {
-	disable_external_aps();
-	for(const auto &val: actors | views::values) val->disconnect();
-}
 void RunStatus::run_test() {
 	process_manager.write_log_all(START_tag);
 	const auto module_name = config().at("attacker_module");
@@ -239,6 +222,24 @@ void RunStatus::stats_test() const {
 		run_it->second(*this);
 	} else {
 		log(LogLevel::DEBUG, "stats function not set for {}", module_name.get<string>());
+	}
+}
+void RunStatus::teardown_test() {
+	disable_external_aps();
+	for(const auto &val: actors | views::values) { val->disconnect(); }
+}
+void RunStatus::disable_external_aps() {
+	// whitebox may own several AP actors (ap + ap_5GHZ/ap_2_4GHZ) sharing ExternalConn
+	// disable all its AP radios once, while SSH is alive
+	unordered_set<ExternalConn *> seen;
+	for(const auto &[name, actor]: actors) {
+		if(!actor->conn || !actor->conn->is_connected()) { continue; }
+		if(!seen.insert(actor->conn.get()).second) { continue; }
+		try {
+			actor->conn->disable_all_aps();
+		} catch(const exception &e) {
+			log(LogLevel::WARNING, "disable_all_aps failed for actor {}: {}", name, e.what());
+		}
 	}
 }
 void write_actors_csv(const ActorMap &actors, ofstream &ofs) {

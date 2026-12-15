@@ -1,7 +1,6 @@
 #include "attacks/sae_helper.h"
 #include <array>
-#include <cstring>
-#include "../../include/net_parser/dot11/dot11_defs.h"
+#include "net_parser/dot11/dot11_defs.h"
 #include "attacks/DoS_hard/dos_helpers.h"
 #include "logger/error_log.h"
 #include "net_parser/radiotap_defs.h"
@@ -92,14 +91,14 @@ optional<SAEPair> parse_sae_commit(const frame_raw_t &frame_rt) {
 	}
 	return frame;
 }
-static frame_raw_t build_auth_frame(const MacAddr &dst, const MacAddr &src,
-	uint16_t auth_seq, uint16_t status, const vector<uint8_t> &body) {
+static frame_raw_t build_auth_frame(const MacAddr &dst, const MacAddr &src, const uint16_t auth_seq,
+	const uint16_t status, const vector<uint8_t> &body) {
 	dot11::MgmtHdr hdr{};
 	hdr.fc.fc0 = dot11::make_fc0(dot11::TYPE_MGMT, dot11::MGMT_AUTH);
 	hdr.addr1 = dst;
 	hdr.addr2 = src;
 	hdr.addr3 = dst;
-	const array<uint8_t, dot11::AUTH_FIXED_SIZE> auth_fixed = {
+	const array auth_fixed = {
 		static_cast<uint8_t>(dot11::AUTH_ALG_SAE),
 		static_cast<uint8_t>(dot11::AUTH_ALG_SAE >> 8),
 		static_cast<uint8_t>(auth_seq),

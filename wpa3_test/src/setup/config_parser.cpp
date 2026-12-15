@@ -9,14 +9,11 @@
 #include "setup/YAMLValidator.h"
 #include "system/firmware/ath9k_htc.h"
 #include "system/utils.h"
-
 namespace wpa3_tester {
 using namespace std;
 using json = nlohmann::json;
-using YNode = YAML::Node;
 using namespace filesystem;
-
-static json scalar_to_json(const YNode &node) {
+static json scalar_to_json(const YAML::Node &node) {
 	if(node.Tag() == "!") return node.as<string>();
 	bool b; int64_t i; double d;
 	if(YAML::convert<bool>::decode(node, b))    return b;
@@ -24,9 +21,7 @@ static json scalar_to_json(const YNode &node) {
 	if(YAML::convert<double>::decode(node, d))  return d;
 	return node.as<string>();
 }
-
-json yaml_to_json(const YNode &node) {
-
+json yaml_to_json(const YAML::Node &node) {
 	if(node.IsScalar()) return scalar_to_json(node);
 	if(node.IsSequence()) {
 		auto j = json::array();
@@ -40,11 +35,9 @@ json yaml_to_json(const YNode &node) {
 	}
 	return {};
 }
-
 json yaml_to_json_with_marks(
-	const YNode &node, const string &current_path, unordered_map<string, YAML::Mark> &line_map) {
+	const YAML::Node &node, const string &current_path, unordered_map<string, YAML::Mark> &line_map) {
 	line_map[current_path.empty() ? "/" : current_path] = node.Mark();
-
 	if(node.IsScalar()) return scalar_to_json(node);
 	if(node.IsSequence()) {
 		auto j = json::array();
@@ -65,7 +58,6 @@ json yaml_to_json_with_marks(
 	}
 	return {};
 }
-
 void deep_merge(json &base, const json &patch) {
 	for(const auto &[key, val]: patch.items()) {
 		if(key == "$DELETE") {
@@ -108,10 +100,8 @@ void deep_merge(json &base, const json &patch) {
 		}
 	}
 }
-
 json resolve_extends(json current_node, const path &base_dir, vector<string> &hierarchy, const bool is_child = false) {
 	if(!current_node.is_object()) { return current_node; }
-
 	// resolve $validator paths to be absolute (string or list)
 	if(current_node.contains("$validator")) {
 		if(current_node["$validator"].is_string()) {
@@ -122,7 +112,6 @@ json resolve_extends(json current_node, const path &base_dir, vector<string> &hi
 			}
 		}
 	}
-
 	if(!current_node.contains("$extends")) {
 		for(auto &[key, value]: current_node.items()) { value = resolve_extends(value, base_dir, hierarchy, true); }
 		// Only strip $DELETE at file-root level (is_child=false).
@@ -131,7 +120,6 @@ json resolve_extends(json current_node, const path &base_dir, vector<string> &hi
 		if(!is_child) current_node.erase("$DELETE");
 		return current_node;
 	}
-
 	// normalize $extends to a list
 	json extends_list;
 	if(current_node["$extends"].is_string()) {
@@ -142,27 +130,22 @@ json resolve_extends(json current_node, const path &base_dir, vector<string> &hi
 		throw config_err("'$extends' must be a string or list of strings");
 	}
 	current_node.erase("$extends");
-
 	// resolve current node's own children relative to its base_dir first
 	for(auto &[key, value]: current_node.items()) { value = resolve_extends(value, base_dir, hierarchy, true); }
-
 	// merge all parents in order (later entries override earlier)
 	json merged = json::object();
 	for(const auto &ext_item: extends_list) {
 		const path parent_path = absolute(base_dir / ext_item.get<string>());
 		const string parent_path_str = parent_path.string();
-
 		if(ranges::find(hierarchy, parent_path_str) != hierarchy.end()) {
 			throw config_err("Circular inheritance detected! File already in hierarchy: " + parent_path_str);
 		}
-
 		hierarchy.push_back(parent_path_str);
 		json parent_json = yaml_to_json(YAML::LoadFile(parent_path.string()));
 		parent_json = resolve_extends(parent_json, parent_path.parent_path(), hierarchy);
 		deep_merge(merged, parent_json);
 		hierarchy.pop_back();
 	}
-
 	// apply root-level $DELETE: remove keys from merged before current overrides
 	if(current_node.contains("$DELETE")) {
 		const json del = current_node["$DELETE"];
@@ -173,12 +156,10 @@ json resolve_extends(json current_node, const path &base_dir, vector<string> &hi
 			for(const auto &k: del)
 				if(k.is_string()) merged.erase(k.get<string>());
 	}
-
 	// current node overrides all parents (nested $DELETE in sub-objects handled by deep_merge)
 	deep_merge(merged, current_node);
 	return merged;
 }
-
 static void apply_global_vars(json &node, const json &vars) {
 	if(node.is_string()) {
 		const string s = node.get<string>();
@@ -208,7 +189,6 @@ static void apply_global_vars(json &node, const json &vars) {
 		for(auto &el: node) apply_global_vars(el, vars);
 	}
 }
-
 static void check_no_gvar(const json &node, const string &path = "") {
 	if(node.is_string()) {
 		if(node.get<string>().find(gvar_PREFIX) != string::npos)
@@ -219,7 +199,6 @@ static void check_no_gvar(const json &node, const string &path = "") {
 		for(size_t i = 0; i < node.size(); ++i) check_no_gvar(node[i], path + "/" + to_string(i));
 	}
 }
-
 json RunStatus::extends_recursive(const nlohmann::json &config_json, const path &config_path) {
 	const path config_dir = config_path.parent_path();
 	vector<string> hierarchy;
@@ -227,7 +206,6 @@ json RunStatus::extends_recursive(const nlohmann::json &config_json, const path 
 	hierarchy.push_back(absolute(config_path).string());
 	return resolve_extends(config_json, config_dir, hierarchy);
 }
-
 void RunStatus::validate_recursive(nlohmann::json &current_node, const path &base_dir) {
 	if(current_node.is_object()) {
 		if(current_node.contains("$validator")) {
@@ -248,13 +226,11 @@ void RunStatus::validate_recursive(nlohmann::json &current_node, const path &bas
 			}
 			current_node.erase("$validator");
 		}
-
 		for(auto &[key, value]: current_node.items()) { validate_recursive(value, base_dir); }
 	} else if(current_node.is_array()) {
 		for(auto &element: current_node) { validate_recursive(element, base_dir); }
 	}
 }
-
 void save_yaml(const json &json_obj, const path &out_path) {
 	const YAML::Node node = YAML::Load(json_obj.dump());
 	auto force_block_style = [](auto &self, YAML::Node yaml_node) -> void {
@@ -277,7 +253,6 @@ void save_yaml(const json &json_obj, const path &out_path) {
 	set_public_perms(out_path);
 	log(LogLevel::DEBUG, "Config saved to {}", out_path);
 }
-
 json RunStatus::config_validation(const path &config_path, const path &save_debug_dir) {
 	json config_json;
 	auto save_debug = [&] {
@@ -289,17 +264,14 @@ json RunStatus::config_validation(const path &config_path, const path &save_debu
 	try {
 		unordered_map<string, YAML::Mark> line_map;
 		config_json = yaml_to_json_with_marks(YAML::LoadFile(config_path), "", line_map);
-
 		// substitute global_variables before extends/validation
 		auto &gcfg = get_global_config();
 		if(gcfg.contains("global_variables") && gcfg.at("global_variables").is_object())
 			apply_global_vars(config_json, gcfg.at("global_variables"));
 		check_no_gvar(config_json);
-
 		// extends, validators
 		config_json = extends_recursive(config_json, config_path);
 		validate_recursive(config_json, config_path.parent_path());
-
 		//global validation
 		static const YAMLValidator validator(root_dir() / "attack_config" / "validator" / "test_validator.schema.yaml");
 		validator.validate(config_json, line_map, config_path.string());
@@ -309,16 +281,13 @@ json RunStatus::config_validation(const path &config_path, const path &save_debu
 	  catch(const invalid_argument &e) { save_debug(); throw config_err("Error in config: {}", e.what()); }
 	  catch(const exception &e)        { save_debug(); throw config_err("Config validation error: {}", e.what()); }
 }
-
 void RunStatus::ensure_requirement(const string &req) const {
 	assert(req == "ath_masker" or req == "ath9k_noorder_change");
 	if(req == "ath_masker") firmware::load_ath_masker(_run_config.get_install_req());
 	if(req == "ath9k_noorder_change") firmware::load_ath9k_noorder_change();
 }
-
 void RunStatus::check_local_requirements() {
 	set<string> all_requirements;
-
 	if(_config.contains("requirements")) {
 		const auto &reqs = _config.at("requirements");
 		if(reqs.is_object() && reqs.contains("simple")) {
@@ -327,7 +296,6 @@ void RunStatus::check_local_requirements() {
 			}
 		}
 	}
-
 	// per-actor requirements
 	for(auto &[actor_name, actor_data]: _config.at("actors").items()) {
 		if(!actor_data.contains("setup") || !actor_data.at("setup").contains("requirements")) continue;
@@ -337,11 +305,9 @@ void RunStatus::check_local_requirements() {
 				if(req.is_string()) all_requirements.insert(req.get<string>());
 		}
 	}
-
 	for(const auto &req: all_requirements) {
 		log(LogLevel::INFO, "Found requirement: {}", req);
 		ensure_requirement(req);
 	}
 }
-
 }

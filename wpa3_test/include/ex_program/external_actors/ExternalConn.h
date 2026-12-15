@@ -25,9 +25,10 @@ public:
 	std::optional<std::string> get_driver_hash(const std::string &driver_name) const;
 	std::optional<std::string> get_module_hash(const std::string &driver_name) const;
 	[[nodiscard]] bool is_connected() const { return session != nullptr; }
-	virtual std::string exec(const std::string &cmd, bool kill_on_exit, int *ret_err, bool merge_stderr = false) const;
-	std::string exec(const std::string &cmd) const { return exec(cmd, false, nullptr); }
-	std::string exec(const std::string &cmd, const bool kill_on_exit) const { return exec(cmd, kill_on_exit, nullptr); }
+	virtual std::string exec(const std::string &cmd, bool kill_on_exit, int *ret_err, bool merge_stderr) const;
+	std::string exec(const std::string &cmd, bool kill_on_exit, int *ret_err) const { return exec(cmd, kill_on_exit, ret_err, false); }
+	std::string exec(const std::string &cmd) const { return exec(cmd, false, nullptr, false); }
+	std::string exec(const std::string &cmd, const bool kill_on_exit) const { return exec(cmd, kill_on_exit, nullptr, false); }
 	void set_iface_up(const std::string &iface) const;
 	void create_sniff_iface(const std::string &iface, const std::string &sniff_iface) const;
 	bool set_channel(const std::string &iface, const Channel &ch) const;
@@ -38,7 +39,7 @@ public:
 	void upload_script_raw(const std::filesystem::path &local_path, const std::filesystem::path &remote_path) const;
 	void download_file(const std::filesystem::path &remote_path, const std::filesystem::path &local_path) const;
 	virtual void setup_ap(const RunStatus &, ActorPtr &) { throw not_implemented_err("setup_ap"); }
-	virtual void setup_iface(const std::string &, ActorPtr &, const nlohmann::json &, RunStatus * = nullptr) {
+	virtual void setup_iface(const std::string &, ActorPtr &, const nlohmann::json &, RunStatus *) {
 		throw not_implemented_err("setup_iface");
 	}
 	// wait until the AP radio/BSS configured on this actor is really up and stable

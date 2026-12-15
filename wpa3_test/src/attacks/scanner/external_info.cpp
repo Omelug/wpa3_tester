@@ -145,9 +145,9 @@ void run_attack(RunStatus &rs) {
 	});
 }
 static MacAddr hw_from_json(const nlohmann::json &j) {
-	if(j.is_string()) return MacAddr(j.get<string>());
-	uint8_t b[6]{};
-	for(size_t i = 0; i < 6 && i < j.size(); ++i) b[i] = j[i].get<uint8_t>();
+	if(j.is_string()) return j.get<string>();
+	uint8_t b[sizeof(MacAddr)]{};
+	for(size_t i = 0; i < sizeof(MacAddr) && i < j.size(); ++i) b[i] = j[i].get<uint8_t>();
 	return MacAddr(b);
 }
 void stats(const RunStatus &rs) {

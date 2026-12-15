@@ -9,13 +9,9 @@
 #include "logger/log.h"
 #include "scan/active/scan_AP.h"
 #include "system/hw_capabilities.h"
-
 namespace wpa3_tester {
-
 using namespace std;
 using namespace chrono;
-using namespace Tins;
-
 McMitm::McMitm(ActorPtr rogue_sta, ActorPtr rogue_ap, const ActorPtr &sta, ActorPtr ap,
 	const optional<filesystem::path> &run_folder, const bool only_to_mitm):
 	rogue_sta(std::move(rogue_sta)),
@@ -57,15 +53,15 @@ void McMitm::setup_real_AP_RSN_frames(int beacon_timeout_sec) {
 		rogue_sta.get(SK::iface),
 		rogue_ap.get(SK::iface));
 	// get a probe response for fast replying
-	if(auto *ch_ie = beacon->search_option(Dot11ManagementFrame::DS_SET))
+	if(auto *ch_ie = beacon->search_option(Tins::Dot11ManagementFrame::DS_SET))
 		const_cast<uint8_t *>(ch_ie->data_ptr())[0] = netconfig.rogue_channel.ch_num;
 	probe_resp = beacon_to_probe_resp(beacon_raw_, netconfig.rogue_channel);
-	if(auto *tim_ie = beacon->search_option(Dot11ManagementFrame::TIM)) {
+	if(auto *tim_ie = beacon->search_option(Tins::Dot11ManagementFrame::TIM)) {
 		vector tim(tim_ie->data_ptr(), tim_ie->data_ptr() + tim_ie->data_size());
 		if(tim.size() >= 4)
 			fill(tim.begin() + 3, tim.end(), 0xFF);
-		beacon->remove_option(Dot11ManagementFrame::TIM);
-		beacon->add_option({Dot11ManagementFrame::TIM, static_cast<uint32_t>(tim.size()), tim.data()});
+		beacon->remove_option(Tins::Dot11ManagementFrame::TIM);
+		beacon->add_option({Tins::Dot11ManagementFrame::TIM, static_cast<uint32_t>(tim.size()), tim.data()});
 	}
 	patch_apsd(*beacon);
 	log(LogLevel::INFO, "Target network {} detected on channel {}", ap.get(SK::mac), netconfig.real_channel.ch_num);

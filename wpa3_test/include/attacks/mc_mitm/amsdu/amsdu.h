@@ -25,8 +25,8 @@ public:
     int hook_delay_ms = 0;
     using McMitm::McMitm;
     void run(RunStatus &rs, int timeout_sec);
-    void handle_rx_real_chan(const std::unique_ptr<Tins::PDU> &pdu, const frame_raw_t &raw);
-    void handle_rx_rogue_chan(const std::unique_ptr<Tins::PDU> &pdu, const frame_raw_t &raw);
+    void handle_rx_real_chan(const frame_raw_t &raw) override;
+    void handle_rx_rogue_chan(const frame_raw_t &raw) override;
     // called by hooks after GotMitm
     void schedule_hooks();
     void inject_amsdu_26144();

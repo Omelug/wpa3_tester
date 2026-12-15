@@ -9,13 +9,13 @@
 namespace wpa3_tester::ssid_confusion {
 using namespace std;
 using namespace chrono;
-void SsidConfusion::run(RunStatus &rs, int timeout_sec) {
+void SsidConfusion::run(RunStatus &rs, const int timeout_sec) {
 	rogue_ap->set_iface_up();
     rogue_sta->set_iface_up();
 	const auto &att_cfg = rs.config().at("attack_config");
 	// scan for real AP beacon on real channel
 	setup_real_AP_RSN_frames(att_cfg.at("beacon_timeout_sec"));
-    auto confused_beacon = make_confused_beacon(*beacon,
+	const auto confused_beacon = make_confused_beacon(*beacon,
         rogue_ap.get(SK::mac), netconfig.rogue_channel, confused_ssid);
     const frame_raw_t confused_beacon_raw = confused_beacon->serialize();
     probe_resp = beacon_to_probe_resp(confused_beacon_raw, netconfig.rogue_channel);

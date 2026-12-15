@@ -1,6 +1,7 @@
 #include <chrono>
+#include <pcap/pcap.h>
 #include <sys/poll.h>
-#include <tins/sniffer.h>
+#include <sys/time.h>
 #include <variant>
 #include "net_parser/dot11/dot11_defs.h"
 #include "attacks/components/sniffer_helper.h"
@@ -13,7 +14,6 @@
 #include "system/hw_capabilities.h"
 using namespace std;
 using namespace chrono;
-using namespace Tins;
 namespace wpa3_tester::scan{
 // --------SCAN stations for AP --------------
 namespace{
@@ -23,68 +23,63 @@ bool add_station(ScanAP &scan_ap, const MacAddr &mac, const char *via){
 	return true;
 }
 }
-bool parse_control_frame(const Dot11Control *ctrl, ScanAP &scan_ap){
-	// RTS addr1 and addr2
-	if(ctrl->subtype() == Dot11::ManagementSubtypes::AUTH){
-		const auto *d11rts = dynamic_cast<const Dot11RTS *>(ctrl);
-		if(d11rts && from_tins(d11rts->addr1()) == scan_ap.bssid) return add_station(scan_ap, from_tins(d11rts->target_addr()), "RTS");
+bool parse_control_frame(const dot11::CtrlHdr *ctrl, ScanAP &scan_ap){
+	// bug fix: original checked ManagementSubtypes::AUTH (==11) on a ctrl frame; correct enum is CTRL_RTS (==11)
+	if(ctrl->fc.subtype() == dot11::CTRL_RTS){
+		if(ctrl->addr1 == scan_ap.bssid) return add_station(scan_ap, ctrl->addr2, "RTS");
 	}
 	return false;
 }
-bool parse_data_frame(const Dot11Data *data, ScanAP &scan_ap){
-	const MacAddr src = from_tins(data->addr2());
-	const MacAddr dst = from_tins(data->addr1());
+bool parse_data_frame(const dot11::MgmtHdr *data, ScanAP &scan_ap){
+	const MacAddr &src = data->addr2;
+	const MacAddr &dst = data->addr1;
 	if(src == scan_ap.bssid || dst == scan_ap.bssid){
-		const MacAddr potential_sta = (src == scan_ap.bssid) ? dst : src;
+		const MacAddr &potential_sta = (src == scan_ap.bssid) ? dst : src;
 		if(!potential_sta.is_broadcast() && potential_sta != scan_ap.bssid)
 			return add_station(scan_ap, potential_sta, "data frame");
 	}
 	return false;
 }
-bool parse_mgmt_frame(const Dot11ManagementFrame *mgmt, ScanAP &scan_ap){
-	// Subtype 4 = Probe Request; 0/11 = Assoc Req / Auth
-	if(mgmt->subtype() == Dot11::ManagementSubtypes::PROBE_REQ) return add_station(scan_ap, from_tins(mgmt->addr2()), "Probe Request");
-	if(mgmt->subtype() == Dot11::ManagementSubtypes::ASSOC_REQ ||
-		mgmt->subtype() == Dot11::ManagementSubtypes::AUTH) return add_station(scan_ap, from_tins(mgmt->addr2()), "Assoc Req/Auth");
+bool parse_mgmt_frame(const dot11::MgmtHdr *mgmt, ScanAP &scan_ap){
+	if(mgmt->subtype() == dot11::MGMT_PROBE_REQ) return add_station(scan_ap, mgmt->addr2, "Probe Request");
+	if(mgmt->subtype() == dot11::MGMT_ASSOC_REQ ||
+		mgmt->subtype() == dot11::MGMT_AUTH) return add_station(scan_ap, mgmt->addr2, "Assoc Req/Auth");
 	return false;
 }
-bool station_frame_parse(PDU &pdu, ScanAP &scan_ap){
-	if(!pdu.find_pdu<Dot11>()) return false;
-	bool capture = false;
-	if(const auto mgmt = pdu.find_pdu<Dot11ManagementFrame>()){
-		// management frames (beacon excluded)
-		capture |= parse_mgmt_frame(mgmt, scan_ap);
-	} else if(const auto data = pdu.find_pdu<Dot11Data>()){
-		// data frames (Null function frames included)
-		capture |= parse_data_frame(data, scan_ap);
-	} else if(const auto ctrl = pdu.find_pdu<Dot11Control>()){
-		// control frames (ACK, RTS, CTS)
-		capture |= parse_control_frame(ctrl, scan_ap);
-	}
-	return capture;
+bool station_frame_parse(const frame_raw_t &frame, ScanAP &scan_ap){
+	const uint16_t rt_len = radiotap::get_rt_len(frame);
+	if(!rt_len) return false;
+	if(frame.size() < rt_len + sizeof(dot11::CtrlHdr)) return false;
+	const auto *hdr = reinterpret_cast<const dot11::MgmtHdr *>(frame.data() + rt_len);
+	if(hdr->type() == dot11::TYPE_CTRL)
+		return parse_control_frame(reinterpret_cast<const dot11::CtrlHdr *>(hdr), scan_ap);
+	if(frame.size() < rt_len + sizeof(dot11::MgmtHdr)) return false;
+	if(hdr->type() == dot11::TYPE_MGMT) return parse_mgmt_frame(hdr, scan_ap);
+	if(hdr->type() == dot11::TYPE_DATA) return parse_data_frame(hdr, scan_ap);
+	return false;
 }
 void station_scan(ScanAP &scan_ap, const string &interface, const int timeout_sec, const filesystem::path &stations_pcap
 ){
-	SnifferConfiguration sniff_config;
-	sniff_config.set_snap_len(2000); //TODO magic numbers
-	sniff_config.set_timeout(1000);
-	// addr1 = receiver, addr2 = transmitter, addr3 = bssid
 	const string filter = "wlan addr1 " + scan_ap.bssid.to_string() + " or wlan addr2 " + scan_ap.bssid.to_string();
-	sniff_config.set_filter(filter);
-	PacketWriter writer(stations_pcap, DataLinkType<RadioTap>());
-	Sniffer sniffer(interface, sniff_config);
+	pcap_t *dead = pcap_open_dead(DLT_IEEE802_11_RADIO, 2000);
+	if(!dead) throw run_err("pcap_open_dead failed");
+	const unique_ptr<pcap_t, void(*)(pcap_t*)> dead_guard(dead, pcap_close);
+	pcap_dumper_t *dumper = pcap_dump_open(dead, stations_pcap.c_str());
+	if(!dumper) throw run_err("pcap_dump_open failed: " + string(pcap_geterr(dead)));
+	const unique_ptr<pcap_dumper_t, void(*)(pcap_dumper_t*)> dump_guard(dumper, pcap_dump_close);
 	log(LogLevel::INFO, "Starting station scan for AP {} (timeout: {}s)", scan_ap.bssid, timeout_sec);
-	components::poll_sniffer<monostate>(sniffer.get_pcap_handle(), seconds(timeout_sec),
-		[&](const frame_raw_t &frame) ->optional<monostate>{
-			try{
-				RadioTap pdu(frame.data(), frame.size());
-				station_frame_parse(pdu, scan_ap);
-				writer.write(pdu);
-			} catch(const exception &e){
-				log(LogLevel::WARNING, "station_scan: failed to parse frame: {}", e.what());
-			}
-			return nullopt; // keep scanning until timeout/interrupt
-		});
+	components::poll_sniffer<monostate>(nullptr, seconds(timeout_sec),
+		[&](const frame_raw_t &frame) -> optional<monostate>{
+			station_frame_parse(frame, scan_ap);
+			timeval tv{};
+			gettimeofday(&tv, nullptr);
+			pcap_pkthdr ph{};
+			ph.ts = tv;
+			ph.caplen = ph.len = static_cast<bpf_u_int32>(frame.size());
+			pcap_dump(reinterpret_cast<u_char *>(dumper), &ph, frame.data());
+			return nullopt;
+		},
+		interface, filter);
 	log(LogLevel::INFO, "Station scan finished. Found {} stations.", scan_ap.stations.size());
 }
 void fill_actor_caps_from_assoc_req(const frame_raw_t &frame, Actor_Config_external &cfg){

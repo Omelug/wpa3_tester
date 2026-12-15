@@ -1,10 +1,9 @@
 #include <array>
 #include <chrono>
-#include <cstring>
 #include <filesystem>
-#include <vector>
-#include <pcap/pcap.h>
 #include <iostream>
+#include <pcap/pcap.h>
+#include <vector>
 #include "attacks/mc_mitm/MonitorSocket.h"
 #include "attacks/mc_mitm/wifi_util.h"
 #include "config/Actor_Config/ActorPtr.h"
@@ -22,7 +21,6 @@
 namespace wpa3_tester::iface_info {
 using namespace std;
 using namespace filesystem;
-
 void test_bpf_filter(const ActorPtr &scanner, const optional<string> &netns, nlohmann::json &result) {
 	result["bpf_filter"]["ok"] = false;
 	try {
@@ -202,12 +200,14 @@ void run_attack(RunStatus &rs) {
 		using namespace chrono;
 		Channel bench_ch{ 6, WifiBand::BAND_2_4, nullopt };
 		const MacAddr bench_mac("02:00:00:be:ac:01");
+		dot11::MgmtHdr hdr{};
+		hdr.fc    = {dot11::make_fc0(dot11::TYPE_MGMT, dot11::MGMT_BEACON), 0};
+		hdr.addr1 = MacAddr::broadcast();
+		hdr.addr2 = bench_mac;
+		hdr.addr3 = bench_mac;
 		frame_raw_t bench_raw(sizeof(dot11::MgmtHdr) + dot11::BEACON_FIXED, 0);
-		bench_raw[0] = dot11::make_fc0(dot11::TYPE_MGMT, dot11::MGMT_BEACON);
-		memset(bench_raw.data() + offsetof(dot11::MgmtHdr, addr1), 0xFF, MacAddr::len);
-		memcpy(bench_raw.data() + offsetof(dot11::MgmtHdr, addr2), bench_mac.bytes.data(), MacAddr::len);
-		memcpy(bench_raw.data() + offsetof(dot11::MgmtHdr, addr3), bench_mac.bytes.data(), MacAddr::len);
-		const uint16_t bi = 100;
+		memcpy(bench_raw.data(), &hdr, sizeof(hdr));
+		constexpr uint16_t bi = 100;  //FIXME hardcoded
 		memcpy(bench_raw.data() + sizeof(dot11::MgmtHdr) + sizeof(dot11::Timestamp), &bi, sizeof(bi));
 		const string bench_ssid = "wpa3_tester_bench";
 		dot11::push_ie(bench_raw, dot11::IE_SSID, bench_ssid);

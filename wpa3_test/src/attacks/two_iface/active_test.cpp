@@ -45,7 +45,7 @@ void run_attack(RunStatus &rs) {
 	const MacAddr tx_mac(actor_tx.get(SK::mac));
 	const MacAddr rx_mac(actor_rx.get(SK::mac));
 	const Channel ch = actor_tx->get_channel();
-	MonitorSocket sock(actor_tx.get(SK::iface), actor_tx[SK::netns]);
+	const MonitorSocket sock(actor_tx.get(SK::iface), actor_tx[SK::netns]);
 	sock.set_filter("wlan addr1 " + tx_mac.to_string());
 	atomic ack_count{0};
 	const auto sniff_timeout = milliseconds(sleep_before_ms + burst * frame_interval_ms + sleep_after_ms + 200);

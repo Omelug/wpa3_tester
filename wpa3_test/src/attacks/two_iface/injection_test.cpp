@@ -9,7 +9,6 @@
 namespace wpa3_tester {
 using namespace std;
 using namespace filesystem;
-using namespace Tins;
 static bool driver_needs_mf_workaround(const string &driver) {
 	//TODO this need to be used in actual test in attacks where MF used
 	return driver == "iwlwifi" || driver == "ath9k_htc" || driver == "rt2800usb";

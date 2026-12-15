@@ -19,9 +19,10 @@ static path resolve_run_file(const RunStatus &rs, const path &file){
 	return exists(local_run) ? local_run : rs.config_path().parent_path() / file;
 }
 string OpenWrtConn::uci_batch(const vector<string> &cmds, bool log_errors, int *ret) const{
-	string body;
-	for(const auto &cmd: cmds) body += cmd + "\n";
-	return exec("uci batch <<'EOF'\n" + body + "EOF", log_errors, ret);
+	string body = "uci batch <<'EOF'\n";
+	for(const auto &cmd: cmds) { body += cmd; body += '\n'; }
+	body += "EOF";
+	return exec(body, log_errors, ret);
 }
 void OpenWrtConn::check_req(const nlohmann::json &config, const string &actor_name){
 	const auto &actor_cfg = config.at("actors").at(actor_name);
@@ -83,7 +84,6 @@ void OpenWrtConn::apply_ap_config(const RunStatus &rs, const ActorPtr &actor){
 	wait_ap_settled(actor);
 	save_ap_config(rs, actor);
 }
-
 void OpenWrtConn::save_ap_config(const RunStatus &rs, const ActorPtr &actor){
 	// running hostapd config only exists after the wifi config was applied
 	const string iface = actor.get(SK::iface);
@@ -260,7 +260,7 @@ void OpenWrtConn::time_fix() const{
 		}
 	}
 	const string remote_epoch_before = exec("date +%s");
-	const long long remote_epoch_num = atoll(remote_epoch_before.c_str());
+	const long long remote_epoch_num = strtoll(remote_epoch_before.c_str(), nullptr, 10);
 	if(llabs(remote_epoch_num - epoch) > 2) {
 		int epoch_ret = 0;
 		const string epoch_out = exec("date -s @" + to_string(epoch) + " 2>&1", false, &epoch_ret, true);
@@ -271,8 +271,7 @@ void OpenWrtConn::time_fix() const{
 	log(LogLevel::INFO, "AP clock fixed: remote_epoch={} local_epoch={} remote_date='{}'",
 		remote_epoch, epoch, remote_date);
 }
-
-//TODO this sis probabbly uselessly complicated
+//TODO this sis probably uselessly complicated
 void OpenWrtConn::setup_iface(
 	const string &radio_name, ActorPtr &actor, const nlohmann::json &config, RunStatus *rs){
 	const auto j = nlohmann::json::parse(exec("wifi status 2>/dev/null"));

@@ -386,12 +386,14 @@
       <w>usbcore</w>
       <w>usec</w>
       <w>userconf</w>
+      <w>vanhoefm</w>
       <w>vermagic</w>
       <w>verylongiface</w>
       <w>vline</w>
       <w>vprintf</w>
       <w>vuln</w>
       <w>whitebox</w>
+      <w>wifinet</w>
       <w>wiphy</w>
       <w>wlan</w>
       <w>wnic</w>

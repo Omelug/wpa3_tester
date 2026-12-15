@@ -5,7 +5,6 @@
 #include "system/hw_capabilities.h"
 
 using namespace std;
-using namespace Tins;
 using namespace chrono;
 using namespace wpa3_tester;
 

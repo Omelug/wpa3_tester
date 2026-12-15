@@ -9,7 +9,6 @@
 
 using namespace std;
 using namespace wpa3_tester;
-using namespace Tins;
 
 void manual_get_commit_values_test(){
     manual_tests::cli_section("SAE Commit Values Capture Test");

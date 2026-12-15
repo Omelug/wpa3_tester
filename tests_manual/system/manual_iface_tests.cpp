@@ -1,19 +1,18 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest.h>
 #include <string>
-#include <tins/tins.h>
-
 #include "pcap_helper.h"
 #include "attacks/mc_mitm/wifi_util.h"
 #include "config/RunStatus.h"
 #include "config/Actor_Config/Actor_Config_internal.h"
 #include "config/Actor_Config/Actor_Config_sim.h"
 #include "logger/log.h"
+#include "net_parser/dot11/dot11_defs.h"
+#include "net_parser/radiotap_defs.h"
 #include "system/hw_capabilities.h"
 #include "system/netlink_helper.h"
 
 using namespace std;
-using namespace Tins;
 using namespace wpa3_tester;
 
 struct TestConfig{
@@ -22,6 +21,30 @@ struct TestConfig{
     static inline int channel = 4;
     static inline auto mac_addr = MacAddr("00:11:22:33:44:55");
 };
+
+static frame_raw_t load_beacon_raw() {
+    const filesystem::path pcap_path = root_dir().parent_path().string() + "/tests/test_data/beacon_test.pcapng";
+    return test_helpers::read_pcap_file(pcap_path);
+}
+
+static bool is_beacon_raw(const frame_raw_t &raw) {
+    if(raw.size() < radiotap::RT_HDR_SIZE) return false;
+    const uint16_t rt_len = radiotap::get_rt_len(raw);
+    if(rt_len == 0 || raw.size() < static_cast<size_t>(rt_len) + sizeof(dot11::MgmtHdr) + dot11::BEACON_FIXED) {
+        return false;
+    }
+    const auto *hdr = reinterpret_cast<const dot11::MgmtHdr *>(raw.data() + rt_len);
+    return hdr->type() == dot11::TYPE_MGMT && hdr->subtype() == dot11::MGMT_BEACON;
+}
+
+static string beacon_ssid(const frame_raw_t &raw) {
+    const uint16_t rt_len = radiotap::get_rt_len(raw);
+    const size_t ies_off = static_cast<size_t>(rt_len) + sizeof(dot11::MgmtHdr) + dot11::BEACON_FIXED;
+    if(raw.size() < ies_off) return {};
+    const auto ssid = dot11::find_ie(raw.data() + ies_off, raw.size() - ies_off, dot11::IE_SSID);
+    if(ssid.empty()) return {};
+    return string(reinterpret_cast<const char *>(ssid.data()), ssid.size());
+}
 
 TEST_CASE("iface mac address change - to fake and back") {
     MacAddr target_mac = TestConfig::mac_addr;
@@ -78,21 +101,17 @@ TEST_CASE("set wifi type"){
 TEST_CASE("start ap test"){
     const string base_iface = TestConfig::base_iface;
     const string ap_iface = "ap_" + base_iface;
-    const filesystem::path pcap_path = root_dir().parent_path().string() + "/tests/test_data/beacon_test.pcapng";
     log(LogLevel::INFO, "Running test on iface: {}", base_iface);
 
-    const auto raw = test_helpers::read_pcap_file(pcap_path);
-    RadioTap rt(raw.data(), raw.size());
-
-    REQUIRE_NOTHROW(rt.rfind_pdu<Dot11Beacon>());
-    const Dot11Beacon beacon = rt.rfind_pdu<Dot11Beacon>();
-    log(LogLevel::INFO, "Beacon loaded, SSID: {}", get_ssid(beacon));
+    const frame_raw_t raw = load_beacon_raw();
+    REQUIRE(is_beacon_raw(raw));
+    log(LogLevel::INFO, "Beacon loaded, SSID: {}", beacon_ssid(raw));
 
     SUBCASE("AP Start and Stop"){
         RunStatus rs;
         auto base_actor = ActorPtr(make_shared<Actor_Config_sim>());
         base_actor->set(SK::iface, base_iface);
-        REQUIRE_NOTHROW(start_ap(rs, ap_iface, base_actor, {static_cast<uint8_t>(TestConfig::channel), WifiBand::BAND_2_4_or_5, nullopt}, beacon, TestConfig::mac_addr));
+        REQUIRE_NOTHROW(start_ap(rs, ap_iface, base_actor, {static_cast<uint8_t>(TestConfig::channel), WifiBand::BAND_2_4_or_5, nullopt}, raw, TestConfig::mac_addr));
 
         stop_ap(ap_iface, nullopt);
         log(LogLevel::INFO, "AP stopped");
@@ -108,10 +127,8 @@ TEST_CASE("STA connected to AP in different namespaces") {
     REQUIRE_NOTHROW(hw_capabilities::create_netns(ap_ns));
     REQUIRE_NOTHROW(hw_capabilities::move_to_netns(ap_phys_iface, ap_ns));
 
-	const filesystem::path pcap_path = root_dir().parent_path().string() + "/tests/test_data/beacon_test.pcapng";
-    const auto raw = test_helpers::read_pcap_file(pcap_path);
-    RadioTap rt(raw.data(), raw.size());
-    const Dot11Beacon beacon = rt.rfind_pdu<Dot11Beacon>();
+    const frame_raw_t raw = load_beacon_raw();
+    REQUIRE(is_beacon_raw(raw));
 
     SUBCASE("Full Connection Flow") {
         RunStatus rs;
@@ -120,7 +137,7 @@ TEST_CASE("STA connected to AP in different namespaces") {
         ap_actor->set(SK::iface, ap_phys_iface);
         ap_actor->set(SK::netns, ap_ns);
 
-        start_ap(rs, ap_vif, ap_actor, {static_cast<uint8_t>(TestConfig::channel), WifiBand::BAND_2_4_or_5, nullopt} , beacon,  TestConfig::mac_addr);
+        start_ap(rs, ap_vif, ap_actor, {static_cast<uint8_t>(TestConfig::channel), WifiBand::BAND_2_4_or_5, nullopt} , raw,  TestConfig::mac_addr);
         log(LogLevel::INFO, "AP started in namespace: {}", ap_ns);
 
         stop_ap(ap_vif, ap_ns);

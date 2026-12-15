@@ -48,7 +48,7 @@ TEST_CASE("config_err - formatted message with c_str()") {
 
 // Verifies that __wrap___cxa_throw records a stacktrace for plain std::exceptions.
 // Catches the regression where only tester_error had a trace and foreign exceptions
-// (e.g. Tins::malformed_packet) produced an empty "Stacktrace:" section in errors.txt.
+// produced an empty "Stacktrace:" section in errors.txt.
 TEST_CASE("throw_trace_for - same-thread throw yields non-empty trace") {
 	try {
 		throw runtime_error("boom");

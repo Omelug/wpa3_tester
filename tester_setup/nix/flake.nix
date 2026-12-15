@@ -14,7 +14,7 @@
 
       libDeps = with pkgs; [
         libpcap doctest reproc nlohmann_json argparse nlohmann_json_schema_validator
-        openssl libnl libnl.dev libssh yaml-cpp libtins dbus zlib boost
+        openssl libnl libnl.dev libssh yaml-cpp dbus zlib boost
       ];
 
       tools = with pkgs; [

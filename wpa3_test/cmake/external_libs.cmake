@@ -42,16 +42,7 @@ set(JSON_VALIDATOR_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(JSON_VALIDATOR_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(DOCTEST_WITH_TESTS OFF CACHE BOOL "" FORCE)
 set(DOCTEST_WITH_MAIN_IN_STATIC_LIB OFF CACHE BOOL "" FORCE)
-set(LIBTINS_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-set(LIBTINS_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-set(LIBTINS_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
 set(PCAP_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
-set(LIBTINS_ENABLE_CXX11 ON CACHE BOOL "" FORCE)
-set(LIBTINS_BUILD_SHARED_LIB OFF CACHE BOOL "" FORCE)
-set(LIBTINS_ENABLE_ACK_TRACKER OFF CACHE BOOL "" FORCE)
-set(LIBTINS_ENABLE_WPA2 ON CACHE BOOL "" FORCE)
-set(LIBTINS_ENABLE_DOT11 ON CACHE BOOL "" FORCE)
-set(LIBTINS_ENABLE_PCAP ON CACHE BOOL "" FORCE)
 set(WITH_DBUS OFF CACHE BOOL "" FORCE)
 set(REPROC_STATIC ON CACHE BOOL "" FORCE)
 set(REPROC_CXX ON CACHE BOOL "" FORCE)
@@ -105,7 +96,7 @@ else ()
             GIT_TAG libpcap-1.10.6
             GIT_SHALLOW TRUE
     )
-    FetchContent_MakeAvailable(libpcap) # libtins need it before
+    FetchContent_MakeAvailable(libpcap)
 
     add_library(pcap_imported SHARED IMPORTED GLOBAL)
     set_target_properties(pcap_imported PROPERTIES
@@ -121,16 +112,6 @@ else ()
     include_directories(${libpcap_SOURCE_DIR} ${libpcap_BINARY_DIR})
 endif ()
 
-
-FetchContent_Declare(libtins
-        GIT_REPOSITORY https://github.com/mfontanini/libtins.git
-        GIT_TAG v4.5
-        GIT_SHALLOW TRUE
-        GIT_SUBMODULES ""
-        #PATCH_COMMAND sed -i "s/#pragma once/#pragma once\\n#include <cstdint>/"
-        ${CMAKE_BINARY_DIR}/_deps/libtins-src/include/tins/ip_address.h
-        OVERRIDE_FIND_PACKAGE
-)
 
 FetchContent_Declare(reproc
         GIT_REPOSITORY https://github.com/DaanDeMeyer/reproc
@@ -162,17 +143,14 @@ FetchContent_Declare(pugixml
 # Debian multiarch: arch-specific generated headers (e.g. openssl/opensslconf.h) live in
 # usr/include/<arch>/.  The NixOS cross-gcc doesn't add this automatically unlike Debian's
 # aarch64-linux-gnu-g++.  Set it here, before FetchContent_MakeAvailable, so FetchContent
-# subprojects (libtins, etc.) that compile against OpenSSL also get the path.
+# subprojects that compile against OpenSSL also get the path.
 if (CMAKE_CROSSCOMPILING AND CMAKE_LIBRARY_ARCHITECTURE)
     include_directories(SYSTEM "${CMAKE_SYSROOT}/usr/include/${CMAKE_LIBRARY_ARCHITECTURE}")
 endif ()
 
 set(nlohmann_json_VERSION "3.12.0")
-FetchContent_MakeAvailable(reproc libtins doctest argparse yaml-cpp json
+FetchContent_MakeAvailable(reproc doctest argparse yaml-cpp json
         json_schema_validator linux_headers_wifi boost_pfr pugixml)
-
-target_compile_options(tins PRIVATE -Wno-deprecated-declarations)
-set_target_properties(tins PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED OFF)
 
 add_library(doctest_headers INTERFACE)
 target_include_directories(doctest_headers SYSTEM INTERFACE

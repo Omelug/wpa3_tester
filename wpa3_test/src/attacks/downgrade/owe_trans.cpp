@@ -1,14 +1,20 @@
 #include "attacks/downgrade/owe_trans.h"
 #include <atomic>
 #include <chrono>
+#include <optional>
 #include <thread>
+#include <variant>
 #include <nlohmann/json.hpp>
 
 #include "interrupt.h"
 #include "attacks/components/setup_connections.h"
+#include "attacks/components/sniffer_helper.h"
+#include "attacks/mc_mitm/MonitorSocket.h"
 #include "ex_program/hostapd/hostapd_helper.h"
 #include "logger/log_util.h"
 #include "logger/report.h"
+#include "net_parser/dot11/dot11_defs.h"
+#include "net_parser/radiotap_defs.h"
 #include "observer/tshark_wrapper.h"
 
 namespace wpa3_tester::owe_trans{
@@ -38,27 +44,33 @@ void run_attack(RunStatus &rs){
 	atomic ssid_probe_count{0};
 	atomic stop_sniff{false};
 
-	SnifferConfiguration sniff_cfg;
-	sniff_cfg.set_immediate_mode(true);
-	sniff_cfg.set_filter("wlan type mgt subtype probe-req and wlan src " + sta_mac_str);
+	const MonitorSocket sniffer(attacker_iface, rs.get_actor("attacker")[SK::netns]);
+	sniffer.set_filter("wlan type mgt subtype probe-req and wlan src " + sta_mac_str);
 
-	Sniffer sniffer(attacker_iface, sniff_cfg);
 	thread sniff_thread([&]{
-		sniffer.sniff_loop([&](PDU &pdu) ->bool{
-			if(stop_sniff.load()) return false;
-			const auto *probe = pdu.find_pdu<Dot11ProbeRequest>();
-			if(probe && probe->ssid().empty()){
-				log(LogLevel::INFO, "Broadcast probe req (count: {})", ++broadcast_probe_count);
-			} else {
-				log(LogLevel::INFO, "SSID probe req (count: {})", ++ssid_probe_count);
-			}
-			return true;
-		});
+		while(!stop_sniff.load() && !g_interrupted) {
+			components::poll_sniffer<monostate>(
+				sniffer.get_pcap_handle(),
+				chrono::milliseconds(100),
+				[&](const frame_raw_t &raw) -> optional<monostate> {
+					const uint16_t rt_len = radiotap::get_rt_len(raw);
+					if(raw.size() < static_cast<size_t>(rt_len) + sizeof(dot11::MgmtHdr)) return nullopt;
+					const auto *hdr = reinterpret_cast<const dot11::MgmtHdr *>(raw.data() + rt_len);
+					if(hdr->type() != dot11::TYPE_MGMT || hdr->subtype() != dot11::MGMT_PROBE_REQ) return nullopt;
+					const uint8_t *ies = raw.data() + rt_len + sizeof(dot11::MgmtHdr);
+					const size_t ies_len = raw.size() - rt_len - sizeof(dot11::MgmtHdr);
+					if(dot11::find_ie(ies, ies_len, dot11::IE_SSID).empty()) {
+						log(LogLevel::INFO, "Broadcast probe req (count: {})", ++broadcast_probe_count);
+					} else {
+						log(LogLevel::INFO, "SSID probe req (count: {})", ++ssid_probe_count);
+					}
+					return nullopt;
+				});
+		}
 	});
 
 	interruptible_sleep(seconds(probe_wait_time));
 	stop_sniff.store(true);
-	sniffer.stop_sniff();
 	sniff_thread.join();
 
 	log(LogLevel::INFO, "Probe requests: {} broadcast, {} SSID", broadcast_probe_count.load(), ssid_probe_count.load());

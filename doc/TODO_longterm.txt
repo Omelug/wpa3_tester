@@ -1,10 +1,8 @@
 These points should be solved separately
 In new versions
 
-+: change libtins to something faster and full
-    - (add support for all sub - AngryOxide Rust library?)
-    - extensd libtins constant "maps" - try do it directly from specification
-        - chcek for linking pdf dirrectly to code (try find ALAteX/ geenrate tyspts code form pdf)
++: extend net_parser constant "maps" directly from specification
+    - check for linking PDF directly to code (try find LaTeX/generate types/code from PDF)
 ch: change to meson
 +?: nix compilace pro arm (pomalejší, ale stabilnější?)
 +: trace-cmd on  OpenWrt self compilated with ONFIG_FUNCTION_TRACER=y) needed

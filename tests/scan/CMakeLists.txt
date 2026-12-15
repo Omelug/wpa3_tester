@@ -1,5 +1,5 @@
 add_subdirectory(active)
-set(SCAN_LIBS test_helpers tins)
+set(SCAN_LIBS test_helpers)
 
 add_doctest_exe(run_scan_solve_new_pdu_tests SOURCES test_solve_new_pdu.cpp TEST_NAME ScanSolveNewPduTests LIBS ${SCAN_LIBS})
 add_doctest_exe(run_scan_channel_tests SOURCES test_get_external_bb_channels.cpp TEST_NAME ScanChannelTests LIBS ${SCAN_LIBS})

@@ -9,7 +9,6 @@ WPA3_APT_PACKAGES=(
     libssh-dev
     #raspberry have old boot version, fixed version need libboost-dev
     libyaml-cpp-dev
-    libtins-dev
     iproute2 iw tcpdump iptables socat dnsmasq fish
     libgeoip-dev liburcu-dev libcli-dev libsodium-dev libnet1-dev
     libcurl4-openssl-dev

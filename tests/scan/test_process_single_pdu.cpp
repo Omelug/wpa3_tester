@@ -6,7 +6,6 @@
 #include "scan_test_helpers.h"
 
 using namespace std;
-using namespace Tins;
 using namespace wpa3_tester;
 
 // beacon_test.pcapng: AP 24:ec:99:bf:b0:a1, SSID "mc_mitm_test", ch6, 2.4GHz

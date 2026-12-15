@@ -8,7 +8,7 @@ file(GLOB MANUAL_TEST_CORE_SOURCES
 
 message(STATUS "MANUAL_TEST_CORE_SOURCES sources: ${MANUAL_TEST_CORE_SOURCES}")
 add_library(manual_test_core STATIC ${MANUAL_TEST_CORE_SOURCES})
-target_link_libraries(manual_test_core PUBLIC wpa3_core tins)
+target_link_libraries(manual_test_core PUBLIC wpa3_core)
 
 # Test1: List external entities
 add_executable(test_list_external_entities "./list_external_entities.cpp")

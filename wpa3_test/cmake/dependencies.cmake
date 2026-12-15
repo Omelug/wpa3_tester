@@ -39,7 +39,6 @@ endif ()
 target_include_directories(wpa3_deps INTERFACE
         ${CMAKE_CURRENT_BINARY_DIR}/awk_scripts
         include
-        ${libtins_SOURCE_DIR}/include
         ${linux_headers_wifi_SOURCE_DIR}
         ${doctest_SOURCE_DIR}
         ${argparse_SOURCE_DIR}/include
@@ -62,7 +61,6 @@ target_link_libraries(wpa3_deps INTERFACE
         nlohmann_json::nlohmann_json
         argparse::argparse
         doctest
-        tins
         reproc++
         ${LIBNL_LDFLAGS}
         ${LIBSSH_LDFLAGS}

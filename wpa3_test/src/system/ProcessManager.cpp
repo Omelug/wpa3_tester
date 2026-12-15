@@ -3,13 +3,19 @@
 #include "interrupt.h"
 #include "logger/error_log.h"
 #include "system/utils.h"
+#include <cerrno>
 #include <chrono>
 #include <csignal>
+#include <cctype>
+#include <dirent.h>
+#include <fstream>
 #include <map>
 #include <memory>
+#include <poll.h>
 #include <ranges>
 #include <regex>
 #include <sstream>
+#include <sys/syscall.h>
 #include <system_error>
 #include <thread>
 #include <unistd.h>
@@ -18,6 +24,64 @@ namespace wpa3_tester{
 using namespace std;
 using namespace filesystem;
 using namespace chrono;
+
+namespace {
+bool pgrp_has_live_members(const pid_t pgid){
+	DIR *dir = opendir("/proc");
+	if(!dir) return false;
+	bool found = false;
+	while(const dirent *entry = readdir(dir)){
+		const char *name = entry->d_name;
+		if(!*name) continue;
+		bool numeric = true;
+		for(const char *p = name; *p; ++p) numeric = numeric && isdigit(static_cast<unsigned char>(*p));
+		if(!numeric) continue;
+		ifstream stat_file("/proc/" + string(name) + "/stat");
+		string stat_line;
+		if(!stat_file.is_open() || !getline(stat_file, stat_line)) continue;
+		const auto comm_end = stat_line.rfind(')');
+		if(comm_end == string::npos || comm_end + 1 >= stat_line.size()) continue;
+		istringstream ss(stat_line.substr(comm_end + 1));
+		char state = 0;
+		long ppid = 0;
+		long pgrp = 0;
+		if(!(ss >> state >> ppid >> pgrp)) continue;
+		if(state == 'Z' || state == 'X' || state == 'x') continue;
+		if(pgrp == pgid){
+			found = true;
+			break;
+		}
+	}
+	closedir(dir);
+	return found;
+}
+
+void wait_for_pgrp_grace(const pid_t pgid, const pid_t leader_pid, const milliseconds timeout){
+	const int pidfd = static_cast<int>(syscall(SYS_pidfd_open, leader_pid, 0));
+	const auto deadline = steady_clock::now() + timeout;
+	bool leader_exited = false;
+	while(steady_clock::now() < deadline){
+		if(!pgrp_has_live_members(pgid)) break;
+		const auto remaining = duration_cast<milliseconds>(deadline - steady_clock::now());
+		if(remaining <= milliseconds(0)) break;
+		if(pidfd >= 0 && !leader_exited){
+			pollfd pfd{pidfd, POLLIN, 0};
+			const int wait_ms = static_cast<int>(max<long long>(1, min(remaining, milliseconds(50)).count()));
+			const int ret = poll(&pfd, 1, wait_ms);
+			if(ret > 0){
+				if(pfd.revents & POLLNVAL) break;
+				if(pfd.revents & (POLLIN | POLLHUP | POLLERR)) leader_exited = true;
+			} else if(ret < 0 && errno != EINTR){
+				break;
+			}
+		} else {
+			const auto sleep_ms = max<long long>(1, min(remaining, milliseconds(10)).count());
+			this_thread::sleep_for(milliseconds(sleep_ms));
+		}
+	}
+	if(pidfd >= 0) close(pidfd);
+}
+}
 
 void ProcessManager::start_drain_for(const string &process_name, const shared_ptr<ManagedProcess> &mp){
 	if(!mp) return;
@@ -338,7 +402,7 @@ void ProcessManager::stop(const string &process_name) noexcept{
 	if(!mp->naturally_exited){
 		if(mp->pgid > 0){
 			(void)killpg(mp->pgid, SIGTERM);
-			interruptible_sleep(milliseconds(500));
+			wait_for_pgrp_grace(mp->pgid, mp->start_pid, milliseconds(500));
 			(void)killpg(mp->pgid, SIGKILL);
 		}
 	}

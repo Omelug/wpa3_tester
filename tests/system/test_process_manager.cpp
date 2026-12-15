@@ -1,9 +1,14 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <chrono>
+#include <csignal>
 #include <doctest.h>
 #include <fstream>
 #include <iterator>
+#include <optional>
+#include <sstream>
+#include <sys/types.h>
 #include <thread>
+#include <unistd.h>
 #include "interrupt.h"
 #include "logger/error_log.h"
 #include "logger/log.h"
@@ -24,6 +29,67 @@ bool wait_log_contains(const path &log_path, const string &needle, const chrono:
 		this_thread::sleep_for(10ms);
 	}
 	return false;
+}
+
+template <class Pred>
+bool wait_until(Pred &&pred, const chrono::milliseconds timeout = 2000ms) {
+	const auto deadline = chrono::steady_clock::now() + timeout;
+	while(chrono::steady_clock::now() < deadline) {
+		if(pred()) return true;
+		this_thread::sleep_for(10ms);
+	}
+	return pred();
+}
+
+struct ProcInfo {
+	char state = 0;
+	long pgrp = 0;
+};
+
+optional<ProcInfo> read_proc_info(const pid_t pid) {
+	ifstream f("/proc/" + to_string(pid) + "/stat");
+	string line;
+	if(!getline(f, line)) return nullopt;
+	const auto comm_end = line.rfind(')');
+	if(comm_end == string::npos || comm_end + 1 >= line.size()) return nullopt;
+	istringstream ss(line.substr(comm_end + 1));
+	ProcInfo info;
+	long ppid = 0;
+	if(!(ss >> info.state >> ppid >> info.pgrp)) return nullopt;
+	return info;
+}
+
+bool pid_is_live(const pid_t pid) {
+	const auto info = read_proc_info(pid);
+	if(!info) return false;
+	return info->state != 'Z' && info->state != 'X' && info->state != 'x';
+}
+
+bool pid_is_in_pgrp(const pid_t pid, const pid_t pgid) {
+	const auto info = read_proc_info(pid);
+	return info.has_value() && info->pgrp == pgid;
+}
+
+bool proc_comm_is(const pid_t pid, const string &comm) {
+	ifstream f("/proc/" + to_string(pid) + "/comm");
+	string line;
+	if(!getline(f, line)) return false;
+	return line == comm;
+}
+
+pid_t wait_for_pid_file(const path &pid_file, const chrono::milliseconds timeout = 2000ms) {
+	const auto read_pid = [&]() -> pid_t {
+		ifstream f(pid_file);
+		long pid = -1;
+		if(f >> pid && pid > 0) return static_cast<pid_t>(pid);
+		return -1;
+	};
+	if(wait_until([&] { return read_pid() > 0; }, timeout)) return read_pid();
+	return -1;
+}
+
+void kill_if_alive(const pid_t pid) {
+	if(pid > 0 && pid_is_live(pid)) (void)::kill(pid, SIGKILL);
 }
 
 }
@@ -396,5 +462,135 @@ TEST_CASE("ProcessManager - discard_history") {
 		pm.run_dummy("proc");
 		CHECK_NOTHROW(pm.discard_history("proc"));
 	}
+	remove_all(test_dir);
+}
+
+TEST_CASE("ProcessManager - stop returns without full grace when process exits on SIGTERM") {
+	ProcessManager pm;
+	const auto test_dir = temp_directory_path() / "pm_test_stop_fast_term";
+	create_directories(test_dir);
+	pm.init_logging(test_dir);
+
+	pm.run("sleeper", { "sleep", "30" });
+	REQUIRE_GT(pm.get_pid("sleeper"), 0);
+	const pid_t pid = static_cast<pid_t>(pm.get_pid("sleeper"));
+
+	const auto start = chrono::steady_clock::now();
+	pm.stop("sleeper");
+	const auto elapsed = chrono::steady_clock::now() - start;
+
+	CHECK_FALSE(pm.process_exists("sleeper"));
+	CHECK_LT(elapsed, 450ms);
+	CHECK(wait_until([&] { return !pid_is_live(pid); }, 500ms));
+	remove_all(test_dir);
+}
+
+TEST_CASE("ProcessManager - stop waits for process group, not only leader") {
+	ProcessManager pm;
+	const auto test_dir = temp_directory_path() / "pm_test_stop_group";
+	create_directories(test_dir);
+	pm.init_logging(test_dir);
+	const auto child_pid_file = test_dir / "child.pid";
+
+	pm.run("group_proc", { "bash", "-c", "sleep 30 & echo $! > \"$1\"; wait", "_", child_pid_file.string() });
+	const pid_t leader = static_cast<pid_t>(pm.get_pid("group_proc"));
+	const pid_t child = wait_for_pid_file(child_pid_file);
+	REQUIRE_GT(leader, 0);
+	REQUIRE_GT(child, 0);
+	REQUIRE(pid_is_in_pgrp(child, leader));
+
+	const auto start = chrono::steady_clock::now();
+	pm.stop("group_proc");
+	const auto elapsed = chrono::steady_clock::now() - start;
+
+	CHECK_LT(elapsed, 450ms);
+	const bool group_dead = wait_until([&] { return !pid_is_live(leader) && !pid_is_live(child); }, 500ms);
+	kill_if_alive(child);
+	CHECK(group_dead);
+	remove_all(test_dir);
+}
+
+TEST_CASE("ProcessManager - stop waits for descendant after leader exits and escalates to SIGKILL") {
+	ProcessManager pm;
+	const auto test_dir = temp_directory_path() / "pm_test_stop_stubborn";
+	create_directories(test_dir);
+	pm.init_logging(test_dir);
+	const auto child_pid_file = test_dir / "child.pid";
+
+	// leader exits on SIGTERM, descendant ignores SIGTERM/SIGHUP and keeps running
+	pm.run("stubborn", { "bash", "-c",
+		"trap 'exit 0' TERM; bash -c 'trap \"\" TERM HUP INT; exec sleep 30' & echo $! > \"$1\"; "
+		"while true; do sleep 0.05; done",
+		"_", child_pid_file.string() });
+	const pid_t leader = static_cast<pid_t>(pm.get_pid("stubborn"));
+	const pid_t child = wait_for_pid_file(child_pid_file);
+	REQUIRE_GT(leader, 0);
+	REQUIRE_GT(child, 0);
+	REQUIRE(wait_until([&] { return pid_is_live(child) && proc_comm_is(child, "sleep"); }));
+	REQUIRE(pid_is_in_pgrp(child, leader));
+
+	const auto start = chrono::steady_clock::now();
+	pm.stop("stubborn");
+	const auto elapsed = chrono::steady_clock::now() - start;
+
+	const bool descendant_dead = wait_until([&] { return !pid_is_live(child); }, 1000ms);
+	kill_if_alive(child);
+	CHECK_GE(elapsed, 450ms);
+	CHECK_LT(elapsed, 1500ms);
+	CHECK(descendant_dead);
+	CHECK_FALSE(pm.process_exists("stubborn"));
+	remove_all(test_dir);
+}
+
+TEST_CASE("ProcessManager - stop only terminates its own process group") {
+	ProcessManager pm;
+	const auto test_dir = temp_directory_path() / "pm_test_stop_isolation";
+	create_directories(test_dir);
+	pm.init_logging(test_dir);
+	const auto child_a_file = test_dir / "child_a.pid";
+	const auto child_b_file = test_dir / "child_b.pid";
+
+	pm.run("proc_a", { "bash", "-c", "sleep 30 & echo $! > \"$1\"; wait", "_", child_a_file.string() });
+	pm.run("proc_b", { "bash", "-c", "sleep 30 & echo $! > \"$1\"; wait", "_", child_b_file.string() });
+	const pid_t leader_a = static_cast<pid_t>(pm.get_pid("proc_a"));
+	const pid_t leader_b = static_cast<pid_t>(pm.get_pid("proc_b"));
+	const pid_t child_a = wait_for_pid_file(child_a_file);
+	const pid_t child_b = wait_for_pid_file(child_b_file);
+	REQUIRE_GT(child_a, 0);
+	REQUIRE_GT(child_b, 0);
+	REQUIRE(pid_is_in_pgrp(child_a, leader_a));
+	REQUIRE(pid_is_in_pgrp(child_b, leader_b));
+
+	pm.stop("proc_a");
+
+	const bool a_dead = wait_until([&] { return !pid_is_live(leader_a) && !pid_is_live(child_a); }, 500ms);
+	const bool b_alive = pid_is_live(leader_b) && pid_is_live(child_b);
+	CHECK(a_dead);
+	CHECK(b_alive);
+	CHECK(pm.process_exists("proc_b"));
+
+	pm.stop("proc_b");
+	kill_if_alive(child_a);
+	kill_if_alive(child_b);
+	remove_all(test_dir);
+}
+
+TEST_CASE("ProcessManager - stop is noexcept even when g_interrupted is set") {
+	ProcessManager pm;
+	const auto test_dir = temp_directory_path() / "pm_test_stop_interrupted";
+	create_directories(test_dir);
+	pm.init_logging(test_dir);
+
+	pm.run("sleeper", { "sleep", "30" });
+	const pid_t pid = static_cast<pid_t>(pm.get_pid("sleeper"));
+	g_interrupted.store(true);
+	const auto start = chrono::steady_clock::now();
+	pm.stop("sleeper");
+	const auto elapsed = chrono::steady_clock::now() - start;
+	g_interrupted.store(false);
+
+	CHECK_FALSE(pm.process_exists("sleeper"));
+	CHECK_LT(elapsed, 450ms);
+	CHECK(wait_until([&] { return !pid_is_live(pid); }, 500ms));
 	remove_all(test_dir);
 }

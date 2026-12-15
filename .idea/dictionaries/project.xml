@@ -323,6 +323,7 @@
       <w>readlink</w>
       <w>reassoc</w>
       <w>recv</w>
+      <w>refcnt</w>
       <w>regd</w>
       <w>regdom</w>
       <w>regdomain</w>

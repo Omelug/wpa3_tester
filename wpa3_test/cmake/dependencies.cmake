@@ -118,7 +118,6 @@ target_precompile_headers(wpa3_deps INTERFACE
         <nlohmann/json.hpp>
         <nlohmann/json-schema.hpp>
         <yaml-cpp/yaml.h>
-        <tins/tins.h>
         <argparse/argparse.hpp>
         <reproc++/reproc.hpp>
 )

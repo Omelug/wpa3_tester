@@ -4,7 +4,6 @@
 #include "config/RunStatus.h"
 
 using namespace std;
-using namespace Tins;
 using namespace wpa3_tester;
 
 static constexpr auto PCAP_BEACON = "../test_data/beacon_test.pcapng";

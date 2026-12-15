@@ -107,6 +107,10 @@ enum SeqCtl : uint16_t {
 	SEQCTL_SEQ_SHIFT = 4,
 	SEQ_NUM_MOD      = 4096,
 };
+constexpr uint16_t make_seq_ctl(const uint16_t seq_num, const uint16_t frag_num = 0) {
+	return static_cast<uint16_t>(
+		((seq_num % SEQ_NUM_MOD) << SEQCTL_SEQ_SHIFT) | (frag_num & SEQCTL_FRAG_MASK));
+}
 // Status / Reason codes
 // IEEE 802.11-2024, Table 9-50 (Status), Table 9-49 (Reason)
 // NOTE: incomplete, only values used in this project

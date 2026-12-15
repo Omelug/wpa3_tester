@@ -6,10 +6,13 @@
 #include "observer/state_log_graph.h"
 #include "observer/tshark_wrapper.h"
 #include "system/hw_capabilities.h"
+
 using namespace std;
 using namespace filesystem;
 using namespace chrono;
+
 namespace wpa3_tester::mc_mitm {
+
 void setup_attack(RunStatus &rs) {
 	if(const auto tester_dmesg = rs.observer("tester_dmesg")) {
 		tester_dmesg->start(rs);

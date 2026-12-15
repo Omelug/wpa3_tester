@@ -46,7 +46,7 @@ std::vector<uint8_t> make_data_frame(
 		(to_ds    ? FC1_TO_DS    : 0) |
 		(from_ds  ? FC1_FROM_DS  : 0) |
 		(more_frag ? FC1_MORE_FRAG : 0));
-	const auto seq_ctl = static_cast<uint16_t>((seq_num << SEQCTL_SEQ_SHIFT) | (frag_num & SEQCTL_FRAG_MASK));
+	const auto seq_ctl = make_seq_ctl(seq_num, frag_num);
 	auto f = build_data_hdr(fc0, fc1, a1, a2, a3, seq_ctl);
 	f.insert(f.end(), payload.begin(), payload.end());
 	return f;
@@ -61,7 +61,7 @@ std::vector<uint8_t> make_qos_data_frame(
 		(to_ds    ? FC1_TO_DS    : 0) |
 		(from_ds  ? FC1_FROM_DS  : 0) |
 		(more_frag ? FC1_MORE_FRAG : 0));
-	const auto seq_ctl = static_cast<uint16_t>(seq_num << SEQCTL_SEQ_SHIFT);
+	const auto seq_ctl = make_seq_ctl(seq_num);
 	auto f = build_data_hdr(fc0, fc1, a1, a2, a3, seq_ctl);
 	f.push_back(static_cast<uint8_t>(qos_ctl));
 	f.push_back(static_cast<uint8_t>(qos_ctl >> 8));
@@ -73,7 +73,7 @@ std::vector<uint8_t> make_probe_request(
 	const std::span<const uint8_t> ssid, const std::span<const uint8_t> rates,
 	const std::optional<MacAddr> bssid) {
 	constexpr uint8_t fc0 = make_fc0(TYPE_MGMT, MGMT_PROBE_REQ);
-	const auto seq_ctl = static_cast<uint16_t>(seq_num << SEQCTL_SEQ_SHIFT);
+	const auto seq_ctl = make_seq_ctl(seq_num);
 	auto f = build_data_hdr(fc0, 0, dst, src, bssid.value_or(dst), seq_ctl);
 	push_ie(f, IE_SSID, ssid);
 	if(!rates.empty()) push_ie(f, IE_RATES, rates);

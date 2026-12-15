@@ -1,27 +1,66 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest.h>
+#include <array>
 #include <memory>
+#include <span>
+#include <string_view>
 
 #include "config/Actor_Config/Actor_Config_external.h"
 #include "config/RunStatus.h"
+#include "net_parser/byte_order.h"
+#include "net_parser/dot11/dot11_defs.h"
+#include "net_parser/radiotap_defs.h"
 #include "system/hw_capabilities.h"
 
 using namespace std;
 using namespace wpa3_tester;
 
+namespace {
+frame_raw_t with_rx_radiotap(const frame_raw_t &body, const uint16_t freq, const int8_t signal) {
+	constexpr size_t CHANNEL_FIELD_SIZE = sizeof(uint16_t) + sizeof(uint16_t);
+	constexpr uint16_t RT_LEN = static_cast<uint16_t>(
+		radiotap::RT_HDR_SIZE + CHANNEL_FIELD_SIZE + sizeof(int8_t));
+	const auto hdr = radiotap::concat(
+		std::array<uint8_t, 2>{radiotap::VERSION, 0},
+		byte_order::to_le(RT_LEN),
+		byte_order::to_le<uint32_t>(radiotap::RT_CHANNEL | radiotap::RT_DBM_ANTSIGNAL),
+		byte_order::to_le(freq),
+		byte_order::to_le<uint16_t>(0),
+		std::array<uint8_t, 1>{static_cast<uint8_t>(signal)});
+	frame_raw_t out(hdr.begin(), hdr.end());
+	out.insert(out.end(), body.begin(), body.end());
+	return out;
+}
+
+frame_raw_t make_beacon_like(const uint8_t subtype, const MacAddr &ap, const string_view ssid) {
+	frame_raw_t raw(sizeof(dot11::MgmtHdr) + sizeof(dot11::BeaconFixed), 0);
+	auto *hdr = reinterpret_cast<dot11::MgmtHdr *>(raw.data());
+	hdr->fc = {dot11::make_fc0(dot11::TYPE_MGMT, subtype), 0};
+	hdr->addr1 = MacAddr::broadcast();
+	hdr->addr2 = ap;
+	hdr->addr3 = ap;
+	const auto ssid_bytes = span<const uint8_t>(
+		reinterpret_cast<const uint8_t *>(ssid.data()), ssid.size());
+	dot11::push_ie(raw, dot11::IE_SSID, ssid_bytes);
+	return raw;
+}
+
+frame_raw_t make_beacon(const MacAddr &ap, const string_view ssid) {
+	return make_beacon_like(dot11::MGMT_BEACON, ap, ssid);
+}
+
+frame_raw_t make_probe_resp(const MacAddr &ap, const string_view ssid) {
+	return make_beacon_like(dot11::MGMT_PROBE_RESP, ap, ssid);
+}
+}
+
 namespace wpa3_tester {
 TEST_CASE("RunStatus::solve_new_pdu - Beacon frame") {
 	ActorMACMap seen;
-	auto beacon = make_shared<Dot11Beacon>();
-	beacon->addr2("00:11:22:33:44:55"); // AP MAC
-	beacon->ssid("TestNetwork");
-
-	auto radiotap = make_shared<RadioTap>();
-	radiotap->channel(2437, 6); // Channel 6, ERP type (802.11g)
-	radiotap->dbm_signal(-45);
-	radiotap->inner_pdu(*beacon);
 	AssocMap assoc;
-	RunStatus::solve_new_pdu(*radiotap, seen, assoc);
+	const frame_raw_t frame = with_rx_radiotap(
+		make_beacon(MacAddr("00:11:22:33:44:55"), "TestNetwork"), 2437, -45);
+	RunStatus::solve_new_pdu(frame, seen, assoc);
 
 	CHECK_EQ(seen.size(), 1);
 	CHECK(seen.contains("00:11:22:33:44:55"));
@@ -38,20 +77,10 @@ TEST_CASE("RunStatus::solve_new_pdu - Beacon frame") {
 
 TEST_CASE("RunStatus::solve_new_pdu - Probe Response") {
 	ActorMACMap seen;
-
-	auto probe_resp = make_shared<Dot11ProbeResponse>();
-	probe_resp->addr2("AA:BB:CC:DD:EE:FF"); // AP MAC
-	probe_resp->ssid("HiddenNetwork");
-
-	// Create RadioTap with 5 GHz channel
-	auto radiotap = make_shared<RadioTap>();
-	radiotap->channel(5500, 5); // Channel 100, OFDM type (802.11a)
-	radiotap->dbm_signal(-60);
-
-	radiotap->inner_pdu(*probe_resp);
 	AssocMap assoc;
-
-	RunStatus::solve_new_pdu(*radiotap, seen, assoc);
+	const frame_raw_t frame = with_rx_radiotap(
+		make_probe_resp(MacAddr("AA:BB:CC:DD:EE:FF"), "HiddenNetwork"), 5500, -60);
+	RunStatus::solve_new_pdu(frame, seen, assoc);
 
 	CHECK_EQ(seen.size(), 1);
 	CHECK(seen.contains("aa:bb:cc:dd:ee:ff"));
@@ -67,19 +96,14 @@ TEST_CASE("RunStatus::solve_new_pdu - Probe Response") {
 
 TEST_CASE("RunStatus::solve_new_pdu - Probe Request") {
 	ActorMACMap seen;
-
-	auto probe_req = make_shared<Dot11ProbeRequest>();
-	probe_req->addr2("12:22:33:44:55:66"); // STA MAC (unicast: byte0=0x12, bit0=0)
-	probe_req->ssid("MyNetwork");
-
-	auto radiotap = make_shared<RadioTap>();
-	radiotap->channel(2412, 6); // Channel 1, ERP type (802.11g)
-	radiotap->dbm_signal(-70);
-
-	radiotap->inner_pdu(*probe_req);
 	AssocMap assoc;
-
-	RunStatus::solve_new_pdu(*radiotap, seen, assoc);
+	const string_view ssid = "MyNetwork";
+	const auto ssid_bytes = span<const uint8_t>(
+		reinterpret_cast<const uint8_t *>(ssid.data()), ssid.size());
+	const frame_raw_t frame = with_rx_radiotap(
+		dot11::make_probe_request(MacAddr::broadcast(), MacAddr("12:22:33:44:55:66"), 0, ssid_bytes),
+		2412, -70);
+	RunStatus::solve_new_pdu(frame, seen, assoc);
 
 	CHECK_EQ(seen.size(), 1);
 	CHECK(seen.contains("12:22:33:44:55:66"));
@@ -93,125 +117,78 @@ TEST_CASE("RunStatus::solve_new_pdu - Probe Request") {
 
 TEST_CASE("RunStatus::solve_new_pdu - Data frame STA->AP") {
 	ActorMACMap seen;
-
-	// Create data frame from STA to AP
-	auto data = make_shared<Dot11Data>();
-	data->addr2("22:33:44:55:66:77"); // STA MAC (source)
-	data->addr1("AA:BB:CC:DD:EE:FF"); // AP MAC (destination)
-	data->to_ds(true);
-	data->from_ds(false);
-
-	auto radiotap = make_shared<RadioTap>();
-	radiotap->channel(5180, 7); // channel 36, HT type (802.11n)
-	radiotap->dbm_signal(-55);
-
-	radiotap->inner_pdu(*data);
-
 	AssocMap assoc;
-	RunStatus::solve_new_pdu(*radiotap, seen, assoc);
+	const MacAddr sta("22:33:44:55:66:77");
+	const MacAddr ap("AA:BB:CC:DD:EE:FF");
+	const frame_raw_t frame = with_rx_radiotap(
+		dot11::make_data_frame(ap, sta, ap, 0, 0, true, false, false), 5180, -55);
+	RunStatus::solve_new_pdu(frame, seen, assoc);
 
 	CHECK_EQ(seen.size(), 2);
-	CHECK(seen.contains("22:33:44:55:66:77")); // STA
-	CHECK(seen.contains("aa:bb:cc:dd:ee:ff")); // AP
+	CHECK(seen.contains("22:33:44:55:66:77"));
+	CHECK(seen.contains("aa:bb:cc:dd:ee:ff"));
 
-	// Check STA
-	auto sta = seen.at("22:33:44:55:66:77");
-	CHECK_EQ(sta[BK::AP], false);
-	CHECK_EQ(sta[SK::channel], "36");
+	auto sta_actor = seen.at("22:33:44:55:66:77");
+	CHECK_EQ(sta_actor[BK::AP], false);
+	CHECK_EQ(sta_actor[SK::channel], "36");
 
-	// Check AP
-	auto ap = seen.at("aa:bb:cc:dd:ee:ff");
-	CHECK(ap[BK::AP]);
-	CHECK_EQ(ap[SK::channel], "36");
+	auto ap_actor = seen.at("aa:bb:cc:dd:ee:ff");
+	CHECK(ap_actor[BK::AP]);
+	CHECK_EQ(ap_actor[SK::channel], "36");
 }
 
 TEST_CASE("RunStatus::solve_new_pdu - Data frame AP->STA") {
 	ActorMACMap seen;
-
-	// Create data frame from AP to STA
-	auto data = make_shared<Dot11Data>();
-	data->addr2("aa:bb:cc:dd:ee:ff"); // AP MAC (source)
-	data->addr1("22:33:44:55:66:77"); // STA MAC (destination)
-	data->to_ds(false);
-	data->from_ds(true);
-
-	auto radiotap = make_shared<RadioTap>();
-	radiotap->channel(5885, 8); // Channel 177, VHT type (802.11ac)
-	radiotap->dbm_signal(-40);
-
-	radiotap->inner_pdu(*data);
 	AssocMap assoc;
-	RunStatus::solve_new_pdu(*radiotap, seen, assoc);
+	const MacAddr ap("aa:bb:cc:dd:ee:ff");
+	const MacAddr sta("22:33:44:55:66:77");
+	const frame_raw_t frame = with_rx_radiotap(
+		dot11::make_data_frame(sta, ap, ap, 0, 0, false, true, false), 5885, -40);
+	RunStatus::solve_new_pdu(frame, seen, assoc);
 
 	CHECK_EQ(seen.size(), 2);
-	CHECK(seen.contains("aa:bb:cc:dd:ee:ff")); // AP
-	CHECK(seen.contains("22:33:44:55:66:77")); // STA
+	CHECK(seen.contains("aa:bb:cc:dd:ee:ff"));
+	CHECK(seen.contains("22:33:44:55:66:77"));
 
-	auto ap = seen.at("aa:bb:cc:dd:ee:ff");
-	CHECK(ap[BK::AP]);
-	CHECK_EQ(ap[SK::channel], "177");
-	CHECK(ap[BK::GHz5]);
+	auto ap_actor = seen.at("aa:bb:cc:dd:ee:ff");
+	CHECK(ap_actor[BK::AP]);
+	CHECK_EQ(ap_actor[SK::channel], "177");
+	CHECK(ap_actor[BK::GHz5]);
 }
 
 TEST_CASE("RunStatus::solve_new_pdu - Update existing entity") {
 	ActorMACMap seen;
-
-	// First add an entity with basic info
-	auto actor = ActorPtr(make_shared<Actor_Config_external>());
-	actor->set(SK::mac, "00:11:22:33:44:55");
-	seen.emplace("00:11:22:33:44:55", ActorPtr(actor));
-
-	// Create beacon with more info
-	auto beacon = make_shared<Dot11Beacon>();
-	beacon->addr2("00:11:22:33:44:55");
-	beacon->ssid("UpdatedSSID");
-
-	auto radiotap = make_shared<RadioTap>();
-	radiotap->channel(2472, 6); // Channel 13, ERP type (802.11g)
-	radiotap->dbm_signal(-50);
-
-	radiotap->inner_pdu(*beacon);
 	AssocMap assoc;
-	RunStatus::solve_new_pdu(*radiotap, seen, assoc);
+	const MacAddr ap("00:11:22:33:44:55");
+	auto actor = ActorPtr(make_shared<Actor_Config_external>());
+	actor->set(SK::mac, ap);
+	seen.emplace(ap, ActorPtr(actor));
+
+	const frame_raw_t frame = with_rx_radiotap(make_beacon(ap, "UpdatedSSID"), 2472, -50);
+	RunStatus::solve_new_pdu(frame, seen, assoc);
 
 	CHECK_EQ(seen.size(), 1);
-	auto updated_actor = seen.at("00:11:22:33:44:55");
+	auto updated_actor = seen.at(ap);
 	CHECK_EQ(updated_actor[SK::ssid], "UpdatedSSID");
 	CHECK_EQ(updated_actor[SK::channel], "13");
 	CHECK_EQ(updated_actor[SK::signal], "-50");
 }
 
-TEST_CASE("RunStatus::solve_new_pdu - No RadioTap") {
+TEST_CASE("RunStatus::solve_new_pdu - No RadioTap is ignored") {
 	ActorMACMap seen;
-
-	// Create beacon without RadioTap
-	auto beacon = make_shared<Dot11Beacon>();
-	beacon->addr2("00:11:22:33:44:55");
-	beacon->ssid("NoRadioTap");
 	AssocMap assoc;
-	RunStatus::solve_new_pdu(*beacon, seen, assoc);
+	const frame_raw_t frame = make_beacon(MacAddr("00:11:22:33:44:55"), "NoRadioTap");
+	RunStatus::solve_new_pdu(frame, seen, assoc);
 
-	CHECK_EQ(seen.size(), 1);
-	auto actor = seen.at("00:11:22:33:44:55");
-	CHECK_EQ(actor[SK::ssid], "NoRadioTap");
+	CHECK_EQ(seen.size(), 0);
 }
 
 TEST_CASE("RunStatus::solve_new_pdu - 6 GHz band") {
 	ActorMACMap seen;
-
-	// Create beacon on 6 GHz
-	auto beacon = make_shared<Dot11Beacon>();
-	beacon->addr2("66:77:88:99:AA:BB");
-	beacon->ssid("SixGHzNetwork");
-
-	auto radiotap = make_shared<RadioTap>();
-	radiotap->channel(6455, 8); // Channel 101, VHT type (802.11ac)
-	radiotap->dbm_signal(-65);
-
-	radiotap->inner_pdu(*beacon);
 	AssocMap assoc;
-
-	RunStatus::solve_new_pdu(*radiotap, seen, assoc);
+	const frame_raw_t frame = with_rx_radiotap(
+		make_beacon(MacAddr("66:77:88:99:AA:BB"), "SixGHzNetwork"), 6455, -65);
+	RunStatus::solve_new_pdu(frame, seen, assoc);
 
 	CHECK_EQ(seen.size(), 1);
 	auto actor = seen.at("66:77:88:99:aa:bb");
@@ -221,21 +198,12 @@ TEST_CASE("RunStatus::solve_new_pdu - 6 GHz band") {
 
 TEST_CASE("RunStatus::solve_new_pdu - WDS/IBSS frames ignored") {
 	ActorMACMap seen;
-
-	// Create WDS frame (to_ds && from_ds)
-	auto data = make_shared<Dot11Data>();
-	data->addr2("00:11:22:33:44:55");
-	data->addr1("66:77:88:99:aa:bb");
-	data->to_ds(true);
-	data->from_ds(true); // WDS
-
-	auto radiotap = make_shared<RadioTap>();
-	radiotap->channel(2437, 6);
-
-	radiotap->inner_pdu(*data);
 	AssocMap assoc;
-
-	RunStatus::solve_new_pdu(*radiotap, seen, assoc);
+	const MacAddr sta("00:11:22:33:44:55");
+	const MacAddr ap("66:77:88:99:aa:bb");
+	const frame_raw_t frame = with_rx_radiotap(
+		dot11::make_data_frame(ap, sta, ap, 0, 0, true, true, false), 2437, 0);
+	RunStatus::solve_new_pdu(frame, seen, assoc);
 
 	// Should be ignored, no entities added
 	CHECK_EQ(seen.size(), 0);

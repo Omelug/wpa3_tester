@@ -60,11 +60,13 @@ constexpr uint16_t TX_NOSEQ   = 0x0010; // preserve sequence number (kernel >= 5
 constexpr uint16_t TX_ORDER   = 0x0020; // don't reorder relative to other injected frames
 constexpr uint16_t TX_DEFAULT = TX_NOACK | TX_ORDER;
 enum PresentFlags : uint32_t {
-	RT_TSFT        = 1u << TSFT,
-	RT_FLAGS       = 1u << FLAGS,
-	RT_RADIOTAP_NS = 1u << RADIOTAP_NAMESPACE,
-	RT_VENDOR_NS   = 1u << VENDOR_NAMESPACE,
-	RT_EXT         = 1u << EXT,
+	RT_TSFT           = 1u << TSFT,
+	RT_FLAGS          = 1u << FLAGS,
+	RT_CHANNEL        = 1u << CHANNEL,
+	RT_DBM_ANTSIGNAL  = 1u << DBM_ANTSIGNAL,
+	RT_RADIOTAP_NS    = 1u << RADIOTAP_NAMESPACE,
+	RT_VENDOR_NS      = 1u << VENDOR_NAMESPACE,
+	RT_EXT            = 1u << EXT,
 };
 inline const std::map<int, std::string_view> field_names = {
 	{ TSFT,             "TSFT" },

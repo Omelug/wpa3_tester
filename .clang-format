@@ -73,4 +73,5 @@ RemoveSemicolon: true
 TabWidth: 4
 UseTab: Always
 ReflowComments: Never
+SeparateDefinitionBlocks: Always
 ...

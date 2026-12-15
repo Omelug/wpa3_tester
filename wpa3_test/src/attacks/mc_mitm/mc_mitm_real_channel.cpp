@@ -12,9 +12,7 @@ namespace wpa3_tester{
 using namespace std;
 using namespace chrono;
 using namespace Tins;
-void McMitm::send_to_real(PDU &pdu) const {
-	sock_real->send(pdu, netconfig.real_channel);
-}
+void McMitm::send_to_real(PDU &pdu) const { send_to_real(pdu.serialize()); }
 void McMitm::send_to_real(const frame_raw_t &raw) const{
 	sock_real->send(raw, netconfig.real_channel);
 }
@@ -41,7 +39,7 @@ FrameProcess McMitm::handle_eapol_real(const MacAddr addr1, const MacAddr addr2,
 	if(addr1 == sta.get(SK::mac) && addr2 == ap.get(SK::mac) && is_eapol(pdu)){
 		const auto eapol_msg = get_eapol_msg_num(raw);
 		if(eapol_msg == EapolMsg::Msg1 || eapol_msg == EapolMsg::Msg3) {
-			send_to_rogue(pdu);
+			send_to_rogue(raw);
 			log(LogLevel::INFO, "Real channel: EAPOL {}/4 AP -> STA", static_cast<int>(eapol_msg));
 		}
 		return STOP;
@@ -87,18 +85,18 @@ void McMitm::power_mgmt_response_real(const MacAddr addr2, const Dot11 &dot11) c
 		}
 	}
 }
-void McMitm::handle_rx_real_chan(const unique_ptr<PDU> &pdu, const frame_raw_t &raw){
-	auto *dot11 = pdu->find_pdu<Dot11>();
+void McMitm::handle_rx_real_chan(const frame_raw_t &raw) {
+	if(raw.size() < radiotap::RT_HDR_SIZE) return;
+	RadioTap rt(raw.data(), raw.size());
+	auto *dot11 = rt.find_pdu<Dot11>();
 	if(!dot11) return;
 	//filter out different channels
-	if(const auto *rt = pdu->find_pdu<RadioTap>()) {
-		if(rt->present() & RadioTap::CHANNEL &&
-			rt->channel_freq() != dot11::channel_to_freq(netconfig.real_channel))
-			return;
-	}
-	const auto [addr1, addr2] = get_addrs(*pdu, raw);
+	if(rt.present() & RadioTap::CHANNEL &&
+		rt.channel_freq() != dot11::channel_to_freq(netconfig.real_channel))
+		return;
+	const auto [addr1, addr2] = get_addrs(rt, raw);
 	if(addr2 == MacAddr() && dot11->type() != Dot11::CONTROL){
-		display_traffic(*pdu, "Real channel", "- CONTROL -- Ignore");
+		display_traffic(rt, "Real channel", "- CONTROL -- Ignore");
 		return;
 	}
 	if(dot11->find_pdu<Dot11ProbeRequest>() || dot11->find_pdu<Dot11Beacon>()) return;

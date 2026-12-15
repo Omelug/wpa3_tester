@@ -87,16 +87,16 @@ FrameProcess SsidConfusion::handle_assoc_real(
 	}
 	return CONTINUE;
 }
-void SsidConfusion::handle_rx_real_chan(const std::unique_ptr<PDU> &pdu, const frame_raw_t &raw) {
-	auto *dot11 = pdu->find_pdu<Dot11>();
+void SsidConfusion::handle_rx_real_chan(const frame_raw_t &raw) {
+	if(raw.size() < radiotap::RT_HDR_SIZE) return;
+	RadioTap rt(raw.data(), raw.size());
+	auto *dot11 = rt.find_pdu<Dot11>();
 	if(!dot11) return;
 	//filter out different channels
-	if(const auto *rt = pdu->find_pdu<RadioTap>()) {
-		if(rt->present() & RadioTap::CHANNEL &&
-			rt->channel_freq() != dot11::channel_to_freq(netconfig.real_channel))
-			return;
-	}
-	const auto [addr1, addr2] = get_addrs(*pdu, raw);
+	if(rt.present() & RadioTap::CHANNEL &&
+		rt.channel_freq() != dot11::channel_to_freq(netconfig.real_channel))
+		return;
+	const auto [addr1, addr2] = get_addrs(rt, raw);
 	if(addr2 == MacAddr() && dot11->type() != Dot11::CONTROL){
 		log(LogLevel::DEBUG, "Real channel: Unknown frame type");
 		return;
@@ -126,16 +126,16 @@ void SsidConfusion::handle_rx_real_chan(const std::unique_ptr<PDU> &pdu, const f
 	}
 	#define SOLVE_OR_CONTINUE(handle_fun) if(handle_fun) return;
 	SOLVE_OR_CONTINUE(handle_probe_real(addr2, *dot11))
-	SOLVE_OR_CONTINUE(handle_eapol_real(addr2, *pdu, raw))
+	SOLVE_OR_CONTINUE(handle_eapol_real(addr2, rt, raw))
 	//TODO assoc ok for relaying? - test this is not issue for some clients
-	SOLVE_OR_CONTINUE(handle_assoc_real(addr1, *pdu, raw))
+	SOLVE_OR_CONTINUE(handle_assoc_real(addr1, rt, raw))
 	SOLVE_OR_CONTINUE(handle_mgmt_action_real(addr1, *dot11, raw))
 	#undef SOLVE_OR_CONTINUE
 	if((addr1 == MacAddr(rogue_sta.get(SK::mac)) || addr2 == MacAddr(ap.get(SK::mac))) && client_state.get_state() >= ClientState::Associated) {
-		// libtins truncates SNAP/EAPOL frames -> handle_eapol_real misses msg1; strip here as fallback
+		// raw bytes fallback: handle_eapol_real misses msg1 for SNAP/EAPOL frames
 		auto to_send = raw;
 		strip_pmkid_kde(to_send);
-		display_traffic(*pdu, "Real channel", " -- MitM'ing");
+		display_traffic(rt, "Real channel", " -- MitM'ing");
 		send_to_rogue(to_send);
 	}
 }

@@ -60,11 +60,11 @@ void SsidConfusion::run(RunStatus &rs, int timeout_sec) {
         select(max(fd_real, fd_rogue) + 1, &read_fds, nullptr, nullptr, &tv);
     	// real_channel: frames from WrongNet AP -> relay to client on ch rogue_channel (translate BSSID)
     	if(FD_ISSET(fd_real, &read_fds)) {
-    		while(auto recv_res = sock_real->recv()) handle_rx_real_chan(recv_res.pdu, recv_res.raw);
+    		while(auto recv_res = sock_real->recv()) handle_rx_real_chan(recv_res.raw);
     	}
     	// ch rogue_channel: frames from confused client -> relay to real AP on real_channel (translate BSSID back)
     	if(FD_ISSET(fd_rogue, &read_fds)) {
-    		while(auto recv_res = sock_rogue->recv()) handle_rx_rogue_chan(recv_res.pdu, recv_res.raw);
+    		while(auto recv_res = sock_rogue->recv()) handle_rx_rogue_chan(recv_res.raw);
     	}
 		if(next_beacon <= steady_clock::now()) {
             sock_real->log_drops("sock_real");

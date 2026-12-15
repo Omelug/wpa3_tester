@@ -112,10 +112,10 @@ void McMitm::run(RunStatus &rs, const int timeout_sec) {
 		timeval tv{ 0, 100'000 }; // 100ms
 		select(max(fd_real, fd_rogue) + 1, &read_fds, nullptr, nullptr, &tv);
 		if(FD_ISSET(fd_real, &read_fds)) {
-			while(auto recv_res = sock_real->recv()) handle_rx_real_chan(recv_res.pdu, recv_res.raw);
+			while(auto recv_res = sock_real->recv()) handle_rx_real_chan(recv_res.raw);
 		}
 		if(FD_ISSET(fd_rogue, &read_fds)) {
-			while(auto recv_res = sock_rogue->recv()) handle_rx_rogue_chan(recv_res.pdu, recv_res.raw);
+			while(auto recv_res = sock_rogue->recv()) handle_rx_rogue_chan(recv_res.raw);
 		}
 		if(next_beacon <= steady_clock::now()) {
 			beacon->timestamp(beacon_ts0 + static_cast<uint64_t>(

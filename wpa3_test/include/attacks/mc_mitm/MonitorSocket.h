@@ -30,29 +30,24 @@ public:
 	MonitorSocket &operator=(MonitorSocket &&) = delete;
 
 	struct RecvResult {
-		std::unique_ptr<Tins::PDU> pdu;
 		std::vector<uint8_t> raw;
-		explicit operator bool() const { return pdu != nullptr || !raw.empty(); }
+		explicit operator bool() const { return !raw.empty(); }
 	};
 
-	void send(Tins::PDU &pdu, const Channel &ch, uint16_t tx_flags = radiotap::TX_DEFAULT) const;
-	static frame_raw_t build_inject_frame(
-		const frame_raw_t &frame_raw, const Channel &ch);
+	static frame_raw_t build_inject_frame(const frame_raw_t &frame_raw, const Channel &ch);
 	void send(const frame_raw_t &raw, const Channel &ch) const;
 	static RecvResult parse_frame(const frame_raw_t &frame);
 	RecvResult recv();
 	void recv_loop(std::chrono::steady_clock::time_point deadline, const std::function<bool(RecvResult)> &on_frame);
-	[[nodiscard]] pcap_t *get_pcap_handle() const { return sniffer_ ? sniffer_->get_pcap_handle() : nullptr; }
-	[[nodiscard]] Tins::Sniffer &sniffer() const { return *sniffer_; }
+	[[nodiscard]] pcap_t *get_pcap_handle() const { return handle_; }
 
 	void set_filter(const std::string &bpf) const;
 	uint32_t log_drops(const char *tag) const;
 private:
-	static Tins::SnifferConfiguration make_sniff_cfg();
-	std::unique_ptr<Tins::Sniffer> sniffer_; // nullptr when remote
-	//  capture state (null sniffer_ when set)
+	pcap_t *handle_ = nullptr; // nullptr when remote
+	// capture state (null handle_ when set)
 	ssh_channel rx_ch_ = nullptr;
-	// remote TX injection channel (null sniffer_ when set)
+	// remote TX injection channel (null handle_ when set)
 	ssh_channel tx_ch_ = nullptr;
 	std::vector<uint8_t> rx_buf_;
 	std::size_t rx_head_ = 0; // read offset into rx_buf_ - no per-packet erase

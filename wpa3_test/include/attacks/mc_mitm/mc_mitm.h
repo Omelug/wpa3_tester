@@ -45,9 +45,9 @@ public:
 	std::unique_ptr<MonitorSocket> sock_real;
 	std::unique_ptr<MonitorSocket> sock_rogue;
 	using time_point = std::chrono::steady_clock::time_point;
-	virtual void send_to_real(Tins::PDU &pdu) const;
+	virtual void send_to_real(Tins::PDU &pdu) const;  // serializes then calls raw overload
 	virtual void send_to_real(const frame_raw_t &raw) const;
-	virtual void send_to_rogue(Tins::PDU &pdu) const;
+	virtual void send_to_rogue(Tins::PDU &pdu) const; // serializes then calls raw overload
 	virtual void send_to_rogue(const frame_raw_t &raw) const;
 	//TODO protected + fixture
 	// for handle function: STOP = frame consumed, CONTINUE = pass to next handler
@@ -64,8 +64,8 @@ public:
 	void handle_disconnect_rogue(const Tins::Dot11 &dot11);
 	void power_mgmt_response_real(MacAddr addr2, const Tins::Dot11 &dot11) const;
 	void power_mgmt_response_rogue(MacAddr addr2, const frame_raw_t &raw) const;
-	virtual void handle_rx_real_chan(const std::unique_ptr<Tins::PDU> &pdu, const frame_raw_t &raw);
-	virtual void handle_rx_rogue_chan(const std::unique_ptr<Tins::PDU> &pdu, const frame_raw_t &raw);
+	virtual void handle_rx_real_chan(const frame_raw_t &raw);
+	virtual void handle_rx_rogue_chan(const frame_raw_t &raw);
 	// print helpers
 	static std::string frame_to_str(const Tins::Dot11 &frame);
 private:

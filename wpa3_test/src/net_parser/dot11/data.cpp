@@ -78,6 +78,17 @@ std::vector<uint8_t> make_probe_request(
 	if(!rates.empty()) push_ie(f, IE_RATES, rates);
 	return f;
 }
+std::vector<uint8_t> make_null_data_to_ap(const MacAddr &ap, const MacAddr &sta, const bool power_save) {
+	const auto fc1 = static_cast<uint8_t>(FC1_TO_DS | (power_save ? FC1_PWR_MGMT : 0));
+	MgmtHdr hdr{};
+	hdr.fc = {make_fc0(TYPE_DATA, DATA_NULL), fc1};
+	hdr.addr1 = ap;   // RA = AP
+	hdr.addr2 = sta;  // TA = STA
+	hdr.addr3 = ap;   // BSSID
+	std::vector<uint8_t> frame(sizeof(hdr));
+	memcpy(frame.data(), &hdr, sizeof(hdr));
+	return frame;
+}
 std::vector<uint8_t> make_data_eapol(const MacAddr &ap, const MacAddr &sta,
 	const std::span<const uint8_t> eapol_payload) {
 	// LLC/SNAP: DSAP(AA) SSAP(AA) Control(03) | OUI(00:00:00) | EtherType(88:8E)

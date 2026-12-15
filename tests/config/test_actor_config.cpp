@@ -1,5 +1,6 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest.h>
+#include <net/if.h>
 #include <nlohmann/json.hpp>
 #include "config/Actor_Config/ActorPtr.h"
 #include "config/Actor_Config/Actor_Config_sim.h"
@@ -595,7 +596,7 @@ TEST_CASE("Actor_config::get_iface_name") {
 		actor.set(SK::iface, "verylongiface00");   // 15 chars; with "ap_" = 18 > 15
 		const auto result = actor.get_ap_iface();
 		CHECK_EQ(result.size(), IFNAMSIZ - 1);
-		CHECK_EQ(result, "ap_verylongiface");
+		CHECK_EQ(result, "ap_verylongifac");
 	}
 	SUBCASE("prefix too long throws") {
 		CHECK_THROWS_AS(actor.get_iface_name(std::string(IFNAMSIZ, 'x')), config_err);

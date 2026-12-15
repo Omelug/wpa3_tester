@@ -50,9 +50,9 @@ TEST_CASE("akm_from_openwrt_log - MAC filter picks the right STA's auth_alg") {
 	const path tmp = temp_directory_path() / "openwrt_test_akm_mac_filter.log";
 	write_two_client_associated_log(tmp);
 
-	CHECK_EQ(openwrt::akm_from_openwrt_log(tmp, "f0:a6:54:d0:ff:ed"), "SAE\n(WPA3)");
-	CHECK_EQ(openwrt::akm_from_openwrt_log(tmp, "9c:b6:d0:12:34:56"), "Open System");
-	CHECK_EQ(openwrt::akm_from_openwrt_log(tmp, "aa:bb:cc:dd:ee:ff"), "");
+	CHECK_EQ(openwrt::akm_from_openwrt_log(tmp, MacAddr("f0:a6:54:d0:ff:ed")), "SAE\n(WPA3)");
+	CHECK_EQ(openwrt::akm_from_openwrt_log(tmp, MacAddr("9c:b6:d0:12:34:56")), "Open System");
+	CHECK_EQ(openwrt::akm_from_openwrt_log(tmp, MacAddr("aa:bb:cc:dd:ee:ff")), "");
 
 	remove(tmp);
 }
@@ -131,9 +131,9 @@ TEST_CASE("mfp_from_openwrt_log - MAC filter picks the right STA's result") {
 	const path tmp = temp_directory_path() / "openwrt_test_mfp_mac_filter.log";
 	write_two_client_associated_log(tmp);
 
-	CHECK_EQ(openwrt::mfp_from_openwrt_log(tmp, "f0:a6:54:d0:ff:ed"), "REQUIRED");
-	CHECK_EQ(openwrt::mfp_from_openwrt_log(tmp, "9c:b6:d0:12:34:56"), "");
-	CHECK_EQ(openwrt::mfp_from_openwrt_log(tmp, "aa:bb:cc:dd:ee:ff"), "");
+	CHECK_EQ(openwrt::mfp_from_openwrt_log(tmp, MacAddr("f0:a6:54:d0:ff:ed")), "REQUIRED");
+	CHECK_EQ(openwrt::mfp_from_openwrt_log(tmp, MacAddr("9c:b6:d0:12:34:56")), "");
+	CHECK_EQ(openwrt::mfp_from_openwrt_log(tmp, MacAddr("aa:bb:cc:dd:ee:ff")), "");
 
 	remove(tmp);
 }

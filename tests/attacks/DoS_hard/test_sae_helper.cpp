@@ -6,6 +6,8 @@
 #include "pcap_helper.h"
 using namespace std;
 using namespace filesystem;
+using namespace wpa3_tester;
+
 using namespace wpa3_tester::cookie_guzzler;
 const vector<uint8_t> expected_scalar = { 0xcd,
 	0x3a,
@@ -153,5 +155,5 @@ TEST_CASE("bytes_to_hex - multiple bytes colon-separated") {
 }
 TEST_CASE("bytes_to_hex - no trailing colon") {
 	string result = wpa3_tester::sae_helper::bytes_to_hex({ 0x01, 0x02 });
-	CHECK_FALSE(result.ends_with(":"));
+	CHECK_FALSE(result.ends_with(':'));
 }

@@ -50,10 +50,10 @@ static void write_to_inject_channel(ssh_channel ch, const frame_raw_t &bytes) {
 	ssh_channel_write(ch, bytes.data(), static_cast<uint32_t>(bytes.size()));
 }
 frame_raw_t MonitorSocket::build_inject_frame(const frame_raw_t &frame_raw, const Channel &, const uint16_t tx_flags) {
-	if(frame_raw.empty()) return {};
+	if(frame_raw.empty() || frame_raw.size() < radiotap::RT_HDR_SIZE) return {};
 	// guard against malformed it_len when frame is a radiotap capture
 	const uint16_t init_rt_len = radiotap::get_rt_len(frame_raw);
-	if(frame_raw[0] == radiotap::VERSION && init_rt_len >= frame_raw.size()) {
+	if(frame_raw[0] == radiotap::VERSION && init_rt_len >= radiotap::RT_HDR_SIZE && init_rt_len >= frame_raw.size()) {
 		log(LogLevel::WARNING,
 			"build_inject_frame: malformed RadioTap rt_len={} >= frame size={}, dropping",
 			init_rt_len,

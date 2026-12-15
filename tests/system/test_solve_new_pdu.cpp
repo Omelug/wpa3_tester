@@ -18,7 +18,7 @@ using namespace wpa3_tester;
 namespace {
 frame_raw_t with_rx_radiotap(const frame_raw_t &body, const uint16_t freq, const int8_t signal) {
 	constexpr size_t CHANNEL_FIELD_SIZE = sizeof(uint16_t) + sizeof(uint16_t);
-	constexpr uint16_t RT_LEN = static_cast<uint16_t>(
+	constexpr auto RT_LEN = static_cast<uint16_t>(
 		radiotap::RT_HDR_SIZE + CHANNEL_FIELD_SIZE + sizeof(int8_t));
 	const auto hdr = radiotap::concat(
 		std::array<uint8_t, 2>{radiotap::VERSION, 0},
@@ -26,7 +26,7 @@ frame_raw_t with_rx_radiotap(const frame_raw_t &body, const uint16_t freq, const
 		byte_order::to_le<uint32_t>(radiotap::RT_CHANNEL | radiotap::RT_DBM_ANTSIGNAL),
 		byte_order::to_le(freq),
 		byte_order::to_le<uint16_t>(0),
-		std::array<uint8_t, 1>{static_cast<uint8_t>(signal)});
+		std::array{static_cast<uint8_t>(signal)});
 	frame_raw_t out(hdr.begin(), hdr.end());
 	out.insert(out.end(), body.begin(), body.end());
 	return out;
@@ -39,7 +39,7 @@ frame_raw_t make_beacon_like(const uint8_t subtype, const MacAddr &ap, const str
 	hdr->addr1 = MacAddr::broadcast();
 	hdr->addr2 = ap;
 	hdr->addr3 = ap;
-	const auto ssid_bytes = span<const uint8_t>(
+	const auto ssid_bytes = span(
 		reinterpret_cast<const uint8_t *>(ssid.data()), ssid.size());
 	dot11::push_ie(raw, dot11::IE_SSID, ssid_bytes);
 	return raw;
@@ -63,9 +63,9 @@ TEST_CASE("RunStatus::solve_new_pdu - Beacon frame") {
 	RunStatus::solve_new_pdu(frame, seen, assoc);
 
 	CHECK_EQ(seen.size(), 1);
-	CHECK(seen.contains("00:11:22:33:44:55"));
+	CHECK(seen.contains(MacAddr("00:11:22:33:44:55")));
 
-	auto actor = seen.at("00:11:22:33:44:55");
+	auto actor = seen.at(MacAddr("00:11:22:33:44:55"));
 	CHECK_EQ(actor[SK::mac], "00:11:22:33:44:55");
 	CHECK_EQ(actor[SK::source], "external");
 	CHECK_EQ(actor[SK::ssid], "TestNetwork");
@@ -83,9 +83,9 @@ TEST_CASE("RunStatus::solve_new_pdu - Probe Response") {
 	RunStatus::solve_new_pdu(frame, seen, assoc);
 
 	CHECK_EQ(seen.size(), 1);
-	CHECK(seen.contains("aa:bb:cc:dd:ee:ff"));
+	CHECK(seen.contains(MacAddr("aa:bb:cc:dd:ee:ff")));
 
-	auto actor = seen.at("aa:bb:cc:dd:ee:ff");
+	auto actor = seen.at(MacAddr("aa:bb:cc:dd:ee:ff"));
 	CHECK_EQ(actor[SK::mac], "aa:bb:cc:dd:ee:ff");
 	CHECK_EQ(actor[SK::ssid], "HiddenNetwork");
 	CHECK_EQ(actor[SK::channel], "100");
@@ -97,8 +97,8 @@ TEST_CASE("RunStatus::solve_new_pdu - Probe Response") {
 TEST_CASE("RunStatus::solve_new_pdu - Probe Request") {
 	ActorMACMap seen;
 	AssocMap assoc;
-	const string_view ssid = "MyNetwork";
-	const auto ssid_bytes = span<const uint8_t>(
+	constexpr string_view ssid = "MyNetwork";
+	const auto ssid_bytes = span(
 		reinterpret_cast<const uint8_t *>(ssid.data()), ssid.size());
 	const frame_raw_t frame = with_rx_radiotap(
 		dot11::make_probe_request(MacAddr::broadcast(), MacAddr("12:22:33:44:55:66"), 0, ssid_bytes),
@@ -106,9 +106,9 @@ TEST_CASE("RunStatus::solve_new_pdu - Probe Request") {
 	RunStatus::solve_new_pdu(frame, seen, assoc);
 
 	CHECK_EQ(seen.size(), 1);
-	CHECK(seen.contains("12:22:33:44:55:66"));
+	CHECK(seen.contains(MacAddr("12:22:33:44:55:66")));
 
-	auto actor = seen.at("12:22:33:44:55:66");
+	auto actor = seen.at(MacAddr("12:22:33:44:55:66"));
 	CHECK_EQ(actor[SK::mac], "12:22:33:44:55:66");
 	CHECK_EQ(actor[SK::ssid], "MyNetwork");
 	CHECK_EQ(actor[BK::AP], false);
@@ -125,14 +125,14 @@ TEST_CASE("RunStatus::solve_new_pdu - Data frame STA->AP") {
 	RunStatus::solve_new_pdu(frame, seen, assoc);
 
 	CHECK_EQ(seen.size(), 2);
-	CHECK(seen.contains("22:33:44:55:66:77"));
-	CHECK(seen.contains("aa:bb:cc:dd:ee:ff"));
+	CHECK(seen.contains(MacAddr("22:33:44:55:66:77")));
+	CHECK(seen.contains(MacAddr("aa:bb:cc:dd:ee:ff")));
 
-	auto sta_actor = seen.at("22:33:44:55:66:77");
+	auto sta_actor = seen.at(MacAddr("22:33:44:55:66:77"));
 	CHECK_EQ(sta_actor[BK::AP], false);
 	CHECK_EQ(sta_actor[SK::channel], "36");
 
-	auto ap_actor = seen.at("aa:bb:cc:dd:ee:ff");
+	auto ap_actor = seen.at(MacAddr("aa:bb:cc:dd:ee:ff"));
 	CHECK(ap_actor[BK::AP]);
 	CHECK_EQ(ap_actor[SK::channel], "36");
 }
@@ -147,10 +147,10 @@ TEST_CASE("RunStatus::solve_new_pdu - Data frame AP->STA") {
 	RunStatus::solve_new_pdu(frame, seen, assoc);
 
 	CHECK_EQ(seen.size(), 2);
-	CHECK(seen.contains("aa:bb:cc:dd:ee:ff"));
-	CHECK(seen.contains("22:33:44:55:66:77"));
+	CHECK(seen.contains(MacAddr("aa:bb:cc:dd:ee:ff")));
+	CHECK(seen.contains(MacAddr("22:33:44:55:66:77")));
 
-	auto ap_actor = seen.at("aa:bb:cc:dd:ee:ff");
+	auto ap_actor = seen.at(MacAddr("aa:bb:cc:dd:ee:ff"));
 	CHECK(ap_actor[BK::AP]);
 	CHECK_EQ(ap_actor[SK::channel], "177");
 	CHECK(ap_actor[BK::GHz5]);
@@ -191,7 +191,7 @@ TEST_CASE("RunStatus::solve_new_pdu - 6 GHz band") {
 	RunStatus::solve_new_pdu(frame, seen, assoc);
 
 	CHECK_EQ(seen.size(), 1);
-	auto actor = seen.at("66:77:88:99:aa:bb");
+	auto actor = seen.at(MacAddr("66:77:88:99:aa:bb"));
 	CHECK_EQ(actor[SK::channel], "101");
 	CHECK(actor[BK::GHz6]);
 }

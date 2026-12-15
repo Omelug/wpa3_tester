@@ -256,6 +256,7 @@
       <w>nobmap</w>
       <w>noborder</w>
       <w>nocapture</w>
+      <w>nofilt</w>
       <w>nohead</w>
       <w>nohwcrypt</w>
       <w>nomatch</w>
@@ -266,6 +267,7 @@
       <w>noptions</w>
       <w>noscan</w>
       <w>noseq</w>
+      <w>nosuch</w>
       <w>notitle</w>
       <w>nowtm</w>
       <w>npos</w>

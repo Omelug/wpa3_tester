@@ -132,7 +132,7 @@ TEST_CASE("HtmlGuard - integer passthrough") {
 
 TEST_CASE("device() - no device page -> returns MAC string") {
 	HtmlFixture fx("dev_none");
-	CHECK_EQ(device("aa:bb:cc:dd:ee:ff", fx.dir), string("aa:bb:cc:dd:ee:ff"));
+	CHECK_EQ(device(string("aa:bb:cc:dd:ee:ff"), fx.dir), string("aa:bb:cc:dd:ee:ff"));
 }
 
 TEST_CASE("device() - device page at root -> returns relative link") {

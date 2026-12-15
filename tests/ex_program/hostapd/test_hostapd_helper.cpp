@@ -108,9 +108,9 @@ TEST_CASE("akm_from_ap_log - MAC filter picks the right STA's handshake") {
 	const path tmp = temp_directory_path() / "wpa3_test_akm_mac_filter.log";
 	write_two_client_handshake_log(tmp);
 
-	CHECK_EQ(hostapd::akm_from_ap_log(tmp, "28:87:ba:a3:cf:16"), "00-0f-ac:8\n(SAE)");
-	CHECK_EQ(hostapd::akm_from_ap_log(tmp, "9c:b6:d0:12:34:56"), "00-0f-ac:2\n(WPA-PSK)");
-	CHECK_EQ(hostapd::akm_from_ap_log(tmp, "aa:bb:cc:dd:ee:ff"), "");
+	CHECK_EQ(hostapd::akm_from_ap_log(tmp, MacAddr("28:87:ba:a3:cf:16")), "00-0f-ac:8\n(SAE)");
+	CHECK_EQ(hostapd::akm_from_ap_log(tmp, MacAddr("9c:b6:d0:12:34:56")), "00-0f-ac:2\n(WPA-PSK)");
+	CHECK_EQ(hostapd::akm_from_ap_log(tmp, MacAddr("aa:bb:cc:dd:ee:ff")), "");
 
 	remove(tmp);
 }
@@ -131,9 +131,9 @@ TEST_CASE("mfp_from_ap_log - MAC filter picks the right STA's capabilities") {
 	const path tmp = temp_directory_path() / "wpa3_test_mfp_mac_filter.log";
 	write_two_client_handshake_log(tmp);
 
-	CHECK_EQ(hostapd::mfp_from_ap_log(tmp, "28:87:ba:a3:cf:16"), "OPTIONAL");
-	CHECK_EQ(hostapd::mfp_from_ap_log(tmp, "9c:b6:d0:12:34:56"), "REQUIRED");
-	CHECK_EQ(hostapd::mfp_from_ap_log(tmp, "aa:bb:cc:dd:ee:ff"), "");
+	CHECK_EQ(hostapd::mfp_from_ap_log(tmp, MacAddr("28:87:ba:a3:cf:16")), "OPTIONAL");
+	CHECK_EQ(hostapd::mfp_from_ap_log(tmp, MacAddr("9c:b6:d0:12:34:56")), "REQUIRED");
+	CHECK_EQ(hostapd::mfp_from_ap_log(tmp, MacAddr("aa:bb:cc:dd:ee:ff")), "");
 
 	remove(tmp);
 }
@@ -213,9 +213,9 @@ TEST_CASE("client_akm_from_ap_log - MAC filter picks the right STA's suite") {
 	const path tmp = temp_directory_path() / "wpa3_test_client_akm.log";
 	write_two_client_handshake_log(tmp);
 
-	CHECK_EQ(hostapd::client_akm_from_ap_log(tmp, "28:87:ba:a3:cf:16"), "SAE");
-	CHECK_EQ(hostapd::client_akm_from_ap_log(tmp, "9c:b6:d0:12:34:56"), "WPA-PSK");
-	CHECK_EQ(hostapd::client_akm_from_ap_log(tmp, "aa:bb:cc:dd:ee:ff"), "");
+	CHECK_EQ(hostapd::client_akm_from_ap_log(tmp, MacAddr("28:87:ba:a3:cf:16")), "SAE");
+	CHECK_EQ(hostapd::client_akm_from_ap_log(tmp, MacAddr("9c:b6:d0:12:34:56")), "WPA-PSK");
+	CHECK_EQ(hostapd::client_akm_from_ap_log(tmp, MacAddr("aa:bb:cc:dd:ee:ff")), "");
 
 	remove(tmp);
 }
@@ -258,14 +258,14 @@ TEST_CASE("client_scanning_from_ap_log - extracts scanned channels for matching 
 		  << "@END\n";
 	}
 
-	CHECK_EQ(hostapd::client_scanning_from_ap_log(tmp, "00:c0:ca:b5:e1:58"), "ch: 6 7");
-	CHECK_EQ(hostapd::client_scanning_from_ap_log(tmp, "aa:bb:cc:dd:ee:ff"), "");
+	CHECK_EQ(hostapd::client_scanning_from_ap_log(tmp, MacAddr("00:c0:ca:b5:e1:58")), "ch: 6 7");
+	CHECK_EQ(hostapd::client_scanning_from_ap_log(tmp, MacAddr("aa:bb:cc:dd:ee:ff")), "");
 
 	remove(tmp);
 }
 
 TEST_CASE("client_scanning_from_ap_log - returns empty for missing file") {
-	CHECK_EQ(hostapd::client_scanning_from_ap_log("/tmp/wpa3_nonexistent_scan.log", "00:c0:ca:b5:e1:58"), "");
+	CHECK_EQ(hostapd::client_scanning_from_ap_log("/tmp/wpa3_nonexistent_scan.log", MacAddr("00:c0:ca:b5:e1:58")), "");
 }
 
 /*TEST_CASE("crack_pmk_hashes - correct PSK cracks all hashes"

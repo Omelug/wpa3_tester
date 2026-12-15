@@ -1,11 +1,11 @@
 #include <tins/tins.h>
+#include "../../../include/net_parser/dot11/dot11_defs.h"
 #include "attacks/DoS_soft/channel_switch/channel_switch.h"
-#include "net_parser/channel_defs.h"
 #include "attacks/mc_mitm/mc_mitm.h"
 #include "attacks/mc_mitm/wifi_util.h"
-#include "net_parser/dot11_defs.h"
 #include "logger/error_log.h"
 #include "logger/log.h"
+#include "net_parser/channel_defs.h"
 #include "system/hw_capabilities.h"
 namespace wpa3_tester{
 using namespace std;

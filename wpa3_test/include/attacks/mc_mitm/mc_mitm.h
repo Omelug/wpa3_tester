@@ -63,7 +63,7 @@ public:
 	void handle_disconnect_real(const Tins::Dot11 &dot11);
 	void handle_disconnect_rogue(const Tins::Dot11 &dot11);
 	void power_mgmt_response_real(MacAddr addr2, const Tins::Dot11 &dot11) const;
-	void power_mgmt_response_rogue(MacAddr addr2, const Tins::Dot11 &dot11) const;
+	void power_mgmt_response_rogue(MacAddr addr2, const frame_raw_t &raw) const;
 	virtual void handle_rx_real_chan(const std::unique_ptr<Tins::PDU> &pdu, const frame_raw_t &raw);
 	virtual void handle_rx_rogue_chan(const std::unique_ptr<Tins::PDU> &pdu, const frame_raw_t &raw);
 	// print helpers

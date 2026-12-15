@@ -1,11 +1,12 @@
 #include <reproc++/drain.hpp>
-#include "attacks/mc_mitm/mc_mitm.h"
-#include "net_parser/channel_defs.h"
 #include <tins/tins.h>
+#include "../../../include/net_parser/dot11/dot11_defs.h"
+#include "attacks/mc_mitm/mc_mitm.h"
 #include "attacks/mc_mitm/wifi_util.h"
-#include "net_parser/dot11_defs.h"
 #include "logger/error_log.h"
 #include "logger/log.h"
+#include "net_parser/channel_defs.h"
+#include "net_parser/radiotap_defs.h"
 #include "system/hw_capabilities.h"
 namespace wpa3_tester {
 using namespace std;
@@ -92,34 +93,19 @@ void McMitm::handle_disconnect_rogue(const Dot11 &dot11) {
 		client_state.update_state(ClientState::Sent_to_rogue);
 	}
 }
-FrameProid McMitm::handle_disconnect_rogue(const Dot11 &dot11) {
-	if(!dot11.find_pdu<Dot11Deauthentication>() && !dot11.find_pdu<Dot11Disassoc>()) { return; }
-	if(const auto *deauth = dot11.find_pdu<Dot11Deauthentication>()) {
-		log(LogLevel::INFO, "Rogue channel: client Deauth reason={}", deauth->reason_code());
-	}
-	if(client_state.get_state() < ClientState::GotMitm) {
-		client_state.update_state(ClientState::Target_disconnected);
-	} else if(dot11.find_pdu<Dot11Disassoc>()) {
-		client_state.update_state(ClientState::Authenticated);
-	} else {
-		client_state.update_state(ClientState::Sent_to_rogue);
-	}
-}
-void McMitm::power_mgmt_response_rogue(MacAddr addr2, const Dot11 &dot11) const {
-	if(from_tins(dot11.addr1()) != MacAddr(rogue_ap.get(SK::mac))) { return; }
-	if(client_state.get_mac() != addr2) { return; }
-	const bool is_null =
-		dot11.type() == Dot11::DATA && (dot11.subtype() == Dot11::DATA_NULL || dot11.subtype() == Dot11::QOS_DATA_NULL);
-	const bool is_ps_poll = dot11.type() == Dot11::CONTROL && dot11.subtype() == Dot11::DOT11_PS_POLL;
-	if(!dot11.power_mgmt() || !(is_null || is_ps_poll)) { return; }
+void McMitm::power_mgmt_response_rogue(MacAddr addr2, const frame_raw_t &raw) const {
+	const uint16_t rt_len = radiotap::get_rt_len(raw);
+	if(!rt_len || raw.size() < rt_len + sizeof(dot11::MgmtHdr)) return;
+	const auto &hdr = *reinterpret_cast<const dot11::MgmtHdr *>(raw.data() + rt_len);
+	if(hdr.addr1 != MacAddr(rogue_ap.get(SK::mac))) return;
+	if(client_state.get_mac() != addr2) return;
+	const uint8_t type    = hdr.type();
+	const uint8_t subtype = hdr.subtype();
+	const bool is_null    = type == dot11::TYPE_DATA && (subtype == dot11::DATA_NULL || subtype == dot11::QOS_NULL);
+	const bool is_ps_poll = type == dot11::TYPE_CTRL && subtype == dot11::CTRL_PS_POLL;
+	if(!hdr.is_set(dot11::FC1_PWR_MGMT) || !(is_null || is_ps_poll)) return;
 	log(LogLevel::WARNING, "Rogue channel: client {} going to sleep - waking with Null Data", addr2);
-	Dot11Data null_frame(tins_mac(addr2), tins_mac(rogue_ap.get(SK::mac)));
-	null_frame.addr3(tins_mac(rogue_ap.get(SK::mac)));
-	null_frame.from_ds(1);
-	null_frame.to_ds(0);
-	null_frame.subtype(Dot11::DATA_NULL);
-	null_frame.more_data(1);
-	send_to_rogue(null_frame);
+	send_to_rogue(dot11::make_null_data(addr2, MacAddr(rogue_ap.get(SK::mac))));
 }
 void McMitm::handle_rx_rogue_chan(const unique_ptr<PDU> &pdu, const frame_raw_t &raw) {
 	auto *dot11 = pdu->find_pdu<Dot11>();
@@ -136,7 +122,7 @@ void McMitm::handle_rx_rogue_chan(const unique_ptr<PDU> &pdu, const frame_raw_t 
 		return;
 	}
 	if(dot11->find_pdu<Dot11Beacon>()) { return; }
-	power_mgmt_response_rogue(addr2, *dot11);
+	power_mgmt_response_rogue(addr2, raw);
 #define SOLVE_OR_CONTINUE(handle_fun)                                                                                  \
 	if(handle_fun) return;
 	SOLVE_OR_CONTINUE(handle_probe(addr2, pdu.get(), *dot11))

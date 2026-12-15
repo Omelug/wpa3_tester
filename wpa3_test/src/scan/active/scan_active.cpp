@@ -1,10 +1,8 @@
 #include "scan/active/scan_active.h"
-
+#include "../../../include/net_parser/dot11/dot11_defs.h"
 #include "config/Actor_Config/actor_keys.h"
 #include "net_parser/channel_defs.h"
-#include "net_parser/dot11_defs.h"
 using namespace std;
-
 namespace wpa3_tester::scan {
 RSNCapFlags parse_rsn_caps(const uint16_t caps) {
 	return {
@@ -13,7 +11,6 @@ RSNCapFlags parse_rsn_caps(const uint16_t caps) {
 		.ocvc = static_cast<bool>(caps & dot11::RSN_CAPS_OCVC),
 	};
 }
-
 void set_role_flags(Actor_Config_external &cfg, const bool is_ap) {
 	cfg.set(BK::AP, is_ap);
 	cfg.set(BK::STA, !is_ap);

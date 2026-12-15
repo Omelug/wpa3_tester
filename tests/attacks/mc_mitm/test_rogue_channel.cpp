@@ -1,11 +1,11 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest.h>
 #include <tins/tins.h>
+#include "../../../wpa3_test/include/net_parser/dot11/dot11_defs.h"
 #include "attacks/mc_mitm/mc_mitm.h"
 #include "attacks/mc_mitm/wifi_util.h"
 #include "config/Actor_Config/Actor_Config_internal.h"
 #include "mitm_helpers.h"
-#include "net_parser/dot11_defs.h"
 #include "pcap_helper.h"
 using namespace std;
 using namespace Tins;

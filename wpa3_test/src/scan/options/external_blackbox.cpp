@@ -1,20 +1,18 @@
+#include <pcap/pcap.h>
+#include <set>
+#include "../../../include/net_parser/dot11/dot11_defs.h"
 #include "attacks/components/sniffer_helper.h"
 #include "config/Actor_Config/Actor_Config_external.h"
-#include "net_parser/channel_defs.h"
 #include "config/Actor_Config/Actor_Config_internal.h"
 #include "config/RunStatus.h"
 #include "config/global_config.h"
 #include "logger/error_log.h"
 #include "logger/log.h"
 #include "net_parser/channel_defs.h"
-#include "net_parser/dot11_defs.h"
 #include "net_parser/radiotap_defs.h"
-#include "scan/active/scan_active.h"
 #include "scan/active/scan_STA.h"
+#include "scan/active/scan_active.h"
 #include "system/hw_capabilities.h"
-#include <pcap/pcap.h>
-#include <set>
-
 namespace wpa3_tester{
 using namespace std;
 //TODO integration tests?
@@ -107,7 +105,6 @@ void RunStatus::solve_new_pdu(const frame_raw_t &frame, ActorMACMap &seen, Assoc
 static pcap_t *open_scan_pcap(const string &iface, const ActorPtr &scanner){
 	scanner->set_monitor_mode();
 	scanner->set_iface_up();
-
 	char errbuf[PCAP_ERRBUF_SIZE];
 	pcap_t *handle = pcap_create(iface.c_str(), errbuf);
 	if(!handle) throw setup_err("pcap_create failed: " + string(errbuf));
@@ -121,12 +118,10 @@ static pcap_t *open_scan_pcap(const string &iface, const ActorPtr &scanner){
 	}
 	return handle;
 }
-
 vector<EntityInfo> RunStatus::list_external_entities(const string &iface, const size_t timeout_sec,
 													const vector<uint8_t> &channels
 ){
 	if(channels.empty()) throw setup_err("No channels specified for scanning");
-
 	const ActorPtr scanner(make_shared<Actor_Config_internal>());
 	scanner->set(SK::iface, iface);
 	pcap_t *handle = open_scan_pcap(iface, scanner);
@@ -134,21 +129,17 @@ vector<EntityInfo> RunStatus::list_external_entities(const string &iface, const 
 		pcap_t *h;
 		~PcapGuard(){ pcap_close(h); }
 	} _guard{handle};
-
 	ActorMACMap seen;
 	AssocMap assoc;
 	constexpr size_t SEC_MINIMUM = 2;
 	const size_t channel_sec = max<size_t>(SEC_MINIMUM, timeout_sec / channels.size());
 	const auto total_end = chrono::steady_clock::now() + chrono::seconds(timeout_sec);
-
 	for(const uint8_t channel: channels){
 		if(chrono::steady_clock::now() >= total_end || g_interrupted) break;
 		log(LogLevel::INFO, "Scanning channel {} on {}", channel, iface);
-
 		const Channel ch{channel, WifiBand::BAND_2_4_or_5, nullopt}; //FIXME only 2_4/5Ghz
 		scanner->set_channel(ch);
 		interruptible_sleep(chrono::milliseconds(200)); //TODO needed -test?
-
 		const auto result = components::poll_sniffer<monostate>(handle, chrono::seconds(channel_sec),
 											[&](const frame_raw_t &frame) ->optional<monostate>{
 												try {
@@ -158,7 +149,6 @@ vector<EntityInfo> RunStatus::list_external_entities(const string &iface, const 
 											});
 		if(holds_alternative<StopReason>(result) && get<StopReason>(result) == StopReason::Interrupted) break;
 	}
-
 	vector<EntityInfo> result;
 	result.reserve(seen.size());
 	for(const auto &[mac, actor]: seen){
@@ -167,10 +157,8 @@ vector<EntityInfo> RunStatus::list_external_entities(const string &iface, const 
 	}
 	return result;
 }
-
 vector<uint8_t> RunStatus::get_external_bb_channels(){
 	vector<uint8_t> all_channels;
-
 	if(_config.contains("scan_channels")){
 		all_channels = _config.at("scan_channels").get<vector<uint8_t>>();
 	} else{
@@ -185,18 +173,15 @@ vector<uint8_t> RunStatus::get_external_bb_channels(){
 		}
 		all_channels = ranges::to<std::vector>(set(all_channels.begin(), all_channels.end()));
 	}
-
 	if(all_channels.empty()){
 		log(LogLevel::WARNING, "No channels found for scanning");
 		return {};
 	}
-
 	const auto s = all_channels | views::transform([](const uint8_t c){ return to_string(c); }) |
 			views::join_with(string(", ")) | ranges::to<string>();
 	log(LogLevel::INFO, "Scanning channels: {}", s);
 	return all_channels;
 }
-
 vector<ActorPtr> RunStatus::external_bb_options(
 	const ActorMap &ex_bb_actors, const std::vector<std::string> &disabled_tests_hash_filler
 	){
@@ -206,20 +191,16 @@ vector<ActorPtr> RunStatus::external_bb_options(
 	    ? get_global_config().at("scan_iface").get<string>()
 	    : _config.at("scan_iface").get<string>();
 	const int timeout = get_global_config().at("timeout_external_bb_scan_sec").get<int>();
-
 	vector<pair<string,string>> conn_conds;
 	if(_config.contains("requirements") && _config.at("requirements").contains("ex_BB_connection")){
 		for(const auto &p : _config.at("requirements").at("ex_BB_connection"))
 			conn_conds.emplace_back(p[0].get<string>(), p[1].get<string>());
 	}
-
 	if(_config.value("scan_until_match", false) && !ex_bb_actors.empty())
 		return scan_until_match(iface, channels, ex_bb_actors, conn_conds, disabled_tests_hash_filler);
-
 	const auto entities = list_external_entities(iface, timeout, channels);
 	return entities | views::transform([](const EntityInfo &e){ return e.first; }) | ranges::to<vector<ActorPtr>>();
 }
-
 bool RunStatus::process_single_pdu(
 	const frame_raw_t &frame,
 	ActorMACMap &seen, AssocMap &assoc, set<MacAddr> &reported,
@@ -229,7 +210,6 @@ bool RunStatus::process_single_pdu(
 	const uint16_t rt_len = radiotap::get_rt_len(frame);
 	if(!rt_len) return false;
 	if(components::radiotap_bad_fcs(frame, rt_len)) return false;
-
 	const size_t before_seen = seen.size();
 	const size_t before_assoc = assoc.size();
 	try {
@@ -239,7 +219,6 @@ bool RunStatus::process_single_pdu(
 	} catch(...) {
 		log(LogLevel::ERROR, "solve_new_pdu failed: unknown exception");
 	}
-
 	if (seen.size() > before_seen) {
 		for (const auto &[mac, actor] : seen) {
 			if (!reported.insert(mac).second) continue;
@@ -248,7 +227,6 @@ bool RunStatus::process_single_pdu(
 				actor->get_or(SK::ssid, ""), actor->get_or(SK::channel, "?"), actor->get_or(SK::signal, "?"));
 		}
 	}
-
 	if (seen.size() > before_seen || assoc.size() > before_assoc) {
 		const auto opts = seen | views::values | ranges::to<vector<ActorPtr>>();
 		try {
@@ -256,10 +234,8 @@ bool RunStatus::process_single_pdu(
 			for (const auto &[ap_name, sta_name] : conn_conds) {
 				// both (STA and AP) have to be scanned
 				if (!assignment.contains(sta_name) || !assignment.contains(ap_name)) return false;
-
 				const MacAddr sta_mac(assignment.at(sta_name)->get(SK::mac));
 				const MacAddr ap_mac(assignment.at(ap_name)->get(SK::mac));
-
 				// STA not connected or not connected to AP
 				if (!assoc.contains(sta_mac) || assoc.at(sta_mac) != ap_mac)  return false;
 			}
@@ -268,12 +244,10 @@ bool RunStatus::process_single_pdu(
 	}
 	return false;
 }
-
 vector<ActorPtr> RunStatus::scan_until_match(const string &iface, const vector<uint8_t> &channels,
 											  const ActorMap &actors,
 											  const vector<pair<string,string>> &conn_conds,
 											  const std::vector<std::string> &disabled_tests_hash_filler
-
 ){
 	const ActorPtr scanner(make_shared<Actor_Config_internal>());
 	scanner->set(SK::iface, iface);
@@ -283,21 +257,17 @@ vector<ActorPtr> RunStatus::scan_until_match(const string &iface, const vector<u
 		pcap_t *h;
 		~PcapGuard(){ pcap_close(h); }
 	} _guard{handle};
-
 	ActorMACMap seen;
 	AssocMap assoc;
 	set<MacAddr> reported;
 	const auto on_frame = [&](const frame_raw_t &frame) -> optional<bool> {
 		return process_single_pdu(frame, seen, assoc, reported, actors, conn_conds, disabled_tests_hash_filler) ? optional{true} : nullopt;
 	};
-
 	for(const uint8_t ch_num: channels){
 		// at the end of filler there will be one error test file
 		if(g_interrupted) throw interrupted_err("scan_until_match loop"); //TODO needed?
-
 		log(LogLevel::INFO, "Scanning channel {} on {}", ch_num, iface);
 		scanner->set_channel(Channel{ch_num, WifiBand::BAND_2_4, nullopt});
-
 		//FIXME needed , should be in set_channel?
 		interruptible_sleep(chrono::milliseconds(200)); //TODO hardcoded timers
 		const auto result = components::poll_sniffer<bool>(handle, chrono::seconds(2), on_frame); //FIXME hardcoded time

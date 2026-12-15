@@ -2,9 +2,9 @@
 #include <algorithm>
 #include <doctest.h>
 #include <vector>
+#include "../../../wpa3_test/include/net_parser/dot11/dot11_defs.h"
 #include "attacks/mc_mitm/mc_mitm.h"
 #include "attacks/mc_mitm/wifi_util.h"
-#include "net_parser/dot11_defs.h"
 #include "pcap_helper.h"
 using namespace std;
 using namespace Tins;

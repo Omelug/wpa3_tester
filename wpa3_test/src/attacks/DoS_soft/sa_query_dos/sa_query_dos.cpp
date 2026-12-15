@@ -2,6 +2,7 @@
 #include <chrono>
 #include <filesystem>
 #include <tins/tins.h>
+#include "../../../../include/net_parser/dot11/dot11_defs.h"
 #include "attacks/components/setup_connections.h"
 #include "attacks/mc_mitm/MonitorSocket.h"
 #include "attacks/mc_mitm/wifi_util.h"
@@ -9,7 +10,6 @@
 #include "logger/error_log.h"
 #include "logger/log.h"
 #include "logger/report.h"
-#include "net_parser/dot11_defs.h"
 #include "observer/iperf_wrapper.h"
 #include "observer/tshark_wrapper.h"
 #include "system/hw_capabilities.h"

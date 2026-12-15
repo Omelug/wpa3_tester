@@ -1,11 +1,11 @@
 #include "attacks/DoS_hard/no_connect/ghost_attack/ghost_attack.h"
-#include "attacks/DoS_hard/no_connect/no_connect_helpers.h"
 #include <tins/tins.h>
+#include "../../../../../include/net_parser/dot11/dot11_defs.h"
+#include "attacks/DoS_hard/no_connect/no_connect_helpers.h"
 #include "attacks/components/setup_connections.h"
 #include "attacks/mc_mitm/wifi_util.h"
 #include "logger/log.h"
 #include "logger/log_util.h"
-#include "net_parser/dot11_defs.h"
 #include "visual/result_helper.h"
 using namespace std;
 using namespace Tins;

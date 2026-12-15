@@ -1,21 +1,18 @@
 #include "attacks/scanner/external_info.h"
 #include <map>
 #include <variant>
-
+#include "../../../include/net_parser/dot11/dot11_defs.h"
 #include "attacks/components/sniffer_helper.h"
 #include "config/RunStatus.h"
 #include "logger/devices.h"
 #include "logger/report.h"
 #include "net_parser/channel_defs.h"
-#include "net_parser/dot11_defs.h"
 #include "net_parser/radiotap_defs.h"
 #include "scan/active/scan_STA.h"
 #include "scan/active/scan_active.h"
 #include "visual/suite_helper.h"
-
 using namespace std;
 using namespace chrono;
-
 namespace wpa3_tester::external_info {
 static void try_add_sta(ApInfoMap &ap_map, StaInfoMap &sta_map, const MacAddr &bssid, const MacAddr &mac) {
 	if(mac.is_broadcast() || mac == bssid) return;
@@ -27,16 +24,13 @@ static void try_add_sta(ApInfoMap &ap_map, StaInfoMap &sta_map, const MacAddr &b
 		sta_map.emplace(mac, std::move(cfg));
 	}
 }
-
 static bool parse_frame(const frame_raw_t &frame, ApInfoMap &ap_map, StaInfoMap &sta_map) {
 	const uint16_t rt_len = radiotap::get_rt_len(frame);
 	if(!rt_len || components::radiotap_bad_fcs(frame, rt_len)) return false;
 	if(frame.size() < rt_len + sizeof(dot11::MgmtHdr)) return false;
-
 	const auto *hdr     = reinterpret_cast<const dot11::MgmtHdr *>(frame.data() + rt_len);
 	const uint8_t *body     = frame.data() + rt_len + sizeof(dot11::MgmtHdr);
 	const size_t   body_len = frame.size() - rt_len - sizeof(dot11::MgmtHdr);
-
 	if(hdr->type() == dot11::TYPE_MGMT) {
 		const MacAddr sta(hdr->addr2);
 		switch(hdr->subtype()) {
@@ -89,7 +83,6 @@ static bool parse_frame(const frame_raw_t &frame, ApInfoMap &ap_map, StaInfoMap 
 		}
 		return false;
 	}
-
 	if(hdr->type() == dot11::TYPE_DATA) {
 		const MacAddr a1(hdr->addr1);
 		const MacAddr a2(hdr->addr2);
@@ -100,24 +93,18 @@ static bool parse_frame(const frame_raw_t &frame, ApInfoMap &ap_map, StaInfoMap 
 	}
 	return false;
 }
-
 static void generate_report(const RunStatus &rs, const ApInfoMap &ap_map, const StaInfoMap &sta_map);
-
 void run_attack(RunStatus &rs) {
 	rs.start_observers();
 	const auto &att_cfg = rs.config().at("attack_config");
 	const auto scanner = rs.get_actor("scanner");
 	log(LogLevel::INFO, "Scanning on channel {}", scanner.get(SK::channel));
-
 	const int timeout_sec = att_cfg.at("timeout_sec").get<int>();
 	const int actor_limit = att_cfg.value("actor_limit", 0);
-
 	optional<Actor_Config_external> actor_filter;
 	if(att_cfg.contains("actor_filter")) actor_filter = Actor_Config_external(att_cfg.at("actor_filter"));
-
 	ApInfoMap ap_map;
 	StaInfoMap sta_map;
-
 	const string filter = "type mgt subtype beacon or type mgt subtype assoc-req or type mgt subtype reassoc-req "
 						  "or type mgt subtype probe-req or type mgt subtype auth or type data";
 	components::poll_sniffer<monostate>(nullptr, seconds(timeout_sec),
@@ -127,11 +114,9 @@ void run_attack(RunStatus &rs) {
 			return nullopt;
 		},
 		scanner.get(SK::iface), filter);
-
 	auto passes_filter = [&](const Actor_Config_external &cfg) -> bool {
 		return !actor_filter || actor_filter->matches(cfg);
 	};
-
 	nlohmann::json aps = nlohmann::json::array();
 	for(auto &entry: ap_map | views::values) {
 		if(!passes_filter(entry.cfg)) continue;
@@ -142,13 +127,11 @@ void run_attack(RunStatus &rs) {
 		ap_json["stations"] = sta_list;
 		aps.push_back(ap_json);
 	}
-
 	nlohmann::json stas = nlohmann::json::array();
 	for(auto &sta_cfg: sta_map | views::values) {
 		if(!passes_filter(sta_cfg)) continue;
 		stas.push_back(sta_cfg.to_json());
 	}
-
 	auto save_external = [](const Actor_Config_external &cfg) {
 		Actor_Config_external dev = cfg;
 		if(!dev[SK::permanent_mac].has_value()) dev.set(SK::permanent_mac, dev.get_or(SK::mac, ""));
@@ -156,20 +139,17 @@ void run_attack(RunStatus &rs) {
 	};
 	for(const auto &entry: ap_map | views::values) save_external(entry.cfg);
 	for(const auto &cfg: sta_map | views::values) save_external(cfg);
-
 	rs.save_result({
 		{ "aps", aps },
 		{ "stations", stas },
 	});
 }
-
 static MacAddr hw_from_json(const nlohmann::json &j) {
 	if(j.is_string()) return MacAddr(j.get<string>());
 	uint8_t b[6]{};
 	for(size_t i = 0; i < 6 && i < j.size(); ++i) b[i] = j[i].get<uint8_t>();
 	return MacAddr(b);
 }
-
 void stats(const RunStatus &rs) {
 	const nlohmann::json result = rs.load_result();
 	ApInfoMap ap_map;
@@ -186,15 +166,12 @@ void stats(const RunStatus &rs) {
 			MacAddr(sta_json.at("selection").at("mac").get<string>()), Actor_Config_external(sta_json));
 	generate_report(rs, ap_map, sta_map);
 }
-
 static void generate_report(const RunStatus &rs, const ApInfoMap &ap_map, const StaInfoMap &sta_map) {
 	report::ReportGuard report(rs.run_folder());
 	if(!report) return;
-
 	report << "# External Info Scanner Report\n\n";
 	report::attack_config_table(report, rs);
 	report::attack_mapping_table(report, rs);
-
 	report << "## Access Points (" << ap_map.size() << ")\n\n";
 	if(ap_map.empty()) {
 		report << "No access points found.\n\n";
@@ -211,7 +188,6 @@ static void generate_report(const RunStatus &rs, const ApInfoMap &ap_map, const 
 		}
 		report << "\n";
 	}
-
 	report << "## Stations (" << sta_map.size() << ")\n\n";
 	if(sta_map.empty()) {
 		report << "No stations found.\n\n";

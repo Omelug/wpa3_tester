@@ -1,9 +1,9 @@
 #include "attacks/sae_helper.h"
 #include <array>
 #include <cstring>
+#include "../../include/net_parser/dot11/dot11_defs.h"
 #include "attacks/DoS_hard/dos_helpers.h"
 #include "logger/error_log.h"
-#include "net_parser/dot11_defs.h"
 #include "net_parser/radiotap_defs.h"
 using namespace std;
 namespace wpa3_tester::sae_helper {
@@ -94,22 +94,11 @@ optional<SAEPair> parse_sae_commit(const frame_raw_t &frame_rt) {
 }
 static frame_raw_t build_auth_frame(const MacAddr &dst, const MacAddr &src,
 	uint16_t auth_seq, uint16_t status, const vector<uint8_t> &body) {
-	// Radiotap: version(1) pad(1) it_len(2) it_present(4) TX_FLAGS(2)
-	// it_present bit 15 = TX_FLAGS; TX_FLAGS at offset 8 (2-byte aligned)
-	static constexpr array<uint8_t, 10> rt_hdr = {
-		0x00, 0x00,             // version, pad
-		0x0A, 0x00,             // it_len = 10 (LE)
-		0x00, 0x80, 0x00, 0x00, // it_present: bit 15 (TX_FLAGS)
-		static_cast<uint8_t>(radiotap::TX_DEFAULT),
-		static_cast<uint8_t>(radiotap::TX_DEFAULT >> 8),
-	};
 	dot11::MgmtHdr hdr{};
 	hdr.fc = static_cast<uint16_t>(dot11::MGMT_AUTH << dot11::FC_SUBTYPE_SHIFT);
-	hdr.dur = 0;
-	memcpy(hdr.addr1, dst.bytes.data(), MacAddr::len);
-	memcpy(hdr.addr2, src.bytes.data(), MacAddr::len);
-	memcpy(hdr.addr3, dst.bytes.data(), MacAddr::len);
-	hdr.seq_ctrl = 0;
+	hdr.addr1 = dst;
+	hdr.addr2 = src;
+	hdr.addr3 = dst;
 	const array<uint8_t, dot11::AUTH_FIXED_SIZE> auth_fixed = {
 		static_cast<uint8_t>(dot11::AUTH_ALG_SAE),
 		static_cast<uint8_t>(dot11::AUTH_ALG_SAE >> 8),
@@ -119,8 +108,8 @@ static frame_raw_t build_auth_frame(const MacAddr &dst, const MacAddr &src,
 		static_cast<uint8_t>(status >> 8),
 	};
 	frame_raw_t frame;
-	frame.reserve(rt_hdr.size() + sizeof(hdr) + auth_fixed.size() + body.size());
-	frame.insert(frame.end(), rt_hdr.begin(), rt_hdr.end());
+	frame.reserve(radiotap::TX_HDR_LEN + sizeof(hdr) + auth_fixed.size() + body.size());
+	frame.insert(frame.end(), radiotap::TX_INJECT_HDR.begin(), radiotap::TX_INJECT_HDR.end());
 	frame.insert(frame.end(), reinterpret_cast<const uint8_t *>(&hdr),
 		reinterpret_cast<const uint8_t *>(&hdr) + sizeof(hdr));
 	frame.insert(frame.end(), auth_fixed.begin(), auth_fixed.end());

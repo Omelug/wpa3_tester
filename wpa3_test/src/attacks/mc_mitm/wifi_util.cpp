@@ -7,6 +7,7 @@
 #include <netlink/netlink.h>
 #include <span>
 #include <sstream>
+#include "../../../include/net_parser/dot11/dot11_defs.h"
 #include "attacks/two_iface/TwoIfaceActive.h"
 #include "config/Actor_Config/actor_keys.h"
 #include "ex_program/hostapd/hostapd_helper.h"
@@ -14,7 +15,6 @@
 #include "logger/error_log.h"
 #include "logger/log.h"
 #include "net_parser/channel_defs.h"
-#include "net_parser/dot11_defs.h"
 #include "net_parser/eap_defs.h"
 #include "net_parser/radiotap_defs.h"
 #include "system/hw_capabilities.h"

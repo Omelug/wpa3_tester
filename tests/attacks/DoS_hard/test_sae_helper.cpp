@@ -1,7 +1,7 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest/doctest.h>
+#include "../../../wpa3_test/include/net_parser/dot11/dot11_defs.h"
 #include "attacks/DoS_hard/cookie_guzzler/capture_commit_values.h"
-#include "net_parser/dot11_defs.h"
 #include "net_parser/radiotap_defs.h"
 #include "pcap_helper.h"
 using namespace std;

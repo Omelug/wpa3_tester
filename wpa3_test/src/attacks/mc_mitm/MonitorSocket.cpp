@@ -4,7 +4,7 @@
 #include <string>
 #include <sys/poll.h>
 #include <tins/tins.h>
-#include "net_parser/dot11_defs.h"
+#include "../../../include/net_parser/dot11/dot11_defs.h"
 #include "attacks/mc_mitm/wifi_util.h"
 #include "logger/error_log.h"
 #include "logger/log.h"

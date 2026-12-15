@@ -8,6 +8,7 @@
 #include <tins/tins.h>
 #include <unistd.h>
 #include <vector>
+#include "../../../../include/net_parser/dot11/dot11_defs.h"
 #include "attacks/DoS_hard/cookie_guzzler/cookie_guzzler.h"
 #include "attacks/DoS_hard/dos_helpers.h"
 #include "attacks/DoS_soft/bl0ck/bl0ck.h"
@@ -19,7 +20,6 @@
 #include "logger/log.h"
 #include "logger/log_util.h"
 #include "net_parser/channel_defs.h"
-#include "net_parser/dot11_defs.h"
 #include "net_parser/radiotap_defs.h"
 #include "net_parser/sae_defs.h"
 #include "observer/resource_checker.h"

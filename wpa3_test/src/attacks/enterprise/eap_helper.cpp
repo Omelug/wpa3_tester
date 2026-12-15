@@ -4,13 +4,13 @@
 #include <span>
 #include <tins/llc.h>
 #include <tins/rawpdu.h>
+#include "../../../include/net_parser/dot11/dot11_defs.h"
 #include "attacks/components/sniffer_helper.h"
 #include "attacks/enterprise/eap_defs.h"
 #include "attacks/mc_mitm/MonitorSocket.h"
 #include "attacks/mc_mitm/wifi_util.h"
 #include "attacks/sae_helper.h"
 #include "logger/log.h"
-#include "net_parser/dot11_defs.h"
 namespace wpa3_tester::eap_helper {
 using namespace std;
 using namespace chrono;

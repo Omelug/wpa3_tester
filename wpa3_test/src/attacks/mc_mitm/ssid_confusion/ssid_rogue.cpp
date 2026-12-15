@@ -1,9 +1,9 @@
+#include "../../../../include/net_parser/dot11/dot11_defs.h"
 #include "attacks/components/sniffer_helper.h"
 #include "attacks/mc_mitm/mc_mitm.h"
-#include "net_parser/channel_defs.h"
 #include "attacks/mc_mitm/ssid_confusion/ssid_helper.h"
 #include "attacks/mc_mitm/wifi_util.h"
-#include "net_parser/dot11_defs.h"
+#include "net_parser/channel_defs.h"
 #include "system/hw_capabilities.h"
 namespace wpa3_tester::ssid_confusion {
 using namespace Tins;
@@ -104,7 +104,7 @@ void SsidConfusion::handle_rx_rogue_chan(const std::unique_ptr<PDU> &pdu, const 
 			}
 	}
 	const auto [addr1, addr2] = get_addrs(*pdu, raw);
-	power_mgmt_response_rogue(addr2, *dot11);
+	power_mgmt_response_rogue(addr2, raw);
 	if(dot11->type() == dot11::TYPE_CTRL) return;
 	if(dot11->find_pdu<Dot11Beacon>()) return;
 	#define SOLVE_OR_CONTINUE(handle_fun) if(handle_fun) return;

@@ -6,15 +6,13 @@ set(REQUIRED_PACKAGES
         "libnl-3.0"
         "libnl-genl-3.0"
 )
-
 foreach (pkg ${REQUIRED_PACKAGES})
     pkg_check_modules(${pkg}_PKG REQUIRED ${pkg})
 endforeach ()
-
 macro(glob_src VAR DIR)
     file(GLOB_RECURSE ${VAR} CONFIGURE_DEPENDS "${DIR}/*.cpp")
 endmacro()
-
+glob_src(NET_PARSER_SRC "src/net_parser")
 glob_src(SYSTEM_SRC "src/system")
 glob_src(LOGGER_SRC "src/logger")
 glob_src(CONFIG_SRC "src/config")
@@ -24,9 +22,7 @@ glob_src(SETUP_SRC "src/setup")
 glob_src(SUITE_SRC "src/visual")
 glob_src(SCAN_SRC "src/scan")
 glob_src(WIZARD_SRC "src/wizard")
-
 file(GLOB_RECURSE ATT_SHARED_SRC CONFIGURE_DEPENDS "src/attacks/*.cpp")
-
 glob_src(ATT_SCAN_SRC "src/attacks/scan")
 glob_src(ATT_COMP_SRC "src/attacks/components")
 glob_src(DOS_HARD_SRC "src/attacks/DoS_hard")
@@ -37,12 +33,11 @@ glob_src(TWO_IFACE_SRC "src/attacks/two_iface")
 glob_src(DOWNGRADE_SRC "src/attacks/downgrade")
 glob_src(SCANNER_SRC "src/attacks/scanner")
 #file(GLOB ATTACKS_SRC CONFIGURE_DEPENDS  "src/attacks/attacks.cpp")
-
 macro(wpa3_library NAME)
     add_library(${NAME} STATIC ${ARGN})
     target_link_libraries(${NAME} PUBLIC wpa3_deps)
 endmacro()
-
+wpa3_library(wpa3_net_parser ${NET_PARSER_SRC})
 wpa3_library(wpa3_system ${SYSTEM_SRC})
 wpa3_library(wpa3_logger ${LOGGER_SRC})
 wpa3_library(wpa3_config ${CONFIG_SRC})
@@ -63,7 +58,6 @@ wpa3_library(wpa3_enterprise ${ENTERPRISE_SRC})
 wpa3_library(wpa3_mc_mitm ${MC_MITM_SRC})
 wpa3_library(wpa3_two_iface ${TWO_IFACE_SRC})
 wpa3_library(wpa3_downgrade ${DOWNGRADE_SRC})
-
 add_library(wpa3_core INTERFACE)
 #add_library(wpa3_core STATIC )
 #target_link_libraries(wpa3_core PUBLIC wpa3_deps)

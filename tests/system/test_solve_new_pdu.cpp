@@ -1,7 +1,6 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest.h>
 #include <memory>
-#include <tins/tins.h>
 
 #include "config/Actor_Config/Actor_Config_external.h"
 #include "config/RunStatus.h"
@@ -9,7 +8,6 @@
 
 using namespace std;
 using namespace wpa3_tester;
-using namespace Tins;
 
 namespace wpa3_tester {
 TEST_CASE("RunStatus::solve_new_pdu - Beacon frame") {

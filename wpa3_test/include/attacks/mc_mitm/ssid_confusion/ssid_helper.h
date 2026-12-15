@@ -1,16 +1,16 @@
 #pragma once
 #include <optional>
-#include <tins/tins.h>
+#include <string>
 #include "attacks/mc_mitm/mc_mitm.h"
-#include "attacks/mc_mitm/wifi_util.h"
 #include "config/RunStatus.h"
+#include "system/wifi_channel.h"
 namespace wpa3_tester::ssid_confusion {
 bool strip_pmkid_kde(frame_raw_t &raw);
 class SsidConfusion: public McMitm {
 	std::string confused_ssid;
 	int beacon_ms;
 public:
-	static std::unique_ptr<Tins::Dot11Beacon> make_confused_beacon(const Tins::Dot11Beacon &real,
+	static frame_raw_t make_confused_beacon(const frame_raw_t &real,
 		const MacAddr &rogue_mac, const Channel &rogue_ch,
 		const std::optional<std::string> &confused_ssid = std::nullopt);
 	SsidConfusion(const ActorPtr &rogue_sta, const ActorPtr &rogue_ap, const ActorPtr &sta, const ActorPtr &ap,
@@ -21,9 +21,7 @@ public:
 		this->only_to_mitm = false; // have no effect
 	}
 	void run(RunStatus &rs, int timeout_sec) override;
-	void send_to_rogue(Tins::PDU &pdu) const override;
 	void send_to_rogue(const frame_raw_t &raw) const override;
-	void send_to_real(Tins::PDU &pdu) const override;
 	void send_to_real(const frame_raw_t &raw) const override;
 	FrameProcess handle_probe(MacAddr addr2, const frame_raw_t &raw) override;
 	FrameProcess handle_open_auth(const MacAddr &addr2, const frame_raw_t &raw) override;

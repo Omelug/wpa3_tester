@@ -51,28 +51,28 @@ TEST_CASE("beacon_to_probe_resp") {
 // ------ get_addrs
 static constexpr auto PCAP_BEACON = "test_data/wifi_util/beacon.pcapng";
 static MacAddr BEACON_ADDR1 = MacAddr::broadcast(); // always broadcast
-static MacAddr BEACON_ADDR2 = "24:ec:99:bf:b0:a1"; // AP BSSID from your capture
+static MacAddr BEACON_ADDR2("24:ec:99:bf:b0:a1"); // AP BSSID from your capture
 static constexpr auto PCAP_DATA_QOS = "test_data/wifi_util/data_qos.pcapng";
-static MacAddr DATA_ADDR1 = "78:98:e8:55:3e:8d"; // receiver MAC
-static MacAddr DATA_ADDR2 = "24:ec:99:bf:e0:cd"; // transmitter MAC
+static MacAddr DATA_ADDR1("78:98:e8:55:3e:8d"); // receiver MAC
+static MacAddr DATA_ADDR2("24:ec:99:bf:e0:cd"); // transmitter MAC
 static constexpr auto PCAP_CTRL_ACTION_PROTECTED = "test_data/wifi_util/action_protected.pcapng";
-static MacAddr ACTION_ADDR1 = "78:98:e8:55:3e:8d"; // receiver MAC (in raw bytes)
-static MacAddr ACTION_ADDR2 = "24:ec:99:bf:e0:cd"; // transmitter MAC (in raw bytes)
+static MacAddr ACTION_ADDR1("78:98:e8:55:3e:8d"); // receiver MAC (in raw bytes)
+static MacAddr ACTION_ADDR2("24:ec:99:bf:e0:cd"); // transmitter MAC (in raw bytes)
 TEST_SUITE("get_addrs") {
 	TEST_CASE("management frame: addr2 from raw MgmtHdr") {
-		auto raw = test_helpers::load_frame(PCAP_BEACON).second;
+		auto raw = test_helpers::read_one_frame(PCAP_BEACON);
 		const auto [addr1, addr2] = get_addrs(raw);
 		CHECK_EQ(addr1, BEACON_ADDR1);
 		CHECK_EQ(addr2, BEACON_ADDR2);
 	}
 	TEST_CASE("data frame: addr2 from raw MgmtHdr") {
-		auto raw = test_helpers::load_frame(PCAP_DATA_QOS).second;
+		auto raw = test_helpers::read_one_frame(PCAP_DATA_QOS);
 		const auto [addr1, addr2] = get_addrs(raw);
 		CHECK_EQ(addr1, DATA_ADDR1);
 		CHECK_EQ(addr2, DATA_ADDR2);
 	}
 	TEST_CASE("action protected frame: addr2 from raw MgmtHdr") {
-		auto raw = test_helpers::load_frame(PCAP_CTRL_ACTION_PROTECTED).second;
+		auto raw = test_helpers::read_one_frame(PCAP_CTRL_ACTION_PROTECTED);
 		const auto addrs = get_addrs(raw);
 		CHECK_EQ(addrs.addr1, ACTION_ADDR1);
 		CHECK_EQ(addrs.addr2, ACTION_ADDR2);
@@ -90,27 +90,27 @@ static constexpr auto PCAP_EAPOL_M3 = "test_data/wifi_util/eapol_m3.pcapng";
 static constexpr auto PCAP_EAPOL_M4 = "test_data/wifi_util/eapol_m4.pcapng";
 TEST_SUITE("get_eapol_msg_num") {
 	TEST_CASE("M1: key_ack=1 key_mic=0 install=0 secure=0") {
-		auto raw = test_helpers::load_frame(PCAP_EAPOL_M1).second;
+		auto raw = test_helpers::read_one_frame(PCAP_EAPOL_M1);
 		REQUIRE(is_eapol(raw));
 		CHECK_EQ(get_eapol_msg_num(raw), EapolMsg::Msg1);
 	}
 	TEST_CASE("M2: key_mic=1 key_ack=0 install=0 secure=0") {
-		auto raw = test_helpers::load_frame(PCAP_EAPOL_M2).second;
+		auto raw = test_helpers::read_one_frame(PCAP_EAPOL_M2);
 		REQUIRE(is_eapol(raw));
 		CHECK_EQ(get_eapol_msg_num(raw), EapolMsg::Msg2);
 	}
 	TEST_CASE("M3: key_mic=1 key_ack=1 install=1 secure=1") {
-		auto raw = test_helpers::load_frame(PCAP_EAPOL_M3).second;
+		auto raw = test_helpers::read_one_frame(PCAP_EAPOL_M3);
 		REQUIRE(is_eapol(raw));
 		CHECK_EQ(get_eapol_msg_num(raw), EapolMsg::Msg3);
 	}
 	TEST_CASE("M4: key_mic=1 key_ack=0 install=0 secure=1") {
-		auto raw = test_helpers::load_frame(PCAP_EAPOL_M4).second;
+		auto raw = test_helpers::read_one_frame(PCAP_EAPOL_M4);
 		REQUIRE(is_eapol(raw));
 		CHECK_EQ(get_eapol_msg_num(raw), EapolMsg::Msg4);
 	}
 	TEST_CASE("non-EAPOL frame returns Unknown") {
-		auto raw = test_helpers::load_frame(PCAP_BEACON).second;
+		auto raw = test_helpers::read_one_frame(PCAP_BEACON);
 		CHECK_EQ(get_eapol_msg_num(raw), EapolMsg::Unknown);
 	}
 	TEST_CASE("bytes with no EAPOL ethertype returns Unknown") {

@@ -1,6 +1,5 @@
 #include <pcap/pcap.h>
 #include <set>
-#include "net_parser/dot11/dot11_defs.h"
 #include "attacks/components/sniffer_helper.h"
 #include "config/Actor_Config/Actor_Config_external.h"
 #include "config/Actor_Config/Actor_Config_internal.h"
@@ -9,12 +8,14 @@
 #include "logger/error_log.h"
 #include "logger/log.h"
 #include "net_parser/channel_defs.h"
+#include "net_parser/dot11/dot11_defs.h"
 #include "net_parser/radiotap_defs.h"
-#include "scan/active/scan_STA.h"
 #include "scan/active/scan_active.h"
 #include "system/hw_capabilities.h"
+
 namespace wpa3_tester{
 using namespace std;
+
 //TODO integration tests?
 void RunStatus::solve_new_pdu(const frame_raw_t &frame, ActorMACMap &seen, AssocMap &assoc){
 	const uint16_t rt_len = radiotap::get_rt_len(frame);

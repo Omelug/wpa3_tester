@@ -6,7 +6,6 @@
 #include "logger/error_log.h"
 
 using namespace std;
-using namespace Tins;
 
 namespace wpa3_tester::test_helpers{
 // All frames from a pcap -> vector of raw byte vector
@@ -54,12 +53,5 @@ frame_raw_t read_pcap_file(const string &filename){
 	vector frame_data(frame, frame + static_cast<std::ptrdiff_t>(header->caplen));
 	pcap_close(handle);
 	return frame_data;
-}
-
-// Helper: load a pcap frame and deserialize as RadioTap
-pair<RadioTap, frame_raw_t> load_frame(const char *path) {
-	frame_raw_t raw = read_one_frame(path);
-	RadioTap rt(raw.data(), static_cast<uint32_t>(raw.size()));
-	return {rt, raw};
 }
 }

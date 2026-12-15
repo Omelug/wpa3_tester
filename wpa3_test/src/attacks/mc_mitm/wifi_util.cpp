@@ -24,11 +24,15 @@ using namespace std;
 namespace wpa3_tester {
 Dot11Addrs get_addrs(const frame_raw_t &raw) {
 	const uint16_t rt_len = radiotap::get_rt_len(raw);
-	constexpr size_t addr1_end = offsetof(dot11::MgmtHdr, addr1) + 6;
+	constexpr size_t addr1_end = offsetof(dot11::MgmtHdr, addr1) + MacAddr::len;
+	constexpr size_t addr2_end = offsetof(dot11::MgmtHdr, addr2) + MacAddr::len;
 	if(raw.size() < rt_len + addr1_end) return {};
 	const auto *hdr = reinterpret_cast<const dot11::MgmtHdr *>(raw.data() + rt_len);
 	const MacAddr addr1(hdr->addr1.bytes.data());
-	if(hdr->type() == dot11::TYPE_CTRL) return { addr1, MacAddr{} };
+	if(hdr->type() == dot11::TYPE_CTRL) {
+		if(raw.size() < rt_len + addr2_end) return { addr1, MacAddr{} };
+		return { addr1, MacAddr(hdr->addr2.bytes.data()) };
+	}
 	if(raw.size() < rt_len + sizeof(dot11::MgmtHdr)) return {};
 	return { addr1, MacAddr(hdr->addr2.bytes.data()) };
 }
@@ -100,7 +104,9 @@ vector<uint8_t> ensure_radiotap(const frame_raw_t &raw) {
 	return result;
 }
 frame_raw_t beacon_to_probe_resp(const frame_raw_t &beacon_raw, const Channel &rogue_channel) {
-	const uint16_t rt_len = radiotap::get_rt_len(beacon_raw);
+	const bool has_rt = beacon_raw.size() >= radiotap::RT_HDR_SIZE && beacon_raw[0] == radiotap::VERSION;
+	const uint16_t rt_len = has_rt ? radiotap::get_rt_len(beacon_raw) : 0;
+	if(has_rt && (rt_len < radiotap::RT_HDR_SIZE || rt_len > beacon_raw.size())) return {};
 	const size_t fixed_start = rt_len + sizeof(dot11::MgmtHdr);
 	if(beacon_raw.size() < fixed_start + dot11::BEACON_FIXED) return {};
 	const size_t ie_start = fixed_start + dot11::BEACON_FIXED;
@@ -359,8 +365,9 @@ void rewrite_ssid_in_frame(frame_raw_t &raw, const string &new_ssid) {
 		i += step;
 	}
 }
-// Strip PMKID list from RSN IE in a raw management frame.
-// Zeroes PMKID Count and removes the 16-byte entries; fixes IE length field.
+// strip PMKID list from RSN IE in a raw management frame
+// zeroes PMKID count and removes the 16-byte entries
+// fixes IE length field
 void strip_pmkid_from_rsn_ie(frame_raw_t &raw) {
 	const size_t ie_start = mgmt_ie_start(raw);
 	if(raw.size() < ie_start + dot11::IE_HDR_SIZE) return;
@@ -397,6 +404,7 @@ void strip_pmkid_from_rsn_ie(frame_raw_t &raw) {
 		i += dot11::IE_HDR_SIZE + ie_len;
 	}
 }
+
 // strip all power-management capabilities from a raw Assoc{Req,Resp} frame
 // works on both directions (STA->AP and AP->STA)
 void strip_power_mgmt_caps(frame_raw_t &raw) {

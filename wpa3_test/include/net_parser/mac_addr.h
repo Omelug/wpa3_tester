@@ -3,10 +3,10 @@
 #include <array>
 #include <cstdint>
 #include <format>
-#include <ostream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+
 namespace wpa3_tester {
 // 48-bit MAC address - IEEE Std 802.11-2024, Section 9.2.4.3; RFC 7042, Section 2.1
 struct MacAddr {

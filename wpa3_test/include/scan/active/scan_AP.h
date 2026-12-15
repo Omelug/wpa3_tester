@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include "net_parser/dot11/dot11_defs.h"
+#include "config/Actor_Config/Actor_Config_external.h"
 #include "config/RunStatus.h"
 #include "net_parser/mac_addr.h"
 namespace wpa3_tester::scan {

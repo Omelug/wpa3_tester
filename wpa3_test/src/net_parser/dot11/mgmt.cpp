@@ -4,6 +4,7 @@
 #include <vector>
 #include "net_parser/dot11/ie.h"
 #include "net_parser/dot11/mgmt.h"
+#include "net_parser/byte_order.h"
 
 namespace wpa3_tester::dot11 {
 
@@ -72,6 +73,18 @@ std::vector<uint8_t> make_assoc_req(const MacAddr &dst, const MacAddr &src,
 	push_ie(f, IE_RATES, std::span<const uint8_t>{rates});
 	if(!rsn_ie.empty()) push_ie(f, IE_RSN, rsn_ie);
 	return f;
+}
+
+uint64_t get_beacon_timestamp(const std::span<const uint8_t> frame) {
+	if(frame.size() < sizeof(MgmtHdr) + sizeof(BeaconFixed)) return 0;
+	constexpr size_t off = sizeof(MgmtHdr) + offsetof(BeaconFixed, timestamp);
+	return byte_order::load_le<uint64_t>(frame, off);
+}
+
+void set_beacon_timestamp(const std::span<uint8_t> frame, const uint64_t timestamp) {
+	if(frame.size() < sizeof(MgmtHdr) + sizeof(BeaconFixed)) return;
+	constexpr size_t off = sizeof(MgmtHdr) + offsetof(BeaconFixed, timestamp);
+	byte_order::store_le<uint64_t>(frame, off, timestamp);
 }
 
 }

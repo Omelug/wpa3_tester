@@ -14,8 +14,7 @@ namespace wpa3_tester::tcp {
 
 constexpr uint8_t DATA_OFFSET_WORDS = 5; // 5 x 32-bit words = 20 octets
 constexpr uint8_t DATA_OFFSET_SHIFT = 4;
-constexpr uint8_t DATA_OFFSET_BYTE = static_cast<uint8_t>(
-	DATA_OFFSET_WORDS << DATA_OFFSET_SHIFT); // 0x50
+constexpr uint8_t DATA_OFFSET_BYTE = DATA_OFFSET_WORDS << DATA_OFFSET_SHIFT; // 0x50
 
 // Control flags in byte 13 - RFC 9293, Section 3.1, Figure 1
 // NOTE: incomplete, only values used in this project

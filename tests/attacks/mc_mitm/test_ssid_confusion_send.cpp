@@ -1,26 +1,25 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest.h>
-#include <tins/tins.h>
 #include "attacks/mc_mitm/ssid_confusion/ssid_helper.h"
 #include "attacks/mc_mitm/wifi_util.h"
 #include "config/Actor_Config/Actor_Config_internal.h"
-#include "mitm_helpers.h"
+#include "net_parser/radiotap_defs.h"
+#include "pcap_helper.h"
 
 using namespace std;
-using namespace Tins;
 using namespace wpa3_tester;
 using namespace wpa3_tester::ssid_confusion;
 
 namespace {
+
+constexpr auto AP_MAC = "11:22:33:44:55:66";
+constexpr auto CLIENT_MAC = "aa:bb:cc:dd:ee:ff";
 
 // Mocks sock_rogue/sock_real sends by intercepting at the raw-frame level.
 // ensure_radiotap() still runs; only the actual pcap socket call is bypassed.
 class SsidConfusionTestable : public SsidConfusion {
 public:
     using SsidConfusion::SsidConfusion;
-    // un-hide parent PDU overloads so m->send_to_rogue(dot11_pdu) compiles
-    using SsidConfusion::send_to_rogue;
-    using SsidConfusion::send_to_real;
 
     mutable vector<frame_raw_t> rogue_captured;
     mutable vector<frame_raw_t> real_captured;
@@ -46,50 +45,46 @@ unique_ptr<SsidConfusionTestable> make_ssid_fixture() {
     return make_unique<SsidConfusionTestable>(r_sta, r_ap, sta, ap, nullopt, "SafeNet", 100);
 }
 
-}
-
-namespace {
 // Return raw bytes with the leading RadioTap header stripped.
-// Both send_to_* overloads must receive bare Dot11 bytes for ensure_radiotap
-// to produce the same output regardless of which overload is called.
 frame_raw_t strip_radiotap(const frame_raw_t &raw) {
-    REQUIRE_GE(raw.size(), 4u);
-    const uint16_t rt_len = raw[2] | static_cast<uint16_t>(raw[3]) << 8;
+    const uint16_t rt_len = radiotap::get_rt_len(raw);
+    REQUIRE_GE(rt_len, radiotap::RT_HDR_SIZE);
     REQUIRE_LE(rt_len, raw.size());
     return {raw.begin() + rt_len, raw.end()};
 }
+
+frame_raw_t with_minimal_radiotap(const frame_raw_t &dot11_raw) {
+    frame_raw_t out(radiotap::MINIMAL_INJECT_HDR.begin(), radiotap::MINIMAL_INJECT_HDR.end());
+    out.insert(out.end(), dot11_raw.begin(), dot11_raw.end());
+    return out;
+}
+
 } // namespace
 
 TEST_SUITE("SsidConfusion::send_to_rogue") {
 
-    TEST_CASE("PDU and raw overloads produce identical captured bytes (beacon)") {
+    TEST_CASE("raw beacon gets RadioTap and preserves 802.11 bytes") {
         auto m = make_ssid_fixture();
-        auto [rt, raw] = test_helpers::load_frame("test_data/wifi_util/beacon.pcapng");
-        auto *dot11 = rt.find_pdu<Dot11>();
-        REQUIRE_NE(dot11, nullptr);
+        const auto raw = test_helpers::read_pcap_file("test_data/wifi_util/beacon.pcapng");
         const auto dot11_raw = strip_radiotap(raw);
 
-        m->send_to_rogue(*dot11);
         m->send_to_rogue(dot11_raw);
 
-        REQUIRE_EQ(m->rogue_captured.size(), 2);
-        CHECK_EQ(m->rogue_captured[0], m->rogue_captured[1]);
+        REQUIRE_EQ(m->rogue_captured.size(), 1);
+        CHECK_EQ(m->rogue_captured[0], with_minimal_radiotap(dot11_raw));
     }
 }
 
 TEST_SUITE("SsidConfusion::send_to_real") {
 
-    TEST_CASE("PDU and raw overloads produce identical captured bytes (beacon)") {
+    TEST_CASE("raw beacon gets RadioTap and preserves 802.11 bytes") {
         auto m = make_ssid_fixture();
-        auto [rt, raw] = test_helpers::load_frame("test_data/wifi_util/beacon.pcapng");
-        auto *dot11 = rt.find_pdu<Dot11>();
-        REQUIRE_NE(dot11, nullptr);
+        const auto raw = test_helpers::read_pcap_file("test_data/wifi_util/beacon.pcapng");
         const auto dot11_raw = strip_radiotap(raw);
 
-        m->send_to_real(*dot11);
         m->send_to_real(dot11_raw);
 
-        REQUIRE_EQ(m->real_captured.size(), 2);
-        CHECK_EQ(m->real_captured[0], m->real_captured[1]);
+        REQUIRE_EQ(m->real_captured.size(), 1);
+        CHECK_EQ(m->real_captured[0], with_minimal_radiotap(dot11_raw));
     }
 }

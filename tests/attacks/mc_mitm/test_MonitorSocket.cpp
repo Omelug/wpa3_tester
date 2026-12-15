@@ -2,11 +2,12 @@
 #include <doctest.h>
 #include "attacks/mc_mitm/MonitorSocket.h"
 #include "attacks/mc_mitm/wifi_util.h"
+#include "net_parser/dot11/ie.h"
+#include "net_parser/dot11/mgmt.h"
 #include "pcap_helper.h"
 #include "system/hw_capabilities.h"
 
 using namespace std;
-using namespace Tins;
 using namespace wpa3_tester;
 
 static constexpr auto PCAP_NO_FCS = "test_data/monitor_socket/radiotap_no_fcs.pcapng";
@@ -17,12 +18,11 @@ static constexpr auto PCAP_MULTI = "test_data/monitor_socket/radiotap_multi.pcap
 
 TEST_SUITE("MonitorSocket::parse_frame") {
 
-	TEST_CASE("valid RadioTap frame (no FCS) returns non-null PDU") {
+	TEST_CASE("valid RadioTap frame (no FCS) returns non-empty raw frame") {
 		frame_raw_t raw = test_helpers::read_one_frame(PCAP_NO_FCS);
 		auto result = MonitorSocket::parse_frame(raw);
 
 		REQUIRE_UNARY(static_cast<bool>(result));
-		REQUIRE_NE(result.pdu, nullptr);
 		CHECK_UNARY_FALSE(result.raw.empty());
 	}
 
@@ -37,29 +37,31 @@ TEST_SUITE("MonitorSocket::parse_frame") {
 		frame_raw_t raw = test_helpers::read_one_frame(PCAP_WITH_FCS);
 		auto result = MonitorSocket::parse_frame(raw);
 
-		REQUIRE_NE(result.pdu, nullptr);
+		REQUIRE_UNARY(static_cast<bool>(result));
 		CHECK_EQ(result.raw.size(), raw.size() - 4);
 	}
 
-	TEST_CASE("parsed PDU contains a RadioTap layer") {
+	TEST_CASE("parsed frame keeps a RadioTap header") {
 		auto raw = test_helpers::read_one_frame(PCAP_NO_FCS);
 		auto result = MonitorSocket::parse_frame(raw);
 
-		REQUIRE_NE(result.pdu, nullptr);
-		CHECK_NE(result.pdu->find_pdu<RadioTap>(), nullptr);
+		REQUIRE_UNARY(static_cast<bool>(result));
+		REQUIRE_GE(result.raw.size(), radiotap::RT_HDR_SIZE);
+		CHECK_EQ(result.raw[0], radiotap::VERSION);
 	}
 
 	TEST_CASE("garbage bytes return empty result") {
 		const frame_raw_t garbage = { 0x00, 0xFF, 0xAA, 0x42 };
 		auto result = MonitorSocket::parse_frame(garbage);
 		CHECK_UNARY_FALSE(static_cast<bool>(result));
-		CHECK_EQ(result.pdu, nullptr);
+		CHECK(result.raw.empty());
 	}
 
 	TEST_CASE("zero caplen returns empty result") {
 		constexpr frame_raw_t raw = {};
 		auto result = MonitorSocket::parse_frame(raw);
 		CHECK_UNARY_FALSE(static_cast<bool>(result));
+		CHECK(result.raw.empty());
 	}
 }
 
@@ -82,17 +84,16 @@ TEST_SUITE("MonitorSocket::build_inject_frame") {
 
 	TEST_CASE("payload after old RadioTap is preserved byte-for-byte") {
 		frame_raw_t raw = test_helpers::read_one_frame(PCAP_NO_FCS);
-		const uint16_t rt_len = raw[2] | (static_cast<uint16_t>(raw[3]) << 8);
+		const uint16_t rt_len = radiotap::get_rt_len(raw);
 
 		Channel ch{ 6, WifiBand::BAND_2_4, nullopt };
 		const auto out = MonitorSocket::build_inject_frame(raw, ch);
 		REQUIRE_UNARY_FALSE(out.empty());
 
-		const uint16_t new_rt_len = out[2] | static_cast<uint16_t>(out[3]) << 8;
+		const uint16_t new_rt_len = radiotap::get_rt_len(out);
+		CHECK_EQ(new_rt_len, radiotap::TX_HDR_LEN);
 		const vector old_payload(raw.begin() + rt_len, raw.end());
-		// libtins RadioTap{} sets FCS flag -> appends 4-byte FCS; strip before comparing
-		REQUIRE_GE(out.size(), static_cast<size_t>(new_rt_len) + 4);
-		const vector new_payload(out.begin() + new_rt_len, out.end() - 4);
+		const vector new_payload(out.begin() + new_rt_len, out.end());
 
 		REQUIRE_EQ(old_payload.size(), new_payload.size());
 		CHECK_EQ(old_payload, new_payload);
@@ -108,7 +109,7 @@ TEST_SUITE("MonitorSocket::build_inject_frame") {
 
 			for(const auto &raw: frames) {
 				auto result = MonitorSocket::parse_frame(raw);
-				CHECK_NE(result.pdu, nullptr);
+				CHECK_UNARY(static_cast<bool>(result));
 			}
 		}
 }
@@ -117,44 +118,38 @@ TEST_SUITE("MonitorSocket::build_inject_frame") {
 // -----------------
 
 static vector<uint8_t> make_assoc_req_raw(const string &ssid) {
-	Dot11AssocRequest req;
-	req.addr1(MacAddr::broadcast());
-	req.addr2(MacAddr("aa:bb:cc:dd:ee:ff"));
-	req.addr3(MacAddr("11:22:33:44:55:66"));
-	req.capabilities().ess(true);
-	req.capabilities().privacy(true);
-	req.capabilities().short_preamble(true);
-	req.capabilities().sst(true);
-	req.listen_interval(10);
-	req.add_option({ Dot11::SSID, static_cast<uint8_t>(ssid.size()),
-		reinterpret_cast<const uint8_t *>(ssid.data()) });
-	return req.serialize();
+	return dot11::make_assoc_req(MacAddr("11:22:33:44:55:66"), MacAddr("aa:bb:cc:dd:ee:ff"), ssid);
 }
 
-static string ssid_from_raw(const frame_raw_t &raw) {
-	const uint16_t rt_len_raw = static_cast<uint16_t>(raw[2]) | (static_cast<uint16_t>(raw[3]) << 8);
-	const size_t rt_off = (raw[0] == 0 && rt_len_raw >= 8 && raw.size() >= rt_len_raw) ? rt_len_raw : 0;
-	const Dot11AssocRequest req(raw.data() + rt_off, raw.size() - rt_off);
-	const auto *opt = req.search_option(Dot11::SSID);
-	if(!opt) return "";
-	return { reinterpret_cast<const char *>(opt->data_ptr()), opt->data_size() };
+static size_t rt_offset(const frame_raw_t &raw) {
+	if(raw.size() >= radiotap::RT_HDR_SIZE && raw[0] == radiotap::VERSION) {
+		const uint16_t rt_len = radiotap::get_rt_len(raw);
+		if(rt_len >= radiotap::RT_HDR_SIZE && rt_len <= raw.size()) return rt_len;
+	}
+	return 0;
+}
+
+static string ssid_from_frame(const frame_raw_t &raw) {
+	const size_t rt_off = rt_offset(raw);
+	if(raw.size() < rt_off + sizeof(dot11::MgmtHdr)) return "";
+	const auto *hdr = reinterpret_cast<const dot11::MgmtHdr *>(raw.data() + rt_off);
+	const size_t fixed = hdr->subtype() == dot11::MGMT_BEACON ? dot11::BEACON_FIXED : dot11::ASSOC_REQ_FIXED;
+	const size_t ie_start = rt_off + sizeof(dot11::MgmtHdr) + fixed;
+	if(raw.size() < ie_start + dot11::IE_HDR_SIZE) return "";
+	const auto opt = dot11::find_ie(raw.data() + ie_start, raw.size() - ie_start, dot11::IE_SSID);
+	return { reinterpret_cast<const char *>(opt.data()), opt.size() };
 }
 
 static frame_raw_t make_beacon_raw(const string &ssid) {
-	Dot11Beacon beacon;
-	beacon.addr1(MacAddr::broadcast());
-	beacon.addr2(MacAddr("aa:bb:cc:dd:ee:ff"));
-	beacon.addr3(MacAddr("aa:bb:cc:dd:ee:ff"));
-	beacon.add_option({ Dot11::SSID, static_cast<uint8_t>(ssid.size()),
-		reinterpret_cast<const uint8_t *>(ssid.data()) });
-	return beacon.serialize();
-}
-
-static string ssid_from_beacon_raw(const frame_raw_t &raw) {
-	const Dot11Beacon b(raw.data(), raw.size());
-	const auto *opt = b.search_option(Dot11::SSID);
-	if(!opt) return "";
-	return { reinterpret_cast<const char *>(opt->data_ptr()), opt->data_size() };
+	frame_raw_t raw(sizeof(dot11::MgmtHdr) + sizeof(dot11::BeaconFixed), 0);
+	auto *hdr = reinterpret_cast<dot11::MgmtHdr *>(raw.data());
+	hdr->fc = {dot11::make_fc0(dot11::TYPE_MGMT, dot11::MGMT_BEACON), 0};
+	hdr->addr1 = MacAddr::broadcast();
+	hdr->addr2 = MacAddr("aa:bb:cc:dd:ee:ff");
+	hdr->addr3 = MacAddr("aa:bb:cc:dd:ee:ff");
+	dot11::push_ie(raw, dot11::IE_SSID,
+		span<const uint8_t>(reinterpret_cast<const uint8_t *>(ssid.data()), ssid.size()));
+	return raw;
 }
 
 TEST_SUITE("rewrite_ssid_in_frame") {
@@ -162,20 +157,20 @@ TEST_SUITE("rewrite_ssid_in_frame") {
 	TEST_CASE("replaces SSID in bare AssocRequest") {
 		auto raw = make_assoc_req_raw("SafeNet");
 		rewrite_ssid_in_frame(raw, "WrongNet");
-		CHECK_EQ(ssid_from_raw(raw), "WrongNet");
+		CHECK_EQ(ssid_from_frame(raw), "WrongNet");
 	}
 
 	TEST_CASE("replaces SSID when RadioTap header is present") {
 		auto bare = make_assoc_req_raw("SafeNet");
 		auto raw = ensure_radiotap(bare);
 		rewrite_ssid_in_frame(raw, "WrongNet");
-		CHECK_EQ(ssid_from_raw(raw), "WrongNet");
+		CHECK_EQ(ssid_from_frame(raw), "WrongNet");
 	}
 
 	TEST_CASE("replaces SSID in Beacon frame (subtype 8, 12-byte fixed fields)") {
 		auto raw = make_beacon_raw("SafeNet");
 		rewrite_ssid_in_frame(raw, "WrongNet");
-		CHECK_EQ(ssid_from_beacon_raw(raw), "WrongNet");
+		CHECK_EQ(ssid_from_frame(raw), "WrongNet");
 	}
 
 	TEST_CASE("no-op when malformed IE precedes SSID") {
@@ -197,7 +192,7 @@ TEST_SUITE("rewrite_ssid_in_frame") {
 		auto raw = make_assoc_req_raw("SafeNet");
 		const string long_ssid(40, 'X');
 		rewrite_ssid_in_frame(raw, long_ssid);
-		CHECK_EQ(ssid_from_raw(raw).size(), 32u);
+		CHECK_EQ(ssid_from_frame(raw).size(), 32u);
 	}
 
 	TEST_CASE("no-op on frame too short to contain IEs") {
@@ -221,7 +216,7 @@ TEST_SUITE("ensure_radiotap") {
 
 	TEST_CASE("adds RadioTap to bare 802.11 frame; second call is no-op") {
 		frame_raw_t raw = test_helpers::read_one_frame(PCAP_NO_FCS);
-		const uint16_t rt_len = raw[2] | static_cast<uint16_t>(raw[3]) << 8;
+		const uint16_t rt_len = radiotap::get_rt_len(raw);
 		const vector bare(raw.begin() + rt_len, raw.end());
 
 		const auto with_rt = ensure_radiotap(bare);

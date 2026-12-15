@@ -2,7 +2,6 @@
 #include <algorithm>
 #include <cstdint>
 #include <string>
-#include <tins/tins.h>
 #include <vector>
 #include "../../net_parser/dot11/dot11_defs.h"
 #include "config/RunStatus.h"
@@ -12,11 +11,6 @@
 namespace wpa3_tester {
 using eap::EapolMsg;
 using eap::eapol_msg_labels;
-// ponytail: bridge helpers until Tins is fully removed
-inline MacAddr from_tins(const Tins::HWAddress<6> &hw) { return MacAddr(hw.begin()); }
-inline Tins::HWAddress<6> tins_mac(const MacAddr &m) { return Tins::HWAddress<6>(m.bytes.data()); }
-inline bool operator==(const MacAddr &m, const Tins::HWAddress<6> &h) { return m == from_tins(h); }
-inline bool operator==(const Tins::HWAddress<6> &h, const MacAddr &m) { return from_tins(h) == m; }
 int get_channel(const std::string &iface);
 int chan2freq(Channel ch);
 struct Dot11Addrs {
@@ -54,8 +48,8 @@ void rewrite_bssid_in_frame(frame_raw_t &raw, const MacAddr &bssid);
 void strip_pmkid_from_rsn_ie(frame_raw_t &raw);
 // strip all power-management capabilities from a raw Assoc{Req,Resp}
 // - Capability Info APSD bit, QoS Capability IE, WME Info/Param IE  (U-APSD)
-// - TSPEC IE                                                          (S-APSD)
-// - Extended Capabilities IE bit 17                                   (WNM Sleep)
-// - HE Capabilities Extended IE TWT Requester/Responder bits          (TWT)
+// - TSPEC IE                                                        (S-APSD)
+// - Extended Capabilities IE bit 17                                 (WNM Sleep)
+// - HE Capabilities Extended IE TWT Requester/Responder bits        (TWT)
 void strip_power_mgmt_caps(frame_raw_t &raw);
 }

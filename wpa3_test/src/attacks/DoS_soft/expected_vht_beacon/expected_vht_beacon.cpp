@@ -63,7 +63,7 @@ static void inject_legacy_beacons(
 	log(LogLevel::INFO, "Beacon captured, stripping VHT IEs and injecting");
 	const frame_raw_t legacy = build_legacy_beacon(raw_beacon);
 	if(legacy.empty()) throw run_err("expected_vht_beacon: beacon parse failed");
-	const MonitorSocket sender(iface);
+	const MonitorSocket sender(iface, nullopt);
 	const auto end = steady_clock::now() + seconds(attack_time_sec);
 	while(steady_clock::now() < end) {
 		sender.send(legacy, Channel{});

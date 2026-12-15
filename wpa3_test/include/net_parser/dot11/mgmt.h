@@ -1,8 +1,10 @@
 #pragma once
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 #include "net_parser/dot11/common.h"
 // Management frame fixed-field types and sizes for IEEE 802.11-2024.
@@ -15,6 +17,7 @@ enum CapInfo : uint16_t {
 	CAP_SHORT_SLOT_TIME = uint16_t{1} << 10, // B10 - Short Slot Time (802.11g)
 	CAP_APSD            = uint16_t{1} << 11, // B11 - Automatic Power Save Delivery
 };
+
 // QoS Info field, non-AP STA format - IEEE 802.11-2024, Section 9.4.1.17, Figure 9-156
 // NOTE: incomplete, only values used in this project
 enum QosInfo : uint8_t {
@@ -30,6 +33,20 @@ constexpr size_t ASSOC_REQ_FIXED   = sizeof(CapInfo) + sizeof(ListenInterval);
 constexpr size_t ASSOC_RESP_FIXED  = sizeof(CapInfo) + sizeof(Status) + sizeof(AID);
 constexpr size_t REASSOC_REQ_FIXED = sizeof(CapInfo) + sizeof(ListenInterval) + MacAddr::len;
 constexpr size_t BEACON_FIXED      = sizeof(Timestamp) + sizeof(BeaconInterval) + sizeof(CapInfo);
+
+// Beacon/Probe Response fixed fields - IEEE 802.11-2024, Section 9.3.3.3
+// NOTE: incomplete, only values used in this project
+struct BeaconFixed {
+	std::array<uint8_t, sizeof(Timestamp)> timestamp; // little-endian microseconds
+	std::array<uint8_t, sizeof(BeaconInterval)> interval; // little-endian TUs
+	std::array<uint8_t, sizeof(CapInfo)> capabilities; // little-endian
+};
+static_assert(sizeof(BeaconFixed) == BEACON_FIXED);
+static_assert(offsetof(BeaconFixed, timestamp) == 0);
+static_assert(offsetof(BeaconFixed, interval) == sizeof(Timestamp));
+static_assert(offsetof(BeaconFixed, capabilities) == sizeof(Timestamp) + sizeof(BeaconInterval));
+static_assert(std::is_trivially_copyable_v<BeaconFixed>);
+static_assert(std::is_standard_layout_v<BeaconFixed>);
 // HT Operation IE fixed fields - IEEE 802.11-2024, Section 9.4.2.56, Figure 9-280
 struct [[gnu::packed]] HtOperationData {
 	uint8_t primary_channel;
@@ -54,4 +71,9 @@ std::vector<uint8_t> make_assoc_resp(const MacAddr &dst, const MacAddr &src, con
 // IEEE 802.11-2024, Section 9.3.3.6
 std::vector<uint8_t> make_assoc_req(const MacAddr &dst, const MacAddr &src,
 	std::string_view ssid, std::span<const uint8_t> rsn_ie = {});
+// Read/write the timestamp fixed field of a raw 802.11 beacon (no radiotap).
+// Returns 0 / does nothing when the frame is shorter than MgmtHdr + BeaconFixed.
+// IEEE 802.11-2024, Section 9.3.3.3, Figure 9-128
+uint64_t get_beacon_timestamp(std::span<const uint8_t> frame);
+void set_beacon_timestamp(std::span<uint8_t> frame, uint64_t timestamp);
 }

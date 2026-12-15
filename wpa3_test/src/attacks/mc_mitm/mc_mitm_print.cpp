@@ -1,4 +1,3 @@
-#include <tins/tins.h>
 #include "net_parser/dot11/dot11_defs.h"
 #include "attacks/mc_mitm/mc_mitm.h"
 #include "attacks/mc_mitm/wifi_util.h"
@@ -31,8 +30,5 @@ void McMitm::display_traffic(const frame_raw_t &raw, const string &prefix, const
 	const string frame_str = name[0] != '<' ? string(name) + "(seq=" + to_string(seq) + ")"
 											: "Frame(type=" + to_string(type) + ",sub=" + to_string(sub) + ")";
 	log(level, prefix + ": " + h->addr2.to_string() + " -> " + h->addr1.to_string() + ": " + frame_str + eap + suffix);
-}
-void McMitm::display_traffic(const Tins::PDU &pdu, const string &prefix, const string &suffix) {
-	display_traffic(const_cast<Tins::PDU &>(pdu).serialize(), prefix, suffix);
 }
 }

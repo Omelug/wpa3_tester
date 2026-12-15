@@ -52,12 +52,11 @@ std::optional<size_t> field_offset(
 			}
 			if(bit == EXT || !radiotap_namespace) continue;
 
-			if(word_idx == 0 && bit == target_field)
-				return field_off < rt_len ? std::optional{field_off} : std::nullopt;
 			const auto layout = field_layout(bit);
 			if(!layout) return std::nullopt;
 			field_off = (field_off + layout->align - 1) & ~(layout->align - 1);
 			if(field_off > rt_len || layout->size > rt_len - field_off) return std::nullopt;
+			if(word_idx == 0 && bit == target_field) return field_off;
 			field_off += layout->size;
 		}
 	}

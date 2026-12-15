@@ -1,6 +1,6 @@
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/../../test_data DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
 
-set(MC_MITM_LIBS test_helpers tins)
+set(MC_MITM_LIBS test_helpers)
 
 add_doctest_exe(run_mc_mitm_tests SOURCES test_mc_mitm.cpp TEST_NAME McMitmTests LIBS ${MC_MITM_LIBS})
 add_doctest_exe(run_monitor_socket_tests SOURCES test_MonitorSocket.cpp TEST_NAME RunMonitorSocketTests LIBS ${MC_MITM_LIBS})

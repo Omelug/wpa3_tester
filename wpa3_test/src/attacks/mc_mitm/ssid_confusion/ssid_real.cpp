@@ -11,9 +11,6 @@
 namespace wpa3_tester::ssid_confusion {
 using namespace std;
 using namespace std::chrono;
-void SsidConfusion::send_to_rogue(Tins::PDU &pdu) const {
-	send_to_rogue(pdu.serialize());
-}
 void SsidConfusion::send_to_rogue(const frame_raw_t &raw) const {
 	sock_rogue->send(ensure_radiotap(raw), netconfig.rogue_channel);
 }

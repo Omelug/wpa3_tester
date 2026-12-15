@@ -1,4 +1,3 @@
-#include <tins/tins.h>
 #include "net_parser/dot11/dot11_defs.h"
 #include "net_parser/dot11/data.h"
 #include "net_parser/dot11/mgmt.h"
@@ -13,7 +12,6 @@
 namespace wpa3_tester {
 using namespace std;
 using namespace chrono;
-void McMitm::send_to_real(Tins::PDU &pdu) const { send_to_real(pdu.serialize()); }
 void McMitm::send_to_real(const frame_raw_t &raw) const { sock_real->send(raw, netconfig.real_channel); }
 FrameProcess McMitm::handle_auth_from_client_real(const MacAddr addr1, const frame_raw_t &raw) {
 	if(addr1 != ap.get(SK::mac)) return CONTINUE;
@@ -81,11 +79,15 @@ void McMitm::handle_from_ap_real(const MacAddr &addr1, const frame_raw_t &raw) {
 }
 void McMitm::power_mgmt_response_real(const MacAddr addr2, const frame_raw_t &raw) const {
 	const uint16_t rt_len = radiotap::get_rt_len(raw);
-	if(!rt_len || raw.size() < rt_len + sizeof(dot11::MgmtHdr)) return;
+	if(!rt_len || raw.size() < rt_len + sizeof(dot11::FrameControl)) return;
 	const auto *h = reinterpret_cast<const dot11::MgmtHdr *>(raw.data() + rt_len);
+	const bool is_ps_poll = h->type() == dot11::TYPE_CTRL && h->subtype() == dot11::CTRL_PS_POLL;
+	const size_t min_hdr = is_ps_poll
+		? offsetof(dot11::MgmtHdr, addr2) + MacAddr::len
+		: sizeof(dot11::MgmtHdr);
+	if(raw.size() < rt_len + min_hdr) return;
 	if(h->addr1 != MacAddr(ap.get(SK::mac)) || client_state.get_mac() != addr2) return;
 	const bool is_pwr_mgmt = h->is_set(dot11::FC1_PWR_MGMT);
-	const bool is_ps_poll  = h->type() == dot11::TYPE_CTRL && h->subtype() == dot11::CTRL_PS_POLL;
 	if(is_pwr_mgmt || is_ps_poll) {
 		send_to_real(ensure_radiotap(dot11::make_null_data_to_ap(ap.get(SK::mac), addr2, false)));
 		display_traffic(raw, "Real channel", " -- Replied to Sleep/Poll");
@@ -94,7 +96,7 @@ void McMitm::power_mgmt_response_real(const MacAddr addr2, const frame_raw_t &ra
 void McMitm::handle_rx_real_chan(const frame_raw_t &raw) {
 	if(raw.size() < radiotap::RT_HDR_SIZE) return;
 	const uint16_t rt_len = radiotap::get_rt_len(raw);
-	if(raw.size() < rt_len + sizeof(dot11::MgmtHdr)) return;
+	if(raw.size() < rt_len + sizeof(dot11::FrameControl)) return;
 	const uint16_t freq = radiotap::get_channel_freq(raw, rt_len);
 	if(freq && freq != dot11::channel_to_freq(netconfig.real_channel)) return;
 	const auto *h = reinterpret_cast<const dot11::MgmtHdr *>(raw.data() + rt_len);
@@ -106,6 +108,7 @@ void McMitm::handle_rx_real_chan(const frame_raw_t &raw) {
 	if(h->type() == dot11::TYPE_MGMT &&
 		(h->subtype() == dot11::MGMT_PROBE_REQ || h->subtype() == dot11::MGMT_BEACON)) return;
 	power_mgmt_response_real(addr2, raw);
+	if(h->type() == dot11::TYPE_CTRL) return;
 #define SOLVE_OR_CONTINUE(handle_fun) if(handle_fun) return;
 	SOLVE_OR_CONTINUE(handle_eapol_real(addr1, addr2, raw))
 	SOLVE_OR_CONTINUE(handle_auth_from_client_real(addr1, raw))

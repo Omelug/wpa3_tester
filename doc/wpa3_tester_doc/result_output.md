@@ -1,4 +1,4 @@
-- resulsts are saved in [data](../../data)
+- results are saved in ../../data
 - if run on  remote raspberry, need to be run `make results` before to fetch new data 
 
 ### report.md

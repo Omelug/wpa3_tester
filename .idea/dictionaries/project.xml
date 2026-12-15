@@ -291,6 +291,7 @@
       <w>peermac</w>
       <w>permaddr</w>
       <w>pfds</w>
+      <w>pgrp</w>
       <w>phdr</w>
       <w>phyname</w>
       <w>pidof</w>

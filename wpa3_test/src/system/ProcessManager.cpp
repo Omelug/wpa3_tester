@@ -26,6 +26,19 @@ using namespace filesystem;
 using namespace chrono;
 
 namespace {
+bool read_proc_stat(const pid_t pid, char &state, long &pgrp){
+	ifstream stat_file("/proc/" + to_string(pid) + "/stat");
+	string stat_line;
+	if(!stat_file.is_open() || !getline(stat_file, stat_line)) return false;
+	const auto comm_end = stat_line.rfind(')');
+	if(comm_end == string::npos || comm_end + 1 >= stat_line.size()) return false;
+	istringstream ss(stat_line.substr(comm_end + 1));
+	long ppid = 0;
+	state = 0;
+	pgrp = 0;
+	return static_cast<bool>(ss >> state >> ppid >> pgrp);
+}
+
 bool pgrp_has_live_members(const pid_t pgid){
 	DIR *dir = opendir("/proc");
 	if(!dir) return false;
@@ -36,16 +49,9 @@ bool pgrp_has_live_members(const pid_t pgid){
 		bool numeric = true;
 		for(const char *p = name; *p; ++p) numeric = numeric && isdigit(static_cast<unsigned char>(*p));
 		if(!numeric) continue;
-		ifstream stat_file("/proc/" + string(name) + "/stat");
-		string stat_line;
-		if(!stat_file.is_open() || !getline(stat_file, stat_line)) continue;
-		const auto comm_end = stat_line.rfind(')');
-		if(comm_end == string::npos || comm_end + 1 >= stat_line.size()) continue;
-		istringstream ss(stat_line.substr(comm_end + 1));
 		char state = 0;
-		long ppid = 0;
 		long pgrp = 0;
-		if(!(ss >> state >> ppid >> pgrp)) continue;
+		if(!read_proc_stat(static_cast<pid_t>(stol(name)), state, pgrp)) continue;
 		if(state == 'Z' || state == 'X' || state == 'x') continue;
 		if(pgrp == pgid){
 			found = true;
@@ -54,6 +60,22 @@ bool pgrp_has_live_members(const pid_t pgid){
 	}
 	closedir(dir);
 	return found;
+}
+
+// reproc starts the external setsid wrapper and returns once it has exec'd it,
+// before setsid has actually created the new session/process group. Wait until
+// the child's process group id matches its pid so stop() cannot signal a group
+// that does not exist yet.
+void wait_for_pgrp_established(const pid_t pid, const milliseconds timeout){
+	const auto deadline = steady_clock::now() + timeout;
+	while(steady_clock::now() < deadline){
+		char state = 0;
+		long pgrp = 0;
+		if(!read_proc_stat(pid, state, pgrp)) return;
+		if(state == 'Z' || state == 'X' || state == 'x') return;
+		if(pgrp == pid) return;
+		this_thread::sleep_for(milliseconds(1));
+	}
 }
 
 void wait_for_pgrp_grace(const pid_t pgid, const pid_t leader_pid, const milliseconds timeout){
@@ -297,9 +319,9 @@ void ProcessManager::run(const string &process_name, const vector<string> &cmd, 
 		throw run_err(format("Failed to start {}: {}", process_name, ec.message()));
 	}
 
-	// Put the child in its own process group so killpg kills the whole tree.
+	// setsid puts the child in its own session/process group so killpg kills the whole tree.
 	const pid_t child_pid = mp->proc->pid().first;
-	(void)setpgid(child_pid, child_pid);
+	wait_for_pgrp_established(child_pid, milliseconds(500));
 	mp->pgid = child_pid;
 	mp->start_pid = child_pid;
 

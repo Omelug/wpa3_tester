@@ -35,7 +35,7 @@ optional<AuthFrame> parse_auth_frame(const frame_raw_t &p) {
 	const uint16_t rt_len = radiotap::get_rt_len(p);
 	if(!rt_len) return nullopt;
 	if(p.size() < rt_len + sizeof(dot11::MgmtHdr) + dot11::AUTH_FIXED_SIZE) return nullopt;
-	if(p[rt_len] != (dot11::MGMT_AUTH << dot11::FC_SUBTYPE_SHIFT)) return nullopt;
+	if(p[rt_len] != dot11::make_fc0(dot11::TYPE_MGMT, dot11::MGMT_AUTH)) return nullopt;
 	const size_t auth_off = rt_len + sizeof(dot11::MgmtHdr);
 	return AuthFrame{
 		.addr1 = MacAddr(p.data() + rt_len + offsetof(dot11::MgmtHdr, addr1)),
@@ -95,7 +95,7 @@ optional<SAEPair> parse_sae_commit(const frame_raw_t &frame_rt) {
 static frame_raw_t build_auth_frame(const MacAddr &dst, const MacAddr &src,
 	uint16_t auth_seq, uint16_t status, const vector<uint8_t> &body) {
 	dot11::MgmtHdr hdr{};
-	hdr.fc = static_cast<uint16_t>(dot11::MGMT_AUTH << dot11::FC_SUBTYPE_SHIFT);
+	hdr.fc.fc0 = dot11::make_fc0(dot11::TYPE_MGMT, dot11::MGMT_AUTH);
 	hdr.addr1 = dst;
 	hdr.addr2 = src;
 	hdr.addr3 = dst;

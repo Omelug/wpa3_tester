@@ -74,7 +74,7 @@ frame_raw_t get_CSA_beacon(const MacAddr &ap_mac, const Channel &ap_channel, con
 	const int switch_count, const frame_raw_t *src_raw) {
 	static const auto make_minimal = [] {
 		frame_raw_t b(sizeof(dot11::MgmtHdr) + dot11::BEACON_FIXED, 0);
-		b[offsetof(dot11::MgmtHdr, fc)] = static_cast<uint8_t>(dot11::MGMT_BEACON << dot11::FC_SUBTYPE_SHIFT);
+		b[offsetof(dot11::MgmtHdr, fc)] = dot11::make_fc0(dot11::TYPE_MGMT, dot11::MGMT_BEACON);
 		return b;
 	};
 	frame_raw_t raw = ensure_radiotap(src_raw ? *src_raw : make_minimal());

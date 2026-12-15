@@ -123,6 +123,10 @@ constexpr auto TX_INJECT_HDR = concat(
 	it_present(TX_FLAGS),
 	tx_flags(TX_DEFAULT)
 );
+// Runtime version of TX_INJECT_HDR: build a TX inject header with arbitrary flags.
+inline std::array<uint8_t, TX_HDR_LEN> make_tx_inject_hdr(const uint16_t flags) {
+	return concat(std::array<uint8_t, 2>{VERSION, 0x00}, le16(TX_HDR_LEN), it_present(TX_FLAGS), tx_flags(flags));
+}
 // Injection header with Flags=FRAG|DATAPAD (it_len = RT_HDR_SIZE + 1)
 constexpr auto MINIMAL_INJECT_HDR = concat(
 	std::array<uint8_t, 2>{VERSION, 0x00},

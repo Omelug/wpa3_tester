@@ -9,11 +9,8 @@
 #include "logger/log.h"
 #include "net_parser/radiotap_defs.h"
 #include "system/netlink_guards.h"
-
 using namespace std;
-
 namespace wpa3_tester {
-
 MonitorSocket::MonitorSocket(const string &iface, const optional<string> &netns) {
 	netlink_helper::NetNSContext ns_guard(netns);
 	char errbuf[PCAP_ERRBUF_SIZE];
@@ -47,14 +44,12 @@ MonitorSocket::MonitorSocket(MonitorSocket &&o) noexcept:
 	rx_head_(o.rx_head_),
 	pcap_hdr_done_(o.pcap_hdr_done_),
 	mf_workaround(o.mf_workaround) {}
-
 static void write_to_inject_channel(const ssh_channel ch, const frame_raw_t &bytes) {
 	const uint16_t len_be = htons(static_cast<uint16_t>(bytes.size()));
 	ssh_channel_write(ch, &len_be, 2);
 	ssh_channel_write(ch, bytes.data(), static_cast<uint32_t>(bytes.size()));
 }
-
-frame_raw_t MonitorSocket::build_inject_frame(const frame_raw_t &frame_raw, const Channel &) {
+frame_raw_t MonitorSocket::build_inject_frame(const frame_raw_t &frame_raw, const Channel &, const uint16_t tx_flags) {
 	if(frame_raw.empty()) return {};
 	// guard against malformed it_len when frame is a radiotap capture
 	const uint16_t init_rt_len = radiotap::get_rt_len(frame_raw);
@@ -70,14 +65,15 @@ frame_raw_t MonitorSocket::build_inject_frame(const frame_raw_t &frame_raw, cons
 	const uint16_t rt_len = radiotap::get_rt_len(with_rt);
 	if(!rt_len || rt_len >= with_rt.size()) return {};
 	// strip RX RT metadata, inject with fresh TX RT (NOACK|ORDER)
+	const auto hdr = radiotap::make_tx_inject_hdr(tx_flags);
 	frame_raw_t out(radiotap::TX_HDR_LEN + with_rt.size() - rt_len);
-	memcpy(out.data(), radiotap::TX_INJECT_HDR.data(), radiotap::TX_HDR_LEN);
+	memcpy(out.data(), hdr.data(), radiotap::TX_HDR_LEN);
 	memcpy(out.data() + radiotap::TX_HDR_LEN, with_rt.data() + rt_len, with_rt.size() - rt_len);
 	return out;
 }
-void MonitorSocket::send(const frame_raw_t &raw, const Channel &ch) const {
+void MonitorSocket::send(const frame_raw_t &raw, const Channel &ch, const uint16_t tx_flags) const {
 	if(rx_ch_) { throw run_err("MonitorSocket::send called on remote-capture-only socket"); }
-	const auto out = build_inject_frame(raw, ch);
+	const auto out = build_inject_frame(raw, ch, tx_flags);
 	if(out.empty()) { return; }
 	if(tx_ch_) {
 		write_to_inject_channel(tx_ch_, out);

@@ -14,6 +14,7 @@
 #include <thread>
 #include <unistd.h>
 #include "net_parser/dot11/dot11_defs.h"
+#include "net_parser/radiotap_defs.h"
 #include "attacks//mc_mitm/MonitorSocket.h"
 #include "attacks/components/setup_connections.h"
 #include "attacks/components/sniffer_helper.h"
@@ -110,11 +111,13 @@ struct BARSContext {
 static void bars_sniffer_thread(
 	const MacAddr &dst_mac, const string &iface, BARSContext &ctx, const int timeout_sec) {
 	const string filter = "wlan type data subtype qos-data and wlan addr1 " + dst_mac.to_string();
-	components::poll_sniffer_pdu<monostate>(
-		[&](const PDU &pdu) -> optional<monostate> {
+	components::poll_sniffer<monostate>(
+		nullptr,
+		chrono::duration_cast<chrono::milliseconds>(seconds(timeout_sec)),
+		[&](const frame_raw_t &raw) -> optional<monostate> {
 			if(ctx.stop.load()) return monostate{};
-			// BPF guarantees qos-data subtype, so inner_pdu() is the Dot11QoSData directly
-			const auto *qos = dynamic_cast<const Dot11QoSData *>(pdu.inner_pdu());
+			const uint16_t rt_len = wpa3_tester::radiotap::get_rt_len(raw);
+			const auto *qos = dot11::parse_qos_data(raw, rt_len);
 			if(!qos) return nullopt;
 			const uint16_t sn = (qos->seq_num() + BAR_SN_ADVANCE) % dot11::SEQ_NUM_MOD;
 			const uint8_t fn = qos->frag_num();
@@ -125,8 +128,7 @@ static void bars_sniffer_thread(
 			return nullopt;
 		},
 		iface,
-		filter,
-		seconds(timeout_sec));
+		filter);
 }
 // Raw AF_PACKET socket with MSG_DONTWAIT: when the USB TX URB queue is full,
 // sendto() returns EAGAIN immediately instead of blocking iface what use synchronous (mt76x2u)

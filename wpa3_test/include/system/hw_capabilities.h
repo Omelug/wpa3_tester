@@ -85,6 +85,15 @@ struct CryptoCaps {
 	bool has_gcmp = false;
 };
 constexpr uint32_t NL80211_FEATURE_SAE_MASK = 1u << 5; // NL80211_FEATURE_FLAGS bit for SAE, not in kernel headers
+// Injection test sequence numbers - distinct per test for wireshark/pcap tracing
+namespace it_seq {
+	constexpr uint16_t DELIVERY  = 30;
+	constexpr uint16_t SEQ_PRES  = 31; // seq_num preservation test
+	constexpr uint16_t FRAG_PRES = 32; // frag_num preservation test
+	constexpr uint16_t QOS       = 33; // QoS TID, A-MSDU, MF, order, retrans
+	constexpr uint16_t NOACK     = 34;
+	constexpr uint16_t TXACK     = 42;
+}
 class hw_capabilities {
 public:
 	static bool find_solution(const std::vector<std::string> &ruleKeys, size_t ruleIdx, const ActorMap &rules,
@@ -137,20 +146,22 @@ public:
 	static void set_wifi_type(std::string_view iface, nl80211_iftype type, const std::optional<std::string> &netns,
 		const std::vector<std::string> &monitor_flags = {});
 	// ----- injection utilities -----
-	// inject pdu, capture frames containing the unique label, count=0 = no limit.
+	// inject frame, capture frames containing the unique label, count=0 = no limit.
 	static std::vector<frame_raw_t> inject_and_capture(const MonitorSocket &sout, MonitorSocket &sin,
-		Tins::PDU &pdu, const Channel &ch, int count = 0, int retries = 1,
+		const frame_raw_t &frame_base, const Channel &ch, int count = 0, int retries = 1,
 		uint16_t tx_flags = radiotap::TX_DEFAULT);
 	static void flush_socket(MonitorSocket &s);
 	static ProbeCapture capture_probe_response_ack(
-		const MonitorSocket &sout, MonitorSocket &sin, Tins::PDU &probe_req, const Channel &ch, int retries = 1);
+		const MonitorSocket &sout, MonitorSocket &sin, const frame_raw_t &probe_req,
+		const Channel &ch, int retries = 1);
 	// ----- injection tests ------
 	// https://github.com/vanhoefm/libwifi/blob/4dab22e3e1c457fb241f4502ce9acd835b1ee27a/injectiontest.py
 	static InjectionTestResult test_injection_more_fragments(const MonitorSocket &sout, MonitorSocket &sin,
 		const Dot11Ref &ref, const std::string &strtype, const Channel &ch);
-	static InjectionTestResult test_packet_injection(const MonitorSocket &sout, MonitorSocket &sin, Tins::PDU &pdu,
-		const std::function<bool(const frame_raw_t &)> &test_func, const std::string &name,
-		const std::string &msgfail, const Channel &ch, uint16_t tx_flags = radiotap::TX_DEFAULT);
+	static InjectionTestResult test_packet_injection(const MonitorSocket &sout, MonitorSocket &sin,
+		const frame_raw_t &frame, const std::function<bool(const frame_raw_t &)> &test_func,
+		const std::string &name, const std::string &msgfail, const Channel &ch,
+		uint16_t tx_flags = radiotap::TX_DEFAULT);
 	static InjectionTestResult test_injection_fields(
 		MonitorSocket &sout, MonitorSocket &sin, const Dot11Ref &ref, const std::string &strtype, const Channel &ch);
 	static InjectionTestResult test_injection_order(MonitorSocket &sout, MonitorSocket &sin, const Dot11Ref &ref,

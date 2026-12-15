@@ -7,19 +7,15 @@
 #include <pcap/pcap.h>
 #include <string>
 #include <vector>
-
 #include "config/RunStatus.h"
 #include "net_parser/radiotap_defs.h"
 #include "system/wifi_channel.h"
-
 namespace wpa3_tester {
-
 class MonitorSocket {
 public:
 	MonitorSocket(const std::string &iface, const std::optional<std::string> &netns);
 	// remote capture: persistent SSH channel from open_capture_channel()
 	explicit MonitorSocket(ssh_channel rx_ch);
-
 	// remote TX injection: persistent SSH channel running remote_injector
 	struct tag_tx_t {};
 	explicit MonitorSocket(ssh_channel tx_ch, tag_tx_t);
@@ -28,19 +24,18 @@ public:
 	MonitorSocket(const MonitorSocket &) = delete;
 	MonitorSocket &operator=(const MonitorSocket &) = delete;
 	MonitorSocket &operator=(MonitorSocket &&) = delete;
-
 	struct RecvResult {
 		std::vector<uint8_t> raw;
 		explicit operator bool() const { return !raw.empty(); }
 	};
-
-	static frame_raw_t build_inject_frame(const frame_raw_t &frame_raw, const Channel &ch);
-	void send(const frame_raw_t &raw, const Channel &ch) const;
+	static frame_raw_t build_inject_frame(const frame_raw_t &frame_raw, const Channel &ch,
+		uint16_t tx_flags = radiotap::TX_DEFAULT);
+	void send(const frame_raw_t &raw, const Channel &ch,
+		uint16_t tx_flags = radiotap::TX_DEFAULT) const;
 	static RecvResult parse_frame(const frame_raw_t &frame);
 	RecvResult recv();
 	void recv_loop(std::chrono::steady_clock::time_point deadline, const std::function<bool(RecvResult)> &on_frame);
 	[[nodiscard]] pcap_t *get_pcap_handle() const { return handle_; }
-
 	void set_filter(const std::string &bpf) const;
 	uint32_t log_drops(const char *tag) const;
 private:
@@ -52,7 +47,6 @@ private:
 	std::vector<uint8_t> rx_buf_;
 	std::size_t rx_head_ = 0; // read offset into rx_buf_ - no per-packet erase
 	bool pcap_hdr_done_ = false;
-
 	void fill_rx_buf();
 	RecvResult parse_remote_recv();
 	mutable uint32_t last_drops_ = 0;

@@ -81,6 +81,16 @@ inline uint8_t get_operating_class(const Channel &ch) {
 	if(n >= CH_5_MIN_3 && n <= 169)        return 124;
 	return n > CH_2_4_MAX ? 115 : 81;
 }
+// Supported Rates element values - IEEE 802.11-2024, Section 9.4.2.3
+// Format: (rate_in_500kbps_units) | (0x80 if BSS basic rate)
+constexpr uint8_t RATE_1_5_MBPS      = 0x03; // 1.5 Mbps
+constexpr uint8_t RATE_9_MBPS        = 0x12; // 9 Mbps
+constexpr uint8_t RATE_11_MBPS_BASIC = 0x96; // 11 Mbps, BSS basic rate
+constexpr uint8_t RATE_12_MBPS       = 0x18; // 12 Mbps
+// Minimal Supported Rates set accepted by hostapd in Probe Request frames
+constexpr std::array PROBE_REQ_RATES = {
+	RATE_1_5_MBPS, RATE_9_MBPS, RATE_11_MBPS_BASIC, RATE_12_MBPS
+};
 // Secondary Channel Offset field values - IEEE 802.11-2024, Section 9.4.2.57, Table 9-158
 // bits 0-1 of HT Operation IE byte[1]
 constexpr uint8_t HT_SEC_CHAN_MASK = 0x03;

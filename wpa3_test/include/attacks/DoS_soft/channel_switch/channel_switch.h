@@ -9,7 +9,7 @@ constexpr int CHANNEL_SWITCH_MAX = 3;
 frame_raw_t get_CSA_beacon(const MacAddr &ap_mac, const Channel &ap_channel, const Channel &new_channel,
 	int switch_count = 3, const frame_raw_t *src_raw = nullptr);
 std::vector<frame_raw_t> get_CSA_frames(const MacAddr &ap_mac, const Channel &ap_channel,
-	const Channel &new_channel, const std::unique_ptr<Tins::Dot11Beacon> &beacon, const MacAddr &sta_mac,
+	const Channel &new_channel, const frame_raw_t *beacon_raw, const MacAddr &sta_mac,
 	bool add_deauth = false);
 void update_time_CSA_frames(std::vector<frame_raw_t> &frames,
 	uint64_t ap_tsf_base, std::chrono::steady_clock::time_point capture_time);

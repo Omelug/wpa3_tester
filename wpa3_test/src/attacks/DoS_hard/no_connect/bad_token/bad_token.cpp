@@ -1,7 +1,7 @@
 #include "attacks/DoS_hard/no_connect/bad_token/bad_token.h"
 #include <linux/if_packet.h>
 #include <sys/socket.h>
-#include "../../../../../include/net_parser/dot11/dot11_defs.h"
+#include "net_parser/dot11/dot11_defs.h"
 #include "attacks/DoS_hard/no_connect/no_connect_helpers.h"
 #include "attacks/components/setup_connections.h"
 #include "attacks/sae_helper.h"

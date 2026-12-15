@@ -138,12 +138,13 @@ RawSocket get_unblocking_socket(const string &iface) {
 	if(fd < 0) throw runtime_error(string("bl0ck: socket: ") + strerror(errno));
 	ifreq ifr{};
 	strncpy(ifr.ifr_name, iface.c_str(), IFNAMSIZ - 1);
-	ioctl(fd, SIOCGIFINDEX, &ifr);
+	if(ioctl(fd, SIOCGIFINDEX, &ifr) < 0) throw runtime_error(string("bl0ck: ioctl: ") + strerror(errno));
 	sockaddr_ll addr{};
 	addr.sll_family = AF_PACKET;
 	addr.sll_protocol = htons(ETH_P_ALL);
 	addr.sll_ifindex = ifr.ifr_ifindex;
-	bind(fd, reinterpret_cast<sockaddr *>(&addr), sizeof(addr));
+	if(bind(fd, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) < 0)
+		throw runtime_error(string("bl0ck: bind: ") + strerror(errno));
 	return { fd, addr };
 }
 void block(const MacAddr &sta_mac, const MacAddr &ap_mac, const string &iface, const int frame_in_batch,

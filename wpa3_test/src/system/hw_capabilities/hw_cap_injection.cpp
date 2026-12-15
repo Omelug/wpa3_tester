@@ -193,7 +193,7 @@ InjectionTestResult hw_capabilities::test_injection_order(const MonitorSocket &s
 		});
 		if(ranges::contains(tids, 2) && ranges::contains(tids, 6)) break;
 	}
-	string tid_str = join(tids, ",");
+	const string tid_str = join(tids, ",");
 	auto test_name = "injection_order_" + strtype;
 	if(!ranges::contains(tids, 2) || !ranges::contains(tids, 6)) {
 		return { test_name, NOCAPTURE, "tids=[" + tid_str + "]" };
@@ -209,7 +209,7 @@ InjectionTestResult hw_capabilities::test_injection_retrans(const MonitorSocket 
 		return dot11::make_data_frame(a1, a2, {}, it_seq::QOS, 0, true);
 	};
 	auto count = [&](const MacAddr &a1, const MacAddr &a2) -> int {
-		auto p = make_frame(a1, a2);
+		const auto p = make_frame(a1, a2);
 		// TX_ORDER only (no NOACK) - driver retransmits when ACK doesn't arrive
 		return static_cast<int>(inject_and_capture(sout, sin, p, ch, 0, 1, TX_ORDER).size());
 	};

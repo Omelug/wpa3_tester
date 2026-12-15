@@ -39,12 +39,12 @@ std::vector<uint8_t> make_data_frame(
 	const uint16_t seq_num, const uint8_t frag_num,
 	const bool to_ds, const bool from_ds, const bool more_frag,
 	const std::span<const uint8_t> payload) {
-	const uint8_t fc0 = make_fc0(TYPE_DATA, DATA);
-	const uint8_t fc1 = static_cast<uint8_t>(
+	constexpr uint8_t fc0 = make_fc0(TYPE_DATA, DATA);
+	const auto fc1 = static_cast<uint8_t>(
 		(to_ds    ? FC1_TO_DS    : 0) |
 		(from_ds  ? FC1_FROM_DS  : 0) |
 		(more_frag ? FC1_MORE_FRAG : 0));
-	const uint16_t seq_ctl = static_cast<uint16_t>((seq_num << SEQCTL_SEQ_SHIFT) | (frag_num & SEQCTL_FRAG_MASK));
+	const auto seq_ctl = static_cast<uint16_t>((seq_num << SEQCTL_SEQ_SHIFT) | (frag_num & SEQCTL_FRAG_MASK));
 	auto f = build_data_hdr(fc0, fc1, a1, a2, a3, seq_ctl);
 	f.insert(f.end(), payload.begin(), payload.end());
 	return f;
@@ -69,8 +69,8 @@ std::vector<uint8_t> make_qos_data_frame(
 std::vector<uint8_t> make_probe_request(
 	const MacAddr &dst, const MacAddr &src, const uint16_t seq_num,
 	const std::span<const uint8_t> ssid, const std::span<const uint8_t> rates) {
-	const uint8_t fc0 = make_fc0(TYPE_MGMT, MGMT_PROBE_REQ);
-	const uint16_t seq_ctl = static_cast<uint16_t>(seq_num << SEQCTL_SEQ_SHIFT);
+	constexpr uint8_t fc0 = make_fc0(TYPE_MGMT, MGMT_PROBE_REQ);
+	const auto seq_ctl = static_cast<uint16_t>(seq_num << SEQCTL_SEQ_SHIFT);
 	auto f = build_data_hdr(fc0, 0, dst, src, dst, seq_ctl);
 	push_ie(f, IE_SSID, ssid);
 	if(!rates.empty()) push_ie(f, IE_RATES, rates);

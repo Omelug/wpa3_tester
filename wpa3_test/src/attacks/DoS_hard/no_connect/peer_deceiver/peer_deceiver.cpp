@@ -1,7 +1,7 @@
 #include "attacks/DoS_hard/no_connect/peer_deceiver/peer_deceiver.h"
 #include "attacks/DoS_hard/no_connect/no_connect_helpers.h"
 #include <tins/tins.h>
-#include "../../../../../include/net_parser/dot11/dot11_defs.h"
+#include "net_parser/dot11/dot11_defs.h"
 #include "attacks/components/setup_connections.h"
 #include "attacks/mc_mitm/wifi_util.h"
 #include "logger/log.h"

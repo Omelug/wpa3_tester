@@ -2,28 +2,51 @@
 #include <algorithm>
 #include <doctest.h>
 #include <vector>
-#include "../../../wpa3_test/include/net_parser/dot11/dot11_defs.h"
-#include "attacks/mc_mitm/mc_mitm.h"
+#include "net_parser/dot11/dot11_defs.h"
 #include "attacks/mc_mitm/wifi_util.h"
+#include "net_parser/mac_addr.h"
+#include "net_parser/radiotap_defs.h"
 #include "pcap_helper.h"
 using namespace std;
-using namespace Tins;
 using namespace wpa3_tester;
+static frame_raw_t make_raw_beacon(const MacAddr &bssid, uint8_t ds_channel) {
+	frame_raw_t raw(sizeof(dot11::MgmtHdr) + dot11::BEACON_FIXED, 0);
+	raw[0] = dot11::make_fc0(dot11::TYPE_MGMT, dot11::MGMT_BEACON);
+	ranges::copy(bssid.bytes, raw.begin() + offsetof(dot11::MgmtHdr, addr2));
+	ranges::copy(bssid.bytes, raw.begin() + offsetof(dot11::MgmtHdr, addr3));
+	// beacon interval = 100 at offset sizeof(MgmtHdr)+8 (after timestamp)
+	raw[sizeof(dot11::MgmtHdr) + 8] = 100;
+	dot11::push_ie(raw, dot11::IE_SSID, span<const uint8_t>(reinterpret_cast<const uint8_t *>("TestNet"), 7));
+	uint8_t ds = ds_channel;
+	dot11::push_ie(raw, dot11::IE_DS_PARAM_SET, span<const uint8_t>(&ds, 1));
+	// TIM IE: minimal (4 bytes)
+	const uint8_t tim_data[] = { 0, 1, 0, 0 };
+	dot11::push_ie(raw, dot11::IE_TIM, span<const uint8_t>(tim_data, 4));
+	return raw;
+}
 TEST_CASE("beacon_to_probe_resp") {
-	Dot11Beacon beacon;
-	beacon.addr2("aa:bb:cc:dd:ee:ff");
-	beacon.addr3("aa:bb:cc:dd:ee:ff");
-	beacon.interval(100);
-	beacon.ds_parameter_set(6);
-	beacon.ssid("TestNet");
+	const MacAddr bssid("aa:bb:cc:dd:ee:ff");
+	const frame_raw_t beacon = make_raw_beacon(bssid, 6);
 	Channel ch{ 11, WifiBand::BAND_2_4_or_5, nullopt };
-	Dot11ProbeResponse probe(beacon_to_probe_resp(beacon, ch));
-	CHECK_EQ(probe.addr2(), beacon.addr2());
-	CHECK_EQ(probe.addr3(), beacon.addr3());
-	CHECK_EQ(probe.interval(), beacon.interval());
-	CHECK_EQ(probe.ds_parameter_set(), 11);
-	CHECK_NE(probe.search_option(Dot11::SSID), nullptr);
-	CHECK_EQ(probe.search_option(Dot11::TIM), nullptr);
+	const frame_raw_t probe = beacon_to_probe_resp(beacon, ch);
+	REQUIRE_FALSE(probe.empty());
+	// FC subtype = ProbeResp
+	CHECK_EQ(probe[0], dot11::make_fc0(dot11::TYPE_MGMT, dot11::MGMT_PROBE_RESP));
+	// addr1 = broadcast (no radiotap prefix, so direct MgmtHdr offsets)
+	const MacAddr addr1_out(probe.data() + offsetof(dot11::MgmtHdr, addr1));
+	CHECK_EQ(addr1_out, MacAddr::broadcast());
+	const MacAddr addr2_out(probe.data() + offsetof(dot11::MgmtHdr, addr2));
+	CHECK_EQ(addr2_out, bssid);
+	// DS_SET channel patched to rogue channel
+	const uint8_t *ies = probe.data() + sizeof(dot11::MgmtHdr) + dot11::BEACON_FIXED;
+	const size_t ies_len = probe.size() - sizeof(dot11::MgmtHdr) - dot11::BEACON_FIXED;
+	const auto ds_data = dot11::find_ie(ies, ies_len, dot11::IE_DS_PARAM_SET);
+	REQUIRE_FALSE(ds_data.empty());
+	CHECK_EQ(ds_data[0], 11);
+	// TIM IE removed
+	CHECK(dot11::find_ie(ies, ies_len, dot11::IE_TIM).empty());
+	// SSID still present
+	CHECK_FALSE(dot11::find_ie(ies, ies_len, dot11::IE_SSID).empty());
 }
 // ------ get_addrs
 static constexpr auto PCAP_BEACON = "test_data/wifi_util/beacon.pcapng";
@@ -36,31 +59,26 @@ static constexpr auto PCAP_CTRL_ACTION_PROTECTED = "test_data/wifi_util/action_p
 static MacAddr ACTION_ADDR1 = "78:98:e8:55:3e:8d"; // receiver MAC (in raw bytes)
 static MacAddr ACTION_ADDR2 = "24:ec:99:bf:e0:cd"; // transmitter MAC (in raw bytes)
 TEST_SUITE("get_addrs") {
-	TEST_CASE("management frame: addr2 resolved via Dot11ManagementFrame") {
-		auto [rt, raw] = test_helpers::load_frame(PCAP_BEACON);
-		const auto [addr1, addr2] = get_addrs(rt, raw);
+	TEST_CASE("management frame: addr2 from raw MgmtHdr") {
+		auto raw = test_helpers::load_frame(PCAP_BEACON).second;
+		const auto [addr1, addr2] = get_addrs(raw);
 		CHECK_EQ(addr1, BEACON_ADDR1);
 		CHECK_EQ(addr2, BEACON_ADDR2);
 	}
-	TEST_CASE("data frame: addr2 resolved via Dot11Data") {
-		auto [rt, raw] = test_helpers::load_frame(PCAP_DATA_QOS);
-		const auto [addr1, addr2] = get_addrs(rt, raw);
+	TEST_CASE("data frame: addr2 from raw MgmtHdr") {
+		auto raw = test_helpers::load_frame(PCAP_DATA_QOS).second;
+		const auto [addr1, addr2] = get_addrs(raw);
 		CHECK_EQ(addr1, DATA_ADDR1);
 		CHECK_EQ(addr2, DATA_ADDR2);
 	}
-	TEST_CASE("control frame: addr2 resolved from raw bytes fallback") {
-		// RTS frame: libtins exposes no Dot11ManagementFrame/Dot11Data,
-		// so addr2 falls back to raw[rt_len + 10]
-		auto [rt, raw] = test_helpers::load_frame(PCAP_CTRL_ACTION_PROTECTED);
-		const auto addrs = get_addrs(rt, raw);
+	TEST_CASE("action protected frame: addr2 from raw MgmtHdr") {
+		auto raw = test_helpers::load_frame(PCAP_CTRL_ACTION_PROTECTED).second;
+		const auto addrs = get_addrs(raw);
 		CHECK_EQ(addrs.addr1, ACTION_ADDR1);
 		CHECK_EQ(addrs.addr2, ACTION_ADDR2);
 	}
-	TEST_CASE("non-Dot11 PDU returns zero addresses") {
-		// plain IP packet - no Dot11 layer at all
-		IP ip("1.2.3.4", "5.6.7.8");
-		const auto raw = ip.serialize();
-		const auto addrs = get_addrs(ip, raw);
+	TEST_CASE("empty raw returns zero addresses") {
+		const auto addrs = get_addrs({});
 		CHECK_EQ(addrs.addr1, MacAddr());
 		CHECK_EQ(addrs.addr2, MacAddr());
 	}
@@ -72,32 +90,32 @@ static constexpr auto PCAP_EAPOL_M3 = "test_data/wifi_util/eapol_m3.pcapng";
 static constexpr auto PCAP_EAPOL_M4 = "test_data/wifi_util/eapol_m4.pcapng";
 TEST_SUITE("get_eapol_msg_num") {
 	TEST_CASE("M1: key_ack=1 key_mic=0 install=0 secure=0") {
-		auto [rt, raw] = test_helpers::load_frame(PCAP_EAPOL_M1);
-		REQUIRE(is_eapol(rt));
+		auto raw = test_helpers::load_frame(PCAP_EAPOL_M1).second;
+		REQUIRE(is_eapol(raw));
 		CHECK_EQ(get_eapol_msg_num(raw), EapolMsg::Msg1);
 	}
 	TEST_CASE("M2: key_mic=1 key_ack=0 install=0 secure=0") {
-		auto [rt, raw] = test_helpers::load_frame(PCAP_EAPOL_M2);
-		REQUIRE(is_eapol(rt));
+		auto raw = test_helpers::load_frame(PCAP_EAPOL_M2).second;
+		REQUIRE(is_eapol(raw));
 		CHECK_EQ(get_eapol_msg_num(raw), EapolMsg::Msg2);
 	}
 	TEST_CASE("M3: key_mic=1 key_ack=1 install=1 secure=1") {
-		auto [rt, raw] = test_helpers::load_frame(PCAP_EAPOL_M3);
-		REQUIRE(is_eapol(rt));
+		auto raw = test_helpers::load_frame(PCAP_EAPOL_M3).second;
+		REQUIRE(is_eapol(raw));
 		CHECK_EQ(get_eapol_msg_num(raw), EapolMsg::Msg3);
 	}
 	TEST_CASE("M4: key_mic=1 key_ack=0 install=0 secure=1") {
-		auto [rt, raw] = test_helpers::load_frame(PCAP_EAPOL_M4);
-		REQUIRE(is_eapol(rt));
+		auto raw = test_helpers::load_frame(PCAP_EAPOL_M4).second;
+		REQUIRE(is_eapol(raw));
 		CHECK_EQ(get_eapol_msg_num(raw), EapolMsg::Msg4);
 	}
 	TEST_CASE("non-EAPOL frame returns Unknown") {
-		auto [rt, raw] = test_helpers::load_frame(PCAP_BEACON);
+		auto raw = test_helpers::load_frame(PCAP_BEACON).second;
 		CHECK_EQ(get_eapol_msg_num(raw), EapolMsg::Unknown);
 	}
 	TEST_CASE("bytes with no EAPOL ethertype returns Unknown") {
-		IP ip("1.2.3.4", "5.6.7.8");
-		CHECK_EQ(get_eapol_msg_num(ip.serialize()), EapolMsg::Unknown);
+		const frame_raw_t not_eapol(32, 0xAB);
+		CHECK_EQ(get_eapol_msg_num(not_eapol), EapolMsg::Unknown);
 	}
 }
 // -----------------

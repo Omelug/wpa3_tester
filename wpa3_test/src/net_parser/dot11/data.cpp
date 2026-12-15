@@ -1,8 +1,10 @@
 #include "net_parser/dot11/data.h"
+#include <array>
 #include <cstring>
 #include <span>
 #include "net_parser/dot11/common.h"
 #include "net_parser/dot11/ie.h"
+#include "net_parser/eap_defs.h"
 #include "net_parser/radiotap_defs.h"
 namespace wpa3_tester::dot11 {
 std::vector<uint8_t> make_null_data(const MacAddr &dst, const MacAddr &ap_mac, const bool more_data) {
@@ -75,5 +77,19 @@ std::vector<uint8_t> make_probe_request(
 	push_ie(f, IE_SSID, ssid);
 	if(!rates.empty()) push_ie(f, IE_RATES, rates);
 	return f;
+}
+std::vector<uint8_t> make_data_eapol(const MacAddr &ap, const MacAddr &sta,
+	const std::span<const uint8_t> eapol_payload) {
+	// LLC/SNAP: DSAP(AA) SSAP(AA) Control(03) | OUI(00:00:00) | EtherType(88:8E)
+	static constexpr std::array<uint8_t, eap::LLC_SNAP_SIZE> llc_snap = {{
+		eap::LLC_SNAP_DSAP, eap::LLC_SNAP_DSAP, eap::LLC_SNAP_CTRL,
+		0x00, 0x00, 0x00,
+		eap::ETHERTYPE_EAPOL_HI, eap::ETHERTYPE_EAPOL_LO,
+	}};
+	std::vector<uint8_t> payload;
+	payload.reserve(llc_snap.size() + eapol_payload.size());
+	payload.insert(payload.end(), llc_snap.begin(), llc_snap.end());
+	payload.insert(payload.end(), eapol_payload.begin(), eapol_payload.end());
+	return make_data_frame(ap, sta, ap, 0, 0, /*to_ds=*/true, /*from_ds=*/false, false, payload);
 }
 }

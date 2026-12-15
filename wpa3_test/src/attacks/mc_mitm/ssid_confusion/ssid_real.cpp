@@ -24,7 +24,7 @@ FrameProcess SsidConfusion::handle_eapol_real(
 	const MacAddr addr2, const PDU &pdu,
 	const frame_raw_t &raw) const {
 	// EAPOL AP -> STA on real channel
-	if(addr2 == ap.get(SK::mac) && is_eapol(pdu)) {
+	if(addr2 == ap.get(SK::mac) && is_eapol(raw)) {
 		if(client_state.get_state() < ClientState::Associated) return STOP;
 		//TODO check first M1as PMKSA cache hit -> force EAP restart
 		const auto msg = get_eapol_msg_num(raw);
@@ -96,7 +96,7 @@ void SsidConfusion::handle_rx_real_chan(const frame_raw_t &raw) {
 	if(rt.present() & RadioTap::CHANNEL &&
 		rt.channel_freq() != dot11::channel_to_freq(netconfig.real_channel))
 		return;
-	const auto [addr1, addr2] = get_addrs(rt, raw);
+	const auto [addr1, addr2] = get_addrs(raw);
 	if(addr2 == MacAddr() && dot11->type() != Dot11::CONTROL){
 		log(LogLevel::DEBUG, "Real channel: Unknown frame type");
 		return;

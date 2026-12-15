@@ -2,20 +2,19 @@
 #include <chrono>
 #include <map>
 #include <span>
-#include <tins/llc.h>
-#include <tins/rawpdu.h>
 #include "net_parser/dot11/dot11_defs.h"
+#include "net_parser/radiotap_defs.h"
 #include "attacks/components/sniffer_helper.h"
 #include "attacks/enterprise/eap_defs.h"
 #include "attacks/mc_mitm/MonitorSocket.h"
-#include "attacks/mc_mitm/wifi_util.h"
 #include "attacks/sae_helper.h"
 #include "logger/log.h"
+
 namespace wpa3_tester::eap_helper {
 using namespace std;
 using namespace chrono;
-using namespace Tins;
 using namespace wpa3_tester::eap;
+
 string extract_identity(span<const uint8_t> payload) {
 	// RFC 3748 Sec.5.1: Type-Data starts at EAP_HDR_SIZE+1 (after code+id+len+type)
 	constexpr size_t TYPE_DATA_OFF = EAP_HDR_SIZE + 1;
@@ -23,7 +22,7 @@ string extract_identity(span<const uint8_t> payload) {
 	const uint16_t eap_len = (static_cast<uint16_t>(payload[2]) << 8) | payload[3];
 	if(eap_len <= TYPE_DATA_OFF || eap_len > payload.size()) return "Empty";
 	return { reinterpret_cast<const char *>(payload.data() + TYPE_DATA_OFF),
-		static_cast<size_t>(eap_len - TYPE_DATA_OFF) };
+		(eap_len - TYPE_DATA_OFF) };
 }
 EAP_Info parse_eap_frame(span<const uint8_t> payload) {
 	// RFC 3748 Sec.4: Code(1) + ID(1) + Length(2) [+ Type(1) + Type-Data] for Req/Resp
@@ -202,17 +201,13 @@ bool eap_pwd_wait_for_success(EAP_Att &eap_att) {
 	return false;
 }
 bool do_auth(EAP_Att &eap_att) {
-	Dot11Authentication auth(tins_mac(eap_att.ap_mac), tins_mac(eap_att.att_mac));
-	auth.addr3(tins_mac(eap_att.ap_mac));
-	auth.auth_algorithm(dot11::AUTH_ALG_OPEN);
-	auth.auth_seq_number(dot11::AUTH_SEQ_REQ);
-	auth.status_code(dot11::STATUS_SUCCESS);
+	const auto auth_frame = dot11::make_auth(
+		eap_att.ap_mac, eap_att.att_mac, eap_att.ap_mac,
+		dot11::AUTH_ALG_OPEN, dot11::AUTH_SEQ_REQ, dot11::STATUS_SUCCESS);
 	const auto deadline = steady_clock::now() + eap_att.timeout;
 	while(steady_clock::now() < deadline) {
 		if(g_interrupted) throw interrupted_err("do_auth loop");
-		RadioTap rt{};
-		rt.inner_pdu(auth);
-		eap_att.sock.send(rt, eap_att.channel);
+		eap_att.sock.send(auth_frame, eap_att.channel);
 		optional<bool> result;
 		const auto start_time = steady_clock::now();
 		const auto r = components::poll_sniffer<bool>(
@@ -241,41 +236,28 @@ bool do_auth(EAP_Att &eap_att) {
 	return false;
 }
 bool do_assoc(EAP_Att &eap_att) {
-	Dot11AssocRequest assoc(tins_mac(eap_att.ap_mac), tins_mac(eap_att.att_mac));
-	assoc.addr3(tins_mac(eap_att.ap_mac));
-	assoc.capabilities().ess(true);
-	assoc.capabilities().short_preamble(true);
-	assoc.capabilities().sst(true);
-	assoc.listen_interval(10);
-	assoc.add_option({ Dot11::SSID,
-		static_cast<uint32_t>(eap_att.ssid.size()),
-		reinterpret_cast<const uint8_t *>(eap_att.ssid.data()) });
-	static const uint8_t rates[] = { 0x82, 0x84, 0x8b, 0x96, 0x24, 0x30, 0x48, 0x6c };
-	assoc.add_option({ Dot11::SUPPORTED_RATES, sizeof(rates), rates });
-	// RSN IE for WPA2 / 802.1X (AKM=1, pairwise=CCMP, group=CCMP)
-	static const auto rsn_bytes = [] {
-		RSNInformation rsn;
-		rsn.group_suite(RSNInformation::CCMP);
-		rsn.add_pairwise_cypher(RSNInformation::CCMP);
-		rsn.add_akm_cypher(RSNInformation::EAP);
-		return rsn.serialize();
-	}();
-	assoc.add_option({ Dot11::RSN, static_cast<uint32_t>(rsn_bytes.size()), rsn_bytes.data() });
+	static constexpr auto rsn_data = dot11::rsn_wpa2_8021x();
+	const auto assoc_frame = dot11::make_assoc_req(
+		eap_att.ap_mac, eap_att.att_mac, eap_att.ssid, rsn_data);
 	pcap_t *handle = eap_att.sock.get_pcap_handle();
 	const auto deadline = steady_clock::now() + eap_att.timeout;
 	while(steady_clock::now() < deadline) {
 		if(g_interrupted) throw interrupted_err("do_assoc loop");
-		eap_att.sock.send(assoc, eap_att.channel);
+		eap_att.sock.send(assoc_frame, eap_att.channel);
 		optional<bool> result;
 		const auto start_time = steady_clock::now();
 		const auto r =
 			components::poll_sniffer<bool>(handle, eap_att.timeout, [&](const frame_raw_t &p) -> optional<bool> {
-				auto [pdu, raw] = MonitorSocket::parse_frame(p);
-				if(!pdu) return nullopt;
-				const auto *resp = pdu->find_pdu<Dot11AssocResponse>();
-				if(!resp || resp->addr1() != tins_mac(eap_att.att_mac)) return nullopt;
-				if(resp->status_code() != dot11::STATUS_SUCCESS) {
-					log(LogLevel::WARNING, "Assoc rejected, status={}", static_cast<int>(resp->status_code()));
+				const uint16_t rt_len = radiotap::get_rt_len(p);
+				if(p.size() < rt_len + sizeof(dot11::MgmtHdr) + dot11::ASSOC_RESP_FIXED) return nullopt;
+				const auto *hdr = reinterpret_cast<const dot11::MgmtHdr *>(p.data() + rt_len);
+				if(hdr->subtype() != dot11::MGMT_ASSOC_RESP) return nullopt;
+				if(hdr->addr1 != eap_att.att_mac) return nullopt;
+				// Status at MgmtHdr + CapInfo(2)
+				const uint16_t status_le = *reinterpret_cast<const uint16_t *>(
+					p.data() + rt_len + sizeof(dot11::MgmtHdr) + sizeof(dot11::CapInfo));
+				if(status_le != dot11::STATUS_SUCCESS) {
+					log(LogLevel::WARNING, "Assoc rejected, status={}", static_cast<int>(status_le));
 					result = false;
 					return true;
 				}
@@ -292,19 +274,8 @@ bool do_assoc(EAP_Att &eap_att) {
 	return false;
 }
 void send_eapol(const EAP_Att &eap_att, const frame_raw_t &eapol) {
-	// SNAP OUI(3) + EtherType(2)
-	vector<uint8_t> snap_eapol = { 0x00, 0x00, 0x00, ETHERTYPE_EAPOL_HI, ETHERTYPE_EAPOL_LO };
-	snap_eapol.insert(snap_eapol.end(), eapol.begin(), eapol.end());
-	LLC llc(0xAA, 0xAA);
-	llc.inner_pdu(RawPDU(snap_eapol));
-	llc.type(LLC::UNNUMBERED);
-	llc.modifier_function(LLC::UI);
-	Dot11Data dot11(tins_mac(eap_att.ap_mac), tins_mac(eap_att.att_mac));
-	dot11.addr3(tins_mac(eap_att.ap_mac));
-	dot11.to_ds(1);
-	dot11.from_ds(0);
-	dot11.inner_pdu(llc);
-	eap_att.sock.send(dot11, eap_att.channel);
+	const auto frame = dot11::make_data_eapol(eap_att.ap_mac, eap_att.att_mac, eapol);
+	eap_att.sock.send(frame, eap_att.channel);
 }
 vector<uint8_t> extract_eapol(const frame_raw_t &p, const MacAddr &our_mac) {
 	const uint16_t rt_len = radiotap::get_rt_len(p);

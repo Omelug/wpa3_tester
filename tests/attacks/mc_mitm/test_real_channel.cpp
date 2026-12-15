@@ -1,7 +1,7 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest.h>
 #include <tins/tins.h>
-#include "../../../wpa3_test/include/net_parser/dot11/dot11_defs.h"
+#include "net_parser/dot11/dot11_defs.h"
 #include "attacks/mc_mitm/mc_mitm.h"
 #include "attacks/mc_mitm/wifi_util.h"
 #include "config/Actor_Config/Actor_Config_internal.h"
@@ -15,7 +15,7 @@ namespace {
 // real channel EAPOL: addr1=STA(dst), addr2=AP(src) - fixture sta=addr1, ap=addr2
 unique_ptr<McMitmTestable> make_real_eapol_fixture(const char *pcap_path, MacAddr &out_a1, MacAddr &out_a2) {
 	auto [rt, raw] = test_helpers::load_frame(pcap_path);
-	const auto addrs = get_addrs(rt, raw);
+	const auto addrs = get_addrs(raw);
 	out_a1 = addrs.addr1; // STA (destination)
 	out_a2 = addrs.addr2; // AP  (source)
 	auto rsta = ActorPtr(make_shared<Actor_Config_internal>());
@@ -110,7 +110,7 @@ TEST_SUITE("handle_eapol_real") {
 		auto m = make_real_eapol_fixture("test_data/wifi_util/eapol_m1.pcapng", addr1, addr2);
 		REQUIRE_NE(addr2, MacAddr());
 		auto [rt, raw] = test_helpers::load_frame("test_data/wifi_util/eapol_m1.pcapng");
-		REQUIRE(is_eapol(rt));
+		REQUIRE(is_eapol(raw));
 		CHECK_EQ(m->handle_eapol_real(addr1, addr2, rt, raw), STOP);
 		CHECK_EQ(m->rogue_send_count, 1); // M1 forwarded to rogue
 	}

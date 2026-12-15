@@ -6,10 +6,12 @@
 #include "attacks/DoS_hard/cookie_guzzler/cookie_guzzler.h"
 #include "observer/tshark_wrapper.h"
 #include "system/hw_capabilities.h"
+
 namespace wpa3_tester::test_sae_commit_monitor{
 using namespace std;
 using namespace filesystem;
 using namespace chrono;
+
 void speed_observation_start(RunStatus &rs){
 	const MacAddr rx_mac(rs.get_actor("receiver").get(SK::mac));
 	const MacAddr tx_mac(rs.get_actor("transceiver").get(SK::mac));

@@ -1,6 +1,5 @@
 #include "attacks/DoS_hard/cookie_guzzler/cookie_guzzler.h"
 #include <string>
-#include <tins/tins.h>
 #include <unistd.h>
 #include "attacks/DoS_hard/dos_helpers.h"
 #include "attacks/DoS_soft/bl0ck/bl0ck.h"
@@ -12,9 +11,10 @@
 #include "observer/tshark_wrapper.h"
 #include "system/firmware/ath9k_htc.h"
 #include "system/hw_capabilities.h"
+
 using namespace std;
-using namespace Tins;
 using namespace chrono;
+
 namespace wpa3_tester::cookie_guzzler {
 void run_attack(RunStatus &rs) {
 	const ActorPtr ap = rs.get_actor("ap");

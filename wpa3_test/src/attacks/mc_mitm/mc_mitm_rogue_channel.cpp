@@ -21,11 +21,11 @@ FrameProcess McMitm::handle_probe(const MacAddr addr2, const PDU *pdu, const Dot
 		if(!directed && !wildcard) return STOP;
 		if(addr2 == client_state.get_mac() && client_state.get_state() == ClientState::Sent_to_rogue)
 			client_state.update_state(ClientState::Finding);
-		probe_resp->addr1(tins_mac(addr2));
-		const unique_ptr<Dot11ProbeResponse> resp(probe_resp->clone());
-		resp->addr1(tins_mac(addr2));
-		if(hooks) hooks->on_probe_response(*resp->find_pdu<Dot11ProbeResponse>());
-		send_to_rogue(*resp);
+		frame_raw_t resp = probe_resp;
+		const uint16_t prt_len = radiotap::get_rt_len(resp);
+		if(resp.size() >= prt_len + offsetof(dot11::MgmtHdr, addr1) + 6)
+			ranges::copy(addr2.bytes, resp.begin() + static_cast<ptrdiff_t>(prt_len + offsetof(dot11::MgmtHdr, addr1)));
+		send_to_rogue(resp);
 		display_traffic(*pdu, "Rogue channel", " -- Replied");
 		return STOP;
 	}
@@ -116,7 +116,7 @@ void McMitm::handle_rx_rogue_chan(const frame_raw_t &raw) {
 	if(rt.present() & RadioTap::CHANNEL &&
 		rt.channel_freq() != dot11::channel_to_freq(netconfig.rogue_channel))
 		return;
-	auto [addr1, addr2] = get_addrs(rt, raw);
+	auto [addr1, addr2] = get_addrs(raw);
 	if(addr2 == MacAddr() && dot11->type() != Dot11::CONTROL) {
 		log(LogLevel::DEBUG, "Rogue_cannel: Unknown frame type");
 		return;

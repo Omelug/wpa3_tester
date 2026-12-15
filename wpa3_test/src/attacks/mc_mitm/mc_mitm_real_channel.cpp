@@ -36,7 +36,7 @@ FrameProcess McMitm::handle_auth_from_client_real(const MacAddr addr1, const Dot
 }
 FrameProcess McMitm::handle_eapol_real(const MacAddr addr1, const MacAddr addr2, PDU &pdu, const frame_raw_t &raw) const{
 	// EAPOL AP -> STA on real channel
-	if(addr1 == sta.get(SK::mac) && addr2 == ap.get(SK::mac) && is_eapol(pdu)){
+	if(addr1 == sta.get(SK::mac) && addr2 == ap.get(SK::mac) && is_eapol(raw)){
 		const auto eapol_msg = get_eapol_msg_num(raw);
 		if(eapol_msg == EapolMsg::Msg1 || eapol_msg == EapolMsg::Msg3) {
 			send_to_rogue(raw);
@@ -94,7 +94,7 @@ void McMitm::handle_rx_real_chan(const frame_raw_t &raw) {
 	if(rt.present() & RadioTap::CHANNEL &&
 		rt.channel_freq() != dot11::channel_to_freq(netconfig.real_channel))
 		return;
-	const auto [addr1, addr2] = get_addrs(rt, raw);
+	const auto [addr1, addr2] = get_addrs(raw);
 	if(addr2 == MacAddr() && dot11->type() != Dot11::CONTROL){
 		display_traffic(rt, "Real channel", "- CONTROL -- Ignore");
 		return;

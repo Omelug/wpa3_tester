@@ -21,64 +21,20 @@
 #include "system/netlink_guards.h"
 #include "system/netlink_helper.h"
 using namespace std;
-using namespace Tins;
 namespace wpa3_tester {
-string get_ssid(const Dot11Beacon &beacon) {
-	const auto opt = beacon.search_option(Dot11::SSID);
-	if(!opt) return "";
-	return { opt->data_ptr(), opt->data_ptr() + opt->data_size() };
+Dot11Addrs get_addrs(const frame_raw_t &raw) {
+	const uint16_t rt_len = radiotap::get_rt_len(raw);
+	constexpr size_t addr1_end = offsetof(dot11::MgmtHdr, addr1) + 6;
+	if(raw.size() < rt_len + addr1_end) return {};
+	const auto *hdr = reinterpret_cast<const dot11::MgmtHdr *>(raw.data() + rt_len);
+	const MacAddr addr1(hdr->addr1.bytes.data());
+	if(hdr->type() == dot11::TYPE_CTRL) return { addr1, MacAddr{} };
+	if(raw.size() < rt_len + sizeof(dot11::MgmtHdr)) return {};
+	return { addr1, MacAddr(hdr->addr2.bytes.data()) };
 }
-Dot11Addrs get_addrs(const PDU &pdu, const frame_raw_t &raw) {
-	const auto *dot11 = pdu.find_pdu<Dot11>();
-	if(!dot11) return {};
-	MacAddr addr1(dot11->addr1().to_string());
-	MacAddr addr2;
-	if(const auto *mgmt = pdu.find_pdu<Dot11ManagementFrame>()) {
-		addr2 =  MacAddr(mgmt->addr2().to_string());
-	} else if(const auto *data = pdu.find_pdu<Dot11Data>()) {
-		addr2 = MacAddr(data->addr2().to_string());
-	} else if(pdu.find_pdu<Dot11Control>()) {
-		return { addr1, MacAddr{} };
-	}
-	// fallback addresses from raw (libtins cant parse some encrypted frames)
-	if(addr2.is_zero()) {
-		const uint16_t rt_len = radiotap::get_rt_len(raw);
-		if(rt_len && raw.size() >= static_cast<size_t>(rt_len) + offsetof(dot11::MgmtHdr, addr3)) {
-			addr1 = MacAddr(raw.data() + rt_len + offsetof(dot11::MgmtHdr, addr1));
-			addr2 = MacAddr(raw.data() + rt_len + offsetof(dot11::MgmtHdr, addr2));
-		}
-	}
-	return { addr1, addr2 };
-}
-Dot11ProbeResponse beacon_to_probe_resp(const Dot11Beacon &beacon, const Channel &rogue_channel) {
-	auto resp = Dot11ProbeResponse();
-	resp.addr2(beacon.addr2());
-	resp.addr3(beacon.addr3());
-	resp.timestamp(0xAAAAAAAAAAAAAAAAULL);
-	resp.interval(beacon.interval());
-	resp.capabilities() = beacon.capabilities();
-	for(const auto &opt: beacon.options()) {
-		if(opt.option() == Dot11::TIM) continue; // remove, not in probe responses
-		if(opt.option() == Dot11::DS_SET) {
-			uint8_t ch = rogue_channel.ch_num;
-			resp.add_option({ Dot11::DS_SET, 1, &ch });
-			continue;
-		}
-		//FIXME in python is HT_OPERATION unchanged
-		if(opt.option() == Dot11::HT_OPERATION && opt.data_size() >= 1) {
-			vector ht_data(opt.data_ptr(), opt.data_ptr() + opt.data_size());
-			ht_data[0] = static_cast<uint8_t>(rogue_channel.ch_num);
-			resp.add_option({ Dot11::HT_OPERATION, ht_data.size(), ht_data.data() });
-			continue;
-		}
-		resp.add_option(opt);
-	}
-	return resp;
-}
-bool is_eapol(const PDU &pdu) {
-	const auto snap = pdu.find_pdu<SNAP>();
-	if(snap && snap->eth_type() == eap::ETHERTYPE_EAPOL) return true;
-	return pdu.find_pdu<EAPOL>() != nullptr;
+bool is_eapol(const frame_raw_t &raw) {
+	static constexpr uint8_t snap_eapol[] = { eap::ETHERTYPE_EAPOL_HI, eap::ETHERTYPE_EAPOL_LO };
+	return ranges::search(raw, snap_eapol).begin() != raw.end();
 }
 EapolMsg get_eapol_msg_num(const frame_raw_t &raw, const bool print) {
 	static constexpr uint8_t snap_eapol[] = { eap::ETHERTYPE_EAPOL_HI, eap::ETHERTYPE_EAPOL_LO };
@@ -114,20 +70,22 @@ EapolMsg get_eapol_msg_num(const frame_raw_t &raw, const bool print) {
 	if(key_mic && !key_ack && !install && secure) return EapolMsg::Msg4;
 	return EapolMsg::Unknown;
 }
-string eap_description(const PDU &pdu) {
+string eap_description(const frame_raw_t &raw) {
 	using namespace eap;
-	const auto *eapol = pdu.find_pdu<EAPOL>();
-	if(!eapol) return "EAPOL?";
-	const auto raw = const_cast<EAPOL *>(eapol)->serialize();
-	if(raw.size() < 2 || raw[1] != EAPOL_EAP) return "EAPOL type=" + std::to_string(raw[1]);
-	if(raw.size() <= EAP_CODE_OFF) return "EAP";
-	const auto code = static_cast<EapCode>(raw[EAP_CODE_OFF]);
+	static constexpr uint8_t snap[] = { ETHERTYPE_EAPOL_HI, ETHERTYPE_EAPOL_LO };
+	const auto it = ranges::search(raw, snap).begin();
+	if(it == raw.end()) return "EAPOL?";
+	const size_t off = static_cast<size_t>(it - raw.begin()) + 2;
+	if(off + 2 > raw.size()) return "EAPOL?";
+	if(raw[off + 1] != EAPOL_EAP) return "EAPOL type=" + to_string(raw[off + 1]);
+	if(off + EAP_CODE_OFF >= raw.size()) return "EAP";
+	const auto code = static_cast<EapCode>(raw[off + EAP_CODE_OFF]);
 	if(code == CODE_SUCCESS || code == CODE_FAILURE) return "EAP " + string(to_string(code));
 	if(code == CODE_REQUEST || code == CODE_RESPONSE) {
-		if(raw.size() <= EAP_TYPE_OFF) return "EAP " + string(to_string(code));
-		return "EAP " + string(to_string(code)) + " " + string(to_string(static_cast<EapType>(raw[EAP_TYPE_OFF])));
+		if(off + EAP_TYPE_OFF >= raw.size()) return "EAP " + string(to_string(code));
+		return "EAP " + string(to_string(code)) + " " + string(to_string(static_cast<EapType>(raw[off + EAP_TYPE_OFF])));
 	}
-	return "EAP code=" + std::to_string(raw[EAP_CODE_OFF]);
+	return "EAP code=" + to_string(raw[off + eap::EAP_CODE_OFF]);
 }
 vector<uint8_t> ensure_radiotap(const frame_raw_t &raw) {
 	if(raw.size() < radiotap::RT_HDR_SIZE) throw run_err("ensure_radiotap: frame too short ({} bytes)", raw.size());
@@ -141,46 +99,86 @@ vector<uint8_t> ensure_radiotap(const frame_raw_t &raw) {
 	result.insert(result.end(), raw.begin(), raw.end());
 	return result;
 }
-Dot11Beacon append_csa(const Dot11Beacon &beacon, const Channel &new_channel, const uint8_t count) {
-	Dot11Beacon copy = beacon;
-	copy.channel_switch({ 1, //type
-		new_channel.ch_num,
-		count });
-	return copy;
+frame_raw_t beacon_to_probe_resp(const frame_raw_t &beacon_raw, const Channel &rogue_channel) {
+	const uint16_t rt_len = radiotap::get_rt_len(beacon_raw);
+	const size_t fixed_start = rt_len + sizeof(dot11::MgmtHdr);
+	if(beacon_raw.size() < fixed_start + dot11::BEACON_FIXED) return {};
+	const size_t ie_start = fixed_start + dot11::BEACON_FIXED;
+
+	frame_raw_t resp;
+	resp.reserve(beacon_raw.size());
+	// MgmtHdr: copy from beacon, patch FC subtype to ProbeResp, addr1 = broadcast
+	resp.insert(resp.end(), beacon_raw.begin() + rt_len, beacon_raw.begin() + rt_len + sizeof(dot11::MgmtHdr));
+	resp[0] = dot11::make_fc0(dot11::TYPE_MGMT, dot11::MGMT_PROBE_RESP);
+	ranges::fill(span(resp.data() + offsetof(dot11::MgmtHdr, addr1), 6), uint8_t{0xFF});
+	// beacon fixed fields (timestamp + interval + caps): copy verbatim, set timestamp to placeholder
+	resp.insert(resp.end(), beacon_raw.begin() + fixed_start, beacon_raw.begin() + ie_start);
+	ranges::fill(span(resp.data() + sizeof(dot11::MgmtHdr), sizeof(dot11::Timestamp)), uint8_t{0xAA});
+	// IEs: skip TIM, patch DS_SET and HT_OPERATION channel
+	const uint8_t *ies = beacon_raw.data() + ie_start;
+	const size_t ies_len = beacon_raw.size() - ie_start;
+	for(size_t i = 0; i + dot11::IE_HDR_SIZE <= ies_len;) {
+		const uint8_t tag = ies[i], len = ies[i + 1];
+		if(i + dot11::IE_HDR_SIZE + len > ies_len) break;
+		if(tag == dot11::IE_TIM) { i += dot11::IE_HDR_SIZE + len; continue; }
+		if(tag == dot11::IE_DS_PARAM_SET) {
+			resp.push_back(tag); resp.push_back(1);
+			resp.push_back(rogue_channel.ch_num);
+			i += dot11::IE_HDR_SIZE + len; continue;
+		}
+		if(tag == dot11::IE_HT_OPERATION && len >= 1) {
+			resp.push_back(tag); resp.push_back(len);
+			resp.push_back(rogue_channel.ch_num);
+			resp.insert(resp.end(), ies + i + dot11::IE_HDR_SIZE + 1, ies + i + dot11::IE_HDR_SIZE + len);
+			i += dot11::IE_HDR_SIZE + len; continue;
+		}
+		resp.push_back(tag); resp.push_back(len);
+		resp.insert(resp.end(), ies + i + dot11::IE_HDR_SIZE, ies + i + dot11::IE_HDR_SIZE + len);
+		i += dot11::IE_HDR_SIZE + len;
+	}
+	return resp;
 }
 void start_ap(RunStatus &rs, const string &ap_iface, const ActorPtr &base_actor, const Channel &channel,
-	const Dot11Beacon &beacon, optional<MacAddr> mac, int interval, int dtim_period) {
-	// in order of priority: provided ssid, ssid from beacon, or default
-	const auto *ssid_ie = beacon.search_option(Dot11ManagementFrame::SSID);
-	if(!ssid_ie || ssid_ie->data_size() <= 0) throw run_err("invalid beacon for start ap");
-	auto ap_ssid = string(reinterpret_cast<const char *>(ssid_ie->data_ptr()), ssid_ie->data_size());
-	const optional<string> &netns = base_actor[SK::netns];
-	// split beacon into head (before TIM) and tail (after TIM)
-	const auto bssid = mac.has_value() ? tins_mac(*mac) : beacon.addr2();
-	Dot11Beacon head(beacon.addr1(), bssid);
-	head.addr3(bssid);
-	head.interval(beacon.interval());
-	head.capabilities() = beacon.capabilities();
-	vector<uint8_t> tail_bytes;
-	bool past_tim = false;
-	for(const auto &opt: beacon.options()) {
-		if(opt.option() == Dot11ManagementFrame::TIM) {
-			past_tim = true;
-			continue;
-		}
-		if(!past_tim) {
-			head.add_option(opt);
-		} else {
-			// Serialize tail IEs manually
-			tail_bytes.push_back(opt.option());
-			tail_bytes.push_back(static_cast<uint8_t>(opt.data_size()));
-			tail_bytes.insert(tail_bytes.end(), opt.data_ptr(), opt.data_ptr() + opt.data_size());
-		}
+	const frame_raw_t &beacon_raw, optional<MacAddr> mac, int interval, int dtim_period) {
+	const uint16_t rt_len = radiotap::get_rt_len(beacon_raw);
+	const size_t fixed_start = rt_len + sizeof(dot11::MgmtHdr);
+	if(beacon_raw.size() < fixed_start + dot11::BEACON_FIXED)
+		throw run_err("start_ap: beacon too short");
+	const size_t ie_start = fixed_start + dot11::BEACON_FIXED;
+	const uint8_t *ies = beacon_raw.data() + ie_start;
+	const size_t ies_len = beacon_raw.size() - ie_start;
+	// extract SSID
+	string ap_ssid;
+	for(size_t i = 0; i + dot11::IE_HDR_SIZE <= ies_len;) {
+		const uint8_t tag = ies[i], len = ies[i + 1];
+		if(i + dot11::IE_HDR_SIZE + len > ies_len) break;
+		if(tag == dot11::IE_SSID) { ap_ssid = string(reinterpret_cast<const char *>(ies + i + dot11::IE_HDR_SIZE), len); break; }
+		i += dot11::IE_HDR_SIZE + len;
 	}
-	// Serialize head to hex
-	const auto head_bytes = head.serialize();
-	ostringstream head_hex;
-	for(const auto b: head_bytes) head_hex << hex << setw(2) << setfill('0') << static_cast<int>(b);
+	if(ap_ssid.empty()) throw run_err("invalid beacon for start ap");
+	const optional<string> &netns = base_actor[SK::netns];
+	// build head: 802.11 frame from start up to (not incl.) TIM IE
+	frame_raw_t head_bytes(beacon_raw.begin() + rt_len, beacon_raw.begin() + ie_start);
+	if(mac.has_value()) {
+		ranges::copy(mac->bytes, head_bytes.begin() + offsetof(dot11::MgmtHdr, addr2));
+		ranges::copy(mac->bytes, head_bytes.begin() + offsetof(dot11::MgmtHdr, addr3));
+	}
+	frame_raw_t tail_bytes;
+	bool past_tim = false;
+	for(size_t i = 0; i + dot11::IE_HDR_SIZE <= ies_len;) {
+		const uint8_t tag = ies[i], len = ies[i + 1];
+		if(i + dot11::IE_HDR_SIZE + len > ies_len) break;
+		if(tag == dot11::IE_TIM) { past_tim = true; i += dot11::IE_HDR_SIZE + len; continue; }
+		auto &dst = past_tim ? tail_bytes : head_bytes;
+		dst.push_back(tag); dst.push_back(len);
+		dst.insert(dst.end(), ies + i + dot11::IE_HDR_SIZE, ies + i + dot11::IE_HDR_SIZE + len);
+		i += dot11::IE_HDR_SIZE + len;
+	}
+	auto to_hex = [](const frame_raw_t &b) {
+		ostringstream ss;
+		for(const uint8_t x : b) ss << hex << setw(2) << setfill('0') << static_cast<int>(x);
+		return ss.str();
+	};
 	//TODO some drivers drop kernel if  const optional<string>& ssid = nullopt, up during subiface cchange to __ap ?  - maybe only ath_htc/mt7 ?
 	//(weird af but I will not debug it if I need restart notebook fortail_bytes run)
 	netlink_helper::NetlinkRegistry::get_fd(netns);
@@ -209,12 +207,10 @@ void start_ap(RunStatus &rs, const string &ap_iface, const ActorPtr &base_actor,
 		to_string(interval),
 		to_string(dtim_period),
 		"head",
-		head_hex.str() };
+		to_hex(head_bytes) };
 	if(!tail_bytes.empty()) {
-		ostringstream tail_hex;
-		for(const auto b: tail_bytes) tail_hex << hex << setw(2) << setfill('0') << static_cast<int>(b);
 		cmd.emplace_back("tail");
-		cmd.push_back(tail_hex.str());
+		cmd.push_back(to_hex(tail_bytes));
 	}
 	if(netns.has_value()) cmd.insert(cmd.begin(), { "ip", "netns", "exec", *netns });
 	interruptible_sleep(chrono::milliseconds(200)); // firmware need some time to up ? //TODO hardcoded
@@ -265,7 +261,7 @@ void stop_ap(const string &iface, const optional<string> &netns) {
 	hw_capabilities::run_cmd({ "iw", "dev", iface, "del" }, netns, RunPrint::PRINT);
 }
 bool setup_ack_iface(RunStatus &rs, const ActorPtr &actor, const MacAddr &mac, const Channel &channel,
-	const bool prefer_active, const string &ap_iface, const Dot11Beacon &beacon) {
+	const bool prefer_active, const string &ap_iface, const frame_raw_t &beacon_raw) {
 	if(prefer_active) {
 		if(const auto needs_active = TwoIfaceActive::find_cache_needs_active(actor)) {
 			if(*needs_active)
@@ -285,8 +281,8 @@ bool setup_ack_iface(RunStatus &rs, const ActorPtr &actor, const MacAddr &mac, c
 	//TODO popsat v pdf
 	// strip RSN IE so this ack-only VIF runs as open AP - prevents mac80211 from applying
 	// dot11RSNAConfigSATimeout (30s deauth) when no PTK is ever installed via this VIF
-	Dot11Beacon open_beacon = beacon;
-	open_beacon.remove_option(Dot11ManagementFrame::RSN);
+	frame_raw_t open_beacon = beacon_raw;
+	remove_ie(open_beacon, dot11::IE_RSN);
 	start_ap(rs, ap_iface, actor, channel, open_beacon, mac);
 	return false;
 }
@@ -316,6 +312,19 @@ static std::span<uint8_t> find_ie_data(frame_raw_t &raw, const dot11::IE tag) {
 		i += dot11::IE_HDR_SIZE + ie_len;
 	}
 	return {};
+}
+void remove_ie(frame_raw_t &raw, const dot11::IE tag) {
+	const size_t ie_start = mgmt_ie_start(raw);
+	for(size_t i = ie_start; i + 1 < raw.size();) {
+		const uint8_t ie_len = raw[i + 1];
+		if(i + dot11::IE_HDR_SIZE + ie_len > raw.size()) break;
+		if(raw[i] == static_cast<uint8_t>(tag)) {
+			raw.erase(raw.begin() + static_cast<ptrdiff_t>(i),
+				raw.begin() + static_cast<ptrdiff_t>(i + dot11::IE_HDR_SIZE + ie_len));
+			return;
+		}
+		i += dot11::IE_HDR_SIZE + ie_len;
+	}
 }
 void patch_ht_operation_in_frame(frame_raw_t &raw, const uint8_t channel) {
 	const auto data = find_ie_data(raw, dot11::IE_HT_OPERATION);

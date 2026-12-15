@@ -1,5 +1,4 @@
 #include <nlohmann/json.hpp>
-#include <tins/hw_address.h>
 #include "attacks/enterprise/eap_defs.h"
 #include "attacks/enterprise/eap_helper.h"
 #include "attacks/mc_mitm/MonitorSocket.h"
@@ -12,7 +11,6 @@
 using namespace std;
 using namespace chrono;
 using namespace filesystem;
-using namespace Tins;
 using namespace wpa3_tester::eap;
 using namespace wpa3_tester::eap_helper;
 namespace wpa3_tester::reflection {

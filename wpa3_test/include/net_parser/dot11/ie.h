@@ -209,4 +209,31 @@ inline std::span<const uint8_t> find_ext_ie(const uint8_t *ies, const size_t len
 	return {};
 }
 
+// Convert a suite selector enum value to its 4-byte big-endian (OUI+type) representation.
+// IEEE 802.11-2024, Section 9.4.2.23.2 (Cipher Suite Selector format)
+constexpr std::array<uint8_t, 4> suite_bytes(const uint32_t v) {
+	return {{
+		static_cast<uint8_t>(v >> 24),
+		static_cast<uint8_t>(v >> 16),
+		static_cast<uint8_t>(v >> 8),
+		static_cast<uint8_t>(v),
+	}};
+}
+
+// RSN IE body for WPA2/802.1X (AKM=EAP, pairwise=CCMP-128, group=CCMP-128).
+// IEEE 802.11-2024, Section 9.4.2.23
+inline constexpr std::array<uint8_t, 20> rsn_wpa2_8021x() {
+	constexpr auto ccmp = suite_bytes(static_cast<uint32_t>(Cipher::CCMP));
+	constexpr auto eap  = suite_bytes(static_cast<uint32_t>(Akm::EAP));
+	return {{
+		0x01, 0x00,                           // Version = 1
+		ccmp[0], ccmp[1], ccmp[2], ccmp[3],   // Group Cipher: CCMP-128
+		0x01, 0x00,                           // Pairwise Count = 1
+		ccmp[0], ccmp[1], ccmp[2], ccmp[3],   // Pairwise: CCMP-128
+		0x01, 0x00,                           // AKM Count = 1
+		eap[0],  eap[1],  eap[2],  eap[3],    // AKM: 802.1X/EAP
+		0x00, 0x00,                           // RSN Capabilities = 0
+	}};
+}
+
 }

@@ -14,9 +14,11 @@
 #include "observer/resource_checker.h"
 #include "observer/station_counter.h"
 #include "system/firmware/ath9k_htc.h"
+
 using namespace std;
 using namespace Tins;
 using namespace chrono;
+
 namespace wpa3_tester::double_decker {
 static vector<MacAddr> build_pre_acm_pool(RunStatus &rs, const int pool_size, const bool use_connected_stas) {
 	vector<MacAddr> pool;
@@ -115,7 +117,7 @@ void run_attack(RunStatus &rs) {
 	auto sae_per_group = cookie_guzzler::get_commit_values_all_groups(rs, att_iface, ap_mac);
 	if(sae_per_group.empty()) throw run_err("No supported DH groups found");
 	vector<uint16_t> available_groups;
-	for(const auto &[gid, _] : sae_per_group) available_groups.push_back(gid);
+	for(const auto &gid: sae_per_group | views::keys) { available_groups.push_back(gid);}
 	ranges::sort(available_groups);
 	log(LogLevel::INFO, "Supported groups: {}", available_groups.size());
 	const sae_helper::SAEPair &base_params = sae_per_group.at(available_groups.front());

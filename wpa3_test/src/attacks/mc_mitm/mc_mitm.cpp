@@ -9,10 +9,13 @@
 #include "logger/log.h"
 #include "scan/active/scan_AP.h"
 #include "system/hw_capabilities.h"
+
 namespace wpa3_tester {
+
 using namespace std;
 using namespace chrono;
 using namespace Tins;
+
 McMitm::McMitm(ActorPtr rogue_sta, ActorPtr rogue_ap, const ActorPtr &sta, ActorPtr ap,
 	const optional<filesystem::path> &run_folder, const bool only_to_mitm):
 	rogue_sta(std::move(rogue_sta)),
@@ -35,16 +38,16 @@ void McMitm::setup_real_AP_RSN_frames(int beacon_timeout_sec) {
 	rogue_sta->set_channel(netconfig.real_channel);
 	// get real AP beacon
 	log(LogLevel::DEBUG, "Scanning beacon for {} seconds", beacon_timeout_sec);
-	const frame_raw_t beacon_raw = scan::RSN_scan(rogue_sta.get(SK::iface),
+	beacon_raw_ = scan::RSN_scan(rogue_sta.get(SK::iface),
 		beacon_timeout_sec,
 		ap.get(SK::permanent_mac),
 		std::nullopt,
 		rogue_sta[SK::netns]);
-	if(beacon_raw.empty())
+	if(beacon_raw_.empty())
 		throw run_err("No beacon received of network \"{}\".",
 			ap.get(SK::ssid));
 	{
-		Tins::RadioTap rt(beacon_raw.data(), beacon_raw.size());
+		Tins::RadioTap rt(beacon_raw_.data(), beacon_raw_.size());
 		auto *b = rt.find_pdu<Tins::Dot11Beacon>();
 		if(!b) throw run_err("RSN_scan: frame is not a beacon");
 		beacon = std::unique_ptr<Tins::Dot11Beacon>(b->clone());
@@ -56,7 +59,7 @@ void McMitm::setup_real_AP_RSN_frames(int beacon_timeout_sec) {
 	// get a probe response for fast replying
 	if(auto *ch_ie = beacon->search_option(Dot11ManagementFrame::DS_SET))
 		const_cast<uint8_t *>(ch_ie->data_ptr())[0] = netconfig.rogue_channel.ch_num;
-	probe_resp = make_unique<Dot11ProbeResponse>(beacon_to_probe_resp(*beacon, netconfig.rogue_channel));
+	probe_resp = beacon_to_probe_resp(beacon_raw_, netconfig.rogue_channel);
 	if(auto *tim_ie = beacon->search_option(Dot11ManagementFrame::TIM)) {
 		vector tim(tim_ie->data_ptr(), tim_ie->data_ptr() + tim_ie->data_size());
 		if(tim.size() >= 4)
@@ -80,7 +83,7 @@ void McMitm::run(RunStatus &rs, const int timeout_sec) {
 		rogue_ap->get_mon_iface(),
 		netconfig.rogue_channel.ch_num);
 	setup_ack_iface(rs, rogue_sta, client_state.get_mac(),
-		netconfig.real_channel, prefer_active, nic_client_ap, *beacon);
+		netconfig.real_channel, prefer_active, nic_client_ap, beacon_raw_);
 	const string bpf = "not (type ctl subtype ack) and"
 	" (ether host " + ap.get(SK::permanent_mac) + " or ether host " + sta.get(SK::permanent_mac) + " or"
 	" ether host " + rogue_sta.get(SK::permanent_mac) + " or ether host " + rogue_ap.get(SK::permanent_mac) + ")";
@@ -91,19 +94,14 @@ void McMitm::run(RunStatus &rs, const int timeout_sec) {
 	rogue_ap->set_iface_up();
 	rogue_ap->set_mac_address(ap.get(SK::mac));
 	// rogue AP  ACK  AP(rogue) -> back to client
-	start_ap(rs, rogue_ap->get_ap_iface(), rogue_ap, netconfig.rogue_channel, *beacon, ap.get(SK::mac));
+	start_ap(rs, rogue_ap->get_ap_iface(), rogue_ap, netconfig.rogue_channel, beacon_raw_, ap.get(SK::mac));
 	sock_rogue = make_unique<MonitorSocket>(rogue_ap.get(SK::iface), rogue_ap[SK::netns]);
 	sock_rogue->set_filter(bpf);
 	rs.start_observers(ObserverRunPolicy::SKIP);
 	auto next_beacon = steady_clock::now();
 	const auto start_time = steady_clock::now();
 	const uint64_t beacon_ts0 = beacon->timestamp();
-	{
-		Tins::RadioTap _rt;
-		_rt.inner_pdu(*beacon);
-		const frame_raw_t csa_raw = _rt.serialize();
-		csa_frames = CSA_attack::get_CSA_frames(ap.get(SK::mac), netconfig.real_channel, netconfig.rogue_channel, &csa_raw, sta.get(SK::mac));
-	}
+	csa_frames = CSA_attack::get_CSA_frames(ap.get(SK::mac), netconfig.real_channel, netconfig.rogue_channel, &beacon_raw_, sta.get(SK::mac));
 	csa_ap_tsf0 = beacon_ts0;
 	csa_capture_time = start_time;
 	while(!stop_mitm) {

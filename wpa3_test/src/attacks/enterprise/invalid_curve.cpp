@@ -20,7 +20,6 @@
 #include "system/wifi_channel.h"
 using namespace std;
 using namespace chrono;
-using namespace Tins;
 using namespace wpa3_tester::eap;
 using namespace wpa3_tester::eap_helper;
 namespace wpa3_tester::invalid_curve {

@@ -42,4 +42,8 @@ std::vector<uint8_t> make_probe_request(
 	const MacAddr &dst, const MacAddr &src, uint16_t seq_num,
 	std::span<const uint8_t> ssid = {},
 	std::span<const uint8_t> rates = {});
+// Build a Data frame (ToDS=1, no radiotap) with LLC/SNAP-encapsulated EAPOL payload (STA -> AP).
+// IEEE 802.11-2024 + IEEE 802.2 (LLC) + RFC 1042 (SNAP, EtherType=0x888E)
+std::vector<uint8_t> make_data_eapol(const MacAddr &ap, const MacAddr &sta,
+	std::span<const uint8_t> eapol_payload);
 }

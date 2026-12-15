@@ -1,12 +1,11 @@
 #include "attacks/DoS_hard/memory_omnivore/memory_omnivore.h"
-#include <tins/tins.h>
 #include <filesystem>
-#include <unordered_map>
 #include <unistd.h>
+#include <unordered_map>
 #include "attacks/DoS_hard/cookie_guzzler/capture_commit_values.h"
 #include "attacks/DoS_hard/dos_helpers.h"
-#include "attacks/mc_mitm/wifi_util.h"
 #include "attacks/DoS_soft/bl0ck/bl0ck.h"
+#include "attacks/mc_mitm/wifi_util.h"
 #include "config/RunStatus.h"
 #include "ex_program/external_actors/ExternalConn.h"
 #include "ex_program/hostapd/hostapd.h"
@@ -18,10 +17,11 @@
 #include "observer/station_counter.h"
 #include "system/firmware/ath9k_htc.h"
 #include "system/hw_capabilities.h"
+
 using namespace std;
 using namespace std::filesystem;
-using namespace Tins;
 using namespace chrono;
+
 namespace wpa3_tester::memory_omnivore {
 static vector<MacAddr> build_mac_pool(RunStatus &rs, const int pool_size, const bool use_connected_stas) {
 	vector<MacAddr> pool;

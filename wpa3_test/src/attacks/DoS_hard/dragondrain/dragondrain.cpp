@@ -6,11 +6,12 @@
 #include "observer/observers.h"
 #include "observer/resource_checker.h"
 #include "system/hw_capabilities.h"
+
 namespace wpa3_tester::dragondrain {
 using namespace std;
 using namespace filesystem;
-using namespace Tins;
 using namespace chrono;
+
 void start_dragondrain(RunStatus &rs, const string &actor_name, const string &iface, const string &target_mac,
 	const string &channel, const nlohmann::json &att_cfg) {
 	const int bitrate = att_cfg.at("bitrate");

@@ -1,6 +1,8 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <span>
+#include <string_view>
 #include <vector>
 #include "net_parser/dot11/common.h"
 // Management frame fixed-field types and sizes for IEEE 802.11-2024.
@@ -8,7 +10,10 @@ namespace wpa3_tester::dot11 {
 // Capability Information field bits (non-DMG STA) - IEEE 802.11-2024, Section 9.4.1.4, Figure 9-140
 // NOTE: incomplete, only values used in this project
 enum CapInfo : uint16_t {
-	CAP_APSD = uint16_t{1} << 11, // Automatic Power Save Delivery (B11)
+	CAP_ESS             = uint16_t{1} << 0,  // B0  - Extended Service Set (AP mode)
+	CAP_SHORT_PREAMBLE  = uint16_t{1} << 5,  // B5  - Short Preamble
+	CAP_SHORT_SLOT_TIME = uint16_t{1} << 10, // B10 - Short Slot Time (802.11g)
+	CAP_APSD            = uint16_t{1} << 11, // B11 - Automatic Power Save Delivery
 };
 // QoS Info field, non-AP STA format - IEEE 802.11-2024, Section 9.4.1.17, Figure 9-156
 // NOTE: incomplete, only values used in this project
@@ -36,4 +41,13 @@ static_assert(offsetof(HtOperationData, info1) == 1);
 // Build a raw 802.11 Deauthentication frame (no radiotap).
 // IEEE 802.11-2024, Section 9.3.3.13
 std::vector<uint8_t> make_deauth(const MacAddr &dst, const MacAddr &src, const MacAddr &bssid);
+// Build a raw 802.11 Authentication frame (no radiotap).
+// IEEE 802.11-2024, Section 9.3.3.12
+std::vector<uint8_t> make_auth(const MacAddr &dst, const MacAddr &src, const MacAddr &bssid,
+	AuthAlg alg, AuthSeq seq, Status status = STATUS_SUCCESS);
+// Build a raw 802.11 Association Request frame (no radiotap).
+// Includes standard 802.11b/g Supported Rates IE; pass empty rsn_ie to omit RSN.
+// IEEE 802.11-2024, Section 9.3.3.6
+std::vector<uint8_t> make_assoc_req(const MacAddr &dst, const MacAddr &src,
+	std::string_view ssid, std::span<const uint8_t> rsn_ie = {});
 }

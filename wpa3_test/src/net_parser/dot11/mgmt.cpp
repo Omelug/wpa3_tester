@@ -36,6 +36,22 @@ std::vector<uint8_t> make_auth(const MacAddr &dst, const MacAddr &src, const Mac
 	return f;
 }
 
+std::vector<uint8_t> make_assoc_resp(const MacAddr &dst, const MacAddr &src, const MacAddr &bssid,
+	const CapInfo caps, const Status status, const AID aid) {
+	MgmtHdr hdr{};
+	hdr.fc = {make_fc0(TYPE_MGMT, MGMT_ASSOC_RESP), 0};
+	hdr.addr1 = dst;
+	hdr.addr2 = src;
+	hdr.addr3 = bssid;
+	std::vector<uint8_t> f(sizeof(hdr) + ASSOC_RESP_FIXED);
+	memcpy(f.data(), &hdr, sizeof(hdr));
+	uint8_t *p = f.data() + sizeof(hdr);
+	p[0] = static_cast<uint8_t>(caps);   p[1] = static_cast<uint8_t>(caps >> 8);
+	p[2] = static_cast<uint8_t>(status); p[3] = static_cast<uint8_t>(status >> 8);
+	p[4] = static_cast<uint8_t>(aid);    p[5] = static_cast<uint8_t>(aid >> 8);
+	return f;
+}
+
 std::vector<uint8_t> make_assoc_req(const MacAddr &dst, const MacAddr &src,
 	const std::string_view ssid, const std::span<const uint8_t> rsn_ie) {
 	MgmtHdr hdr{};

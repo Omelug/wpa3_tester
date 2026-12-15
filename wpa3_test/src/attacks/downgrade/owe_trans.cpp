@@ -3,7 +3,6 @@
 #include <chrono>
 #include <thread>
 #include <nlohmann/json.hpp>
-#include <tins/tins.h>
 
 #include "interrupt.h"
 #include "attacks/components/setup_connections.h"
@@ -15,7 +14,6 @@
 namespace wpa3_tester::owe_trans{
 using namespace std;
 using namespace filesystem;
-using namespace Tins;
 using namespace chrono;
 using nlohmann::json;
 

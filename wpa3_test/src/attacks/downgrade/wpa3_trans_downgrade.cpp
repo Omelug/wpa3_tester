@@ -1,7 +1,6 @@
 #include "attacks/downgrade/wpa3_downgrade_filler.h"
 #include <chrono>
 #include <nlohmann/json.hpp>
-
 #include "attacks/components/setup_connections.h"
 #include "ex_program/hostapd/hostapd_helper.h"
 #include "interrupt.h"
@@ -13,7 +12,6 @@
 
 namespace wpa3_tester::wpa3_trans_downgrade{
 using namespace std;
-using namespace Tins;
 using namespace filesystem;
 using namespace chrono;
 using nlohmann::json;

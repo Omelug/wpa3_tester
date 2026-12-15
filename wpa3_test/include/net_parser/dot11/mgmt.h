@@ -45,6 +45,10 @@ std::vector<uint8_t> make_deauth(const MacAddr &dst, const MacAddr &src, const M
 // IEEE 802.11-2024, Section 9.3.3.12
 std::vector<uint8_t> make_auth(const MacAddr &dst, const MacAddr &src, const MacAddr &bssid,
 	AuthAlg alg, AuthSeq seq, Status status = STATUS_SUCCESS);
+// Build a raw 802.11 Association Response frame (no radiotap, no IEs).
+// IEEE 802.11-2024, Section 9.3.3.7
+std::vector<uint8_t> make_assoc_resp(const MacAddr &dst, const MacAddr &src, const MacAddr &bssid,
+	CapInfo caps, Status status, AID aid = 0);
 // Build a raw 802.11 Association Request frame (no radiotap).
 // Includes standard 802.11b/g Supported Rates IE; pass empty rsn_ie to omit RSN.
 // IEEE 802.11-2024, Section 9.3.3.6

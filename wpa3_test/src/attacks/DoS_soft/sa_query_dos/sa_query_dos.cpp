@@ -1,7 +1,6 @@
 #include "attacks/DoS_soft/sa_query_dos/sa_query_dos.h"
 #include <chrono>
 #include <filesystem>
-#include <tins/tins.h>
 #include "net_parser/dot11/dot11_defs.h"
 #include "attacks/components/setup_connections.h"
 #include "attacks/mc_mitm/MonitorSocket.h"
@@ -16,7 +15,6 @@
 namespace wpa3_tester::sa_query_dos {
 using namespace std;
 using namespace chrono;
-using namespace Tins;
 using namespace filesystem;
 frame_raw_t capture_assoc_frame(RunStatus &rs, const seconds timeout) {
 	const auto attacker = rs.get_actor("attacker");

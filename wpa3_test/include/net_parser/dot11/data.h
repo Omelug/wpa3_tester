@@ -20,6 +20,11 @@ static_assert(sizeof(Dot11QoSDataHdr) == 26);
 // Used to wake a power-saving STA by signalling MoreData.
 // IEEE 802.11-2024, Section 9.3.2.4 (Null Data frame format)
 std::vector<uint8_t> make_null_data(const MacAddr &dst, const MacAddr &ap_mac, bool more_data = true);
+// Build a Null Data frame (STA -> AP, ToDS=1, no radiotap).
+// Used to spoof the client's power-save state at the AP.
+// power_save=true sets FC1_PWR_MGMT, telling the AP the client is sleeping.
+// IEEE 802.11-2024, Section 9.3.2.4
+std::vector<uint8_t> make_null_data_to_ap(const MacAddr &ap, const MacAddr &sta, bool power_save);
 // Returns pointer into raw at rt_len offset if the frame is long enough, otherwise nullptr.
 const Dot11QoSDataHdr *parse_qos_data(const std::vector<uint8_t> &raw, uint16_t rt_len);
 // Build a 3-address Data frame (raw 802.11, no radiotap).

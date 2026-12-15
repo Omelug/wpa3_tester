@@ -9,7 +9,9 @@
 #include "logger/log_util.h"
 #include "net_parser/radiotap_defs.h"
 #include "visual/result_helper.h"
+
 using namespace std;
+
 namespace wpa3_tester::bad_token {
 void setup_attack(RunStatus &rs) {
 	components::setup_AP(rs, "ap");

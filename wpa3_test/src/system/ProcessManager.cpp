@@ -158,7 +158,10 @@ void ProcessManager::handle_chunk(
 		}
 	} // logger_mtx
 
-	if(should_notify) wait_cv.notify_all();
+	if(should_notify){
+		scoped_lock wait_lock(wait_mutex);
+		wait_cv.notify_all();
+	}
 }
 
 void ProcessManager::run_dummy(const string &process_name){
@@ -272,16 +275,19 @@ bool ProcessManager::wait_for(const string &actor_name, const string &pattern, c
 		}
 	}
 
-	unique_lock cv_lock(wait_mutex);
 	auto &logs = mp->logs;
 	bool pred_met = false;
 	const auto deadline = steady_clock::now() + timeout;
-	while(!pred_met && !g_interrupted){
-		const auto remaining = duration_cast<nanoseconds>(deadline - steady_clock::now());
-		if(remaining <= nanoseconds(0)) break;
-		pred_met = wait_cv.wait_for(cv_lock, min(remaining, nanoseconds(milliseconds(50))), [&logs, &mp]{ //FIXME hardcoded
-			return logs.wait.matched || mp->shutting_down.load();
-		});
+	{
+		unique_lock cv_lock(wait_mutex);
+		while(!pred_met && !g_interrupted){
+			const auto remaining = duration_cast<nanoseconds>(deadline - steady_clock::now());
+			if(remaining <= nanoseconds(0)) break;
+			// keep a short timeout so Ctrl+C (which only sets g_interrupted) is noticed
+			pred_met = wait_cv.wait_for(cv_lock, min(remaining, nanoseconds(milliseconds(50))), [&logs, &mp]{
+				return logs.wait.matched || mp->shutting_down.load();
+			});
+		}
 	}
 
 	scoped_lock data_lock(logger_mtx);
@@ -320,7 +326,10 @@ void ProcessManager::stop(const string &process_name) noexcept{
 		mp->logs.history_enabled = false;
 		mp->shutting_down = true;
 	}
-	wait_cv.notify_all();
+	{
+		scoped_lock wait_lock(wait_mutex);
+		wait_cv.notify_all();
+	}
 
 	reproc::stop_actions operations{};
 	operations.first = {reproc::stop::terminate, reproc::milliseconds(500)};

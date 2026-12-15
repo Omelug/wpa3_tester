@@ -5,10 +5,21 @@
 #include <unistd.h>
 #include "config/Actor_Config/Actor_Config_sim.h"
 #include "system/hw_capabilities.h"
+#include "system/netlink_helper.h"
 
 using namespace std;
 using namespace wpa3_tester;
 namespace fs = filesystem;
+
+struct HwsimTestActor : Actor_Config_sim {
+	using Actor_Config_sim::Actor_Config_sim;
+	HwsimTestActor() = default;
+	explicit HwsimTestActor(const Actor_config &o): Actor_Config_sim(o) {}
+	// setup_actor() calls cleanup() first, but its process/interface cleanup is covered
+	// by CleanupTests and is unnecessary on the fresh hwsim interface. Keep only the
+	// rfkill unblock, because a type change (e.g. monitor) can re-engage rfkill on hwsim.
+	void cleanup() const override { hw_capabilities::run_cmd({ "rfkill", "unblock", "wifi" }, nullopt, RunPrint::NO_PRINT); }
+};
 
 static string iw_info(const string &iface) {
 	FILE *p = popen(("iw dev " + iface + " info 2>&1").c_str(), "r");
@@ -47,6 +58,7 @@ static void load_hwsim() {
 struct HwsimFixture {
 	bool ok = false;
 	string iface;
+	string perm_mac;
 	ActorPtr base;
 
 	HwsimFixture() {
@@ -56,6 +68,7 @@ struct HwsimFixture {
 		const auto found = hw_capabilities::list_interfaces(InterfaceType::WifiVirtualHwsim, nullopt);
 		const auto &[name, radio, type] = found[0];
 		iface = name;
+		perm_mac = hw_capabilities::get_permanent_mac(iface, nullopt);
 
 		const auto a = make_shared<Actor_Config_sim>();
 		a->set(SK::mac, "02:bb:cc:dd:ee:01");
@@ -67,24 +80,24 @@ struct HwsimFixture {
 		reset();
 	}
 
-	~HwsimFixture() {
-		if(ok) reset();
-	}
-
 	[[nodiscard]] bool skip() const {
 		if(!ok) MESSAGE("Skipping: mac80211_hwsim not available on this kernel");
 		return !ok;
 	}
 
 	void reset() const {
-		hw_capabilities::run_cmd({ "ip", "link", "set", iface, "down" }, nullopt, RunPrint::NO_PRINT);
-		hw_capabilities::run_cmd({ "iw", "dev", iface, "set", "type", "managed" }, nullopt, RunPrint::NO_PRINT);
+		if(netlink_helper::query_wifi_iftype(iface, nullopt) != NL80211_IFTYPE_STATION) {
+			hw_capabilities::set_iface_down(iface, nullopt);
+			hw_capabilities::set_wifi_type(iface, NL80211_IFTYPE_STATION, nullopt);
+		}
+		if(hw_capabilities::get_mac_address(iface, nullopt).to_string() != perm_mac)
+			hw_capabilities::set_mac_address(iface, MacAddr(perm_mac), nullopt);
 	}
 
 	[[nodiscard]] ActorPtr make_actor(const string &name = "test") const {
-		const auto a = make_shared<Actor_Config_sim>(*base);
+		const auto a = make_shared<HwsimTestActor>(*base);
 		a->set(SK::actor_name, name);
-		a->set(SK::permanent_mac, hw_capabilities::get_permanent_mac(iface, nullopt));
+		a->set(SK::permanent_mac, perm_mac);
 		return ActorPtr(a);
 	}
 
@@ -116,7 +129,7 @@ TEST_CASE("setup_actor - only set options") {
 						BK::WPA3_SAE },
 		true);
 
-	ActorPtr actor_opt(make_shared<Actor_Config_sim>());
+	ActorPtr actor_opt(make_shared<HwsimTestActor>());
 	actor_opt->set(SK::actor_name, "actor_opt_test");
 	nlohmann::json config = { { "actors", { { "actor_opt_test", {} } } } };
 	actor_opt->setup_actor(config, actor_rule);
@@ -146,7 +159,7 @@ TEST_CASE("setup_actor - band set if actor_opt has it") {
 	actor_rule->set(SK::actor_name, "actor_name_test");
 	actor_rule->set({ BK::GHz2_4, BK::GHz5, BK::GHz6 }, true);
 
-	ActorPtr actor_opt(make_shared<Actor_Config_sim>());
+	ActorPtr actor_opt(make_shared<HwsimTestActor>());
 	actor_opt->set(SK::actor_name, "actor_opt_test");
 	actor_opt->set(BK::GHz2_4, true);
 	nlohmann::json config = { { "actors", { { "actor_opt_test", {} } } } };

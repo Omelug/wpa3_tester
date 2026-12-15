@@ -80,7 +80,7 @@ public:
 
 	//return  true if found
 	bool wait_for(const std::string &actor_name, const std::string &pattern,
-		std::chrono::seconds timeout = std::chrono::minutes(60), // 60 minutes (practically infinity) //TODO hardcoded
+		std::chrono::milliseconds timeout = std::chrono::minutes(60), // 60 minutes (practically infinity) //TODO hardcoded
 		bool throw_err = true, std::string *matched_line = nullptr);
 	void stop(const std::string &process_name) noexcept;
 	void before_stop(const std::string &process_name, const std::function<void()> &callback);

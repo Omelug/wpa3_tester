@@ -22,7 +22,10 @@ using namespace wpa3_tester;
 using namespace wpa3_tester::observer::tshark;
 
 namespace {
-bool tshark_available() { return system("tshark --version > /dev/null 2>&1") == 0; }
+bool tshark_available() {
+	static const bool available = system("tshark --version > /dev/null 2>&1") == 0;
+	return available;
+}
 
 ActorPtr make_actor(const string &mac) {
 	auto cfg = ActorPtr(make_shared<Actor_Config_sim>());

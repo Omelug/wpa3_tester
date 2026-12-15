@@ -244,7 +244,7 @@ void ProcessManager::run(const string &process_name, const vector<string> &cmd, 
 	if(logs.log.is_open()){ write_log_line(logs.log, line); }
 }
 
-bool ProcessManager::wait_for(const string &actor_name, const string &pattern, const seconds timeout,
+bool ProcessManager::wait_for(const string &actor_name, const string &pattern, const milliseconds timeout,
 							const bool throw_err, string *matched_line
 ){
 	log(LogLevel::DEBUG, "WAIT pattern: {}", pattern);
@@ -279,7 +279,7 @@ bool ProcessManager::wait_for(const string &actor_name, const string &pattern, c
 	while(!pred_met && !g_interrupted){
 		const auto remaining = duration_cast<nanoseconds>(deadline - steady_clock::now());
 		if(remaining <= nanoseconds(0)) break;
-		pred_met = wait_cv.wait_for(cv_lock, min(remaining, nanoseconds(milliseconds(50))), [&logs, &mp]{
+		pred_met = wait_cv.wait_for(cv_lock, min(remaining, nanoseconds(milliseconds(50))), [&logs, &mp]{ //FIXME hardcoded
 			return logs.wait.matched || mp->shutting_down.load();
 		});
 	}
@@ -297,8 +297,8 @@ bool ProcessManager::wait_for(const string &actor_name, const string &pattern, c
 	}
 	if(!pred_met){
 		if(throw_err)
-			throw timeout_err("Timeout waiting for pattern '{}' in process '{}' (timeout: {} seconds)", pattern,
-							actor_name, static_cast<int>(timeout.count()));
+			throw timeout_err("Timeout waiting for pattern '{}' in process '{}' (timeout: {} ms)", pattern,
+							actor_name, timeout.count());
 		return false;
 	}
 	if(matched_line) *matched_line = logs.wait.matched_line;

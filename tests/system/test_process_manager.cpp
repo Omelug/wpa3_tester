@@ -1,6 +1,8 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <chrono>
 #include <doctest.h>
+#include <fstream>
+#include <iterator>
 #include <thread>
 #include "interrupt.h"
 #include "logger/error_log.h"
@@ -12,6 +14,20 @@ using namespace filesystem;
 using namespace wpa3_tester;
 using namespace chrono_literals;
 
+namespace {
+bool wait_log_contains(const path &log_path, const string &needle, const chrono::milliseconds timeout = chrono::milliseconds(2000)) {
+	const auto deadline = chrono::steady_clock::now() + timeout;
+	while(chrono::steady_clock::now() < deadline) {
+		ifstream f(log_path);
+		const string content{ istreambuf_iterator<char>(f), istreambuf_iterator<char>{} };
+		if(content.find(needle) != string::npos) return true;
+		this_thread::sleep_for(10ms);
+	}
+	return false;
+}
+
+}
+
 TEST_CASE("ProcessManager run and stop simple process") {
 	{
 		ProcessManager pm;
@@ -21,9 +37,9 @@ TEST_CASE("ProcessManager run and stop simple process") {
 		pm.init_logging(test_dir);
 
 		pm.run("test_proc", cmd);
-		this_thread::sleep_for(500ms);
 		CHECK(pm.process_exists("test_proc"));
-		this_thread::sleep_for(500ms);
+		this_thread::sleep_for(50ms);
+		CHECK(pm.process_exists("test_proc"));
 
 		pm.stop("test_proc");
 		CHECK(!pm.process_exists("test_proc"));
@@ -53,7 +69,7 @@ TEST_CASE("ProcessManager - stop_all handles multiple processes") {
 	CHECK(pm.process_exists("test_proc2"));
 	CHECK(pm.process_exists("test_proc3"));
 
-	this_thread::sleep_for(chrono::milliseconds(500));
+	this_thread::sleep_for(chrono::milliseconds(50));
 	pm.stop_all();
 
 	CHECK_EQ(pm.processes_size(), 0);
@@ -90,7 +106,7 @@ TEST_CASE("ProcessManager - stop individual process") {
 
 	CHECK_EQ(pm.processes_size(), 2);
 
-	this_thread::sleep_for(100ms);
+	this_thread::sleep_for(20ms);
 	pm.stop("proc1");
 
 	CHECK_EQ(pm.processes_size(), 1);
@@ -127,12 +143,10 @@ TEST_CASE("ProcessManager - process logging") {
 	vector<string> echo_cmd = { "echo", "test output" };
 	pm.run("echo_test", echo_cmd);
 
-	this_thread::sleep_for(500ms);
-
 	const auto log_file = pm.log_base_dir / "echo_test.log";
-	CHECK(exists(log_file));
-
 	const auto combined_log = pm.log_base_dir / "combined.log";
+	CHECK(wait_log_contains(log_file, "test output"));
+	CHECK(exists(log_file));
 	CHECK(exists(combined_log));
 
 	pm.stop_all();
@@ -151,26 +165,26 @@ TEST_CASE("ProcessManager - wait_for with timeout") {
 		vector<string> echo_cmd = { "bash", "-c", "echo 'test pattern'; sleep 15" };
 		pm.run("echo_test", echo_cmd);
 		//pm.allow_history("echo_test");
-		this_thread::sleep_for(200ms);
+		CHECK(wait_log_contains(pm.log_base_dir / "echo_test.log", "test pattern"));
 
 		CHECK_NOTHROW(pm.wait_for("echo_test", "test pattern", 5s));
 		pm.stop("echo_test");
 	}
 
 	SUBCASE("Pattern found within timeout") {
-		vector<string> echo_cmd = { "bash", "-c", "sleep 2; echo 'test pattern'; " };
+		vector<string> echo_cmd = { "bash", "-c", "sleep 0.5; echo 'test pattern'; " };
 		pm.run("echo_test", echo_cmd);
-		this_thread::sleep_for(200ms);
+		this_thread::sleep_for(50ms);
 		CHECK_NOTHROW(pm.wait_for("echo_test", "test pattern", 5s));
 		pm.stop("echo_test");
 	}
 
 	SUBCASE("Pattern found - 2 processes") {
-		vector<string> echo_cmd = { "bash", "-c", "sleep 2; echo 'test1 pattern'; " };
+		vector<string> echo_cmd = { "bash", "-c", "sleep 0.5; echo 'test1 pattern'; " };
 		vector<string> echo_cmd2 = { "bash", "-c", "echo 'test2 pattern'; " };
 		pm.run("echo_test", echo_cmd);
 		pm.run("echo_test2", echo_cmd2);
-		this_thread::sleep_for(200ms);
+		this_thread::sleep_for(50ms);
 		CHECK_NOTHROW(pm.wait_for("echo_test", "test1 pattern", 5s));
 		CHECK_NOTHROW(pm.wait_for("echo_test2", "test2 pattern", 5s));
 		pm.stop("echo_test");
@@ -182,7 +196,7 @@ TEST_CASE("ProcessManager - wait_for with timeout") {
 
 		pm.allow_history("sleep_test");
 
-		CHECK_THROWS_AS(pm.wait_for("sleep_test", "never_appears", 2s), timeout_err);
+		CHECK_THROWS_AS(pm.wait_for("sleep_test", "never_appears", 500ms), timeout_err);
 		pm.stop("sleep_test");
 	}
 
@@ -220,7 +234,7 @@ TEST_CASE("ProcessManager - on_stop callback") {
 	bool callback_called = false;
 	pm.after_stop("test_proc", [&callback_called]() { callback_called = true; });
 
-	this_thread::sleep_for(100ms);
+	this_thread::sleep_for(20ms);
 	pm.stop("test_proc");
 
 	CHECK(callback_called);
@@ -273,7 +287,6 @@ TEST_CASE("ProcessManager - get_pid") {
 	}
 	SUBCASE("real process returns positive pid") {
 		pm.run("sleeper", { "sleep", "30" });
-		this_thread::sleep_for(100ms);
 		CHECK_GT(pm.get_pid("sleeper"), 0);
 		pm.stop("sleeper");
 	}
@@ -362,7 +375,7 @@ TEST_CASE("ProcessManager - drain thread natural exit path") {
 		this_thread::sleep_for(400ms);
 
 		ifstream f(pm.log_base_dir / "outputter.log");
-		const string content(istreambuf_iterator(f), istreambuf_iterator<char>{});
+		const string content(istreambuf_iterator<char>(f), istreambuf_iterator<char>{});
 		CHECK(content.contains("stdout_marker"));
 		CHECK(content.contains("stderr_marker"));
 

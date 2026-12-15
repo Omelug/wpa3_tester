@@ -66,6 +66,7 @@ target_link_libraries(wpa3_deps INTERFACE
         ${LIBSSH_LDFLAGS}
         OpenSSL::SSL OpenSSL::Crypto
         pugixml::pugixml
+        pcap_imported
 )
 
 if (NOT DEFINED WPA3_PROJECT_ROOT)

@@ -1,7 +1,7 @@
 #include "attacks/scanner/external_info.h"
 #include <map>
 #include <variant>
-#include "../../../include/net_parser/dot11/dot11_defs.h"
+#include "net_parser/dot11/dot11_defs.h"
 #include "attacks/components/sniffer_helper.h"
 #include "config/RunStatus.h"
 #include "logger/devices.h"

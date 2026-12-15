@@ -1,5 +1,5 @@
 #include "scan/active/scan_active.h"
-#include "../../../include/net_parser/dot11/dot11_defs.h"
+#include "net_parser/dot11/dot11_defs.h"
 #include "config/Actor_Config/actor_keys.h"
 #include "net_parser/channel_defs.h"
 using namespace std;

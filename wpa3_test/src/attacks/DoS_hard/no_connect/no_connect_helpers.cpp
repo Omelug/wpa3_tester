@@ -2,7 +2,7 @@
 #include <chrono>
 #include <memory>
 #include <vector>
-#include "../../../../include/net_parser/dot11/dot11_defs.h"
+#include "net_parser/dot11/dot11_defs.h"
 #include "attacks/DoS_soft/bl0ck/bl0ck.h"
 #include "attacks/components/setup_connections.h"
 #include "attacks/components/sniffer_helper.h"

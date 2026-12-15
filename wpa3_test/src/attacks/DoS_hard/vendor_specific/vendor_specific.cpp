@@ -8,7 +8,7 @@
 #include <tins/tins.h>
 #include <unistd.h>
 #include <vector>
-#include "../../../../include/net_parser/dot11/dot11_defs.h"
+#include "net_parser/dot11/dot11_defs.h"
 #include "attacks/DoS_hard/cookie_guzzler/cookie_guzzler.h"
 #include "attacks/DoS_hard/dos_helpers.h"
 #include "attacks/DoS_soft/bl0ck/bl0ck.h"

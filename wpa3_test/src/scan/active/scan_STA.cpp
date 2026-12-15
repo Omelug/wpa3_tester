@@ -2,7 +2,7 @@
 #include <sys/poll.h>
 #include <tins/sniffer.h>
 #include <variant>
-#include "../../../include/net_parser/dot11/dot11_defs.h"
+#include "net_parser/dot11/dot11_defs.h"
 #include "attacks/components/sniffer_helper.h"
 #include "attacks/mc_mitm/wifi_util.h"
 #include "config/Actor_Config/Actor_Config_external.h"

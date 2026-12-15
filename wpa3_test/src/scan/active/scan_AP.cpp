@@ -1,6 +1,6 @@
 #include "scan/active/scan_AP.h"
 #include <future>
-#include "../../../include/net_parser/dot11/dot11_defs.h"
+#include "net_parser/dot11/dot11_defs.h"
 #include "attacks/DoS_hard/cookie_guzzler/cookie_guzzler.h"
 #include "attacks/components/sniffer_helper.h"
 #include "attacks/mc_mitm/wifi_util.h"

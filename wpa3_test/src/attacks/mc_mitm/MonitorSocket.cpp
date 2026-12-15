@@ -1,18 +1,19 @@
-#include "attacks//mc_mitm/MonitorSocket.h"
+#include "attacks/mc_mitm/MonitorSocket.h"
+#include <cstring>
 #include <memory>
 #include <pcap/pcap.h>
 #include <string>
 #include <sys/poll.h>
-#include <tins/tins.h>
-#include "../../../include/net_parser/dot11/dot11_defs.h"
 #include "attacks/mc_mitm/wifi_util.h"
 #include "logger/error_log.h"
 #include "logger/log.h"
-#include "system/hw_capabilities.h"
+#include "net_parser/radiotap_defs.h"
 #include "system/netlink_guards.h"
+
 using namespace std;
-using namespace Tins;
+
 namespace wpa3_tester {
+
 MonitorSocket::MonitorSocket(const string &iface, const optional<string> &netns) {
 	netlink_helper::NetNSContext ns_guard(netns);
 	sniffer_ = make_unique<Sniffer>(iface, make_sniff_cfg());

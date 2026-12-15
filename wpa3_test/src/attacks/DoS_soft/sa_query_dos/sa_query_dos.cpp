@@ -2,7 +2,7 @@
 #include <chrono>
 #include <filesystem>
 #include <tins/tins.h>
-#include "../../../../include/net_parser/dot11/dot11_defs.h"
+#include "net_parser/dot11/dot11_defs.h"
 #include "attacks/components/setup_connections.h"
 #include "attacks/mc_mitm/MonitorSocket.h"
 #include "attacks/mc_mitm/wifi_util.h"

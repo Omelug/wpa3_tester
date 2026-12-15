@@ -13,7 +13,7 @@
 #include <sys/socket.h>
 #include <thread>
 #include <unistd.h>
-#include "../../../../include/net_parser/dot11/dot11_defs.h"
+#include "net_parser/dot11/dot11_defs.h"
 #include "attacks//mc_mitm/MonitorSocket.h"
 #include "attacks/components/setup_connections.h"
 #include "attacks/components/sniffer_helper.h"

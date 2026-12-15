@@ -1,9 +1,10 @@
-#include "../../../../include/net_parser/dot11/dot11_defs.h"
+#include "net_parser/dot11/dot11_defs.h"
 #include "attacks/components/sniffer_helper.h"
 #include "attacks/mc_mitm/mc_mitm.h"
 #include "attacks/mc_mitm/ssid_confusion/ssid_helper.h"
 #include "attacks/mc_mitm/wifi_util.h"
 #include "net_parser/channel_defs.h"
+#include "net_parser/radiotap_defs.h"
 #include "system/hw_capabilities.h"
 namespace wpa3_tester::ssid_confusion {
 using namespace Tins;

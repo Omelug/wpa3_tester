@@ -1,6 +1,6 @@
 #include <reproc++/drain.hpp>
 #include <tins/tins.h>
-#include "../../../include/net_parser/dot11/dot11_defs.h"
+#include "net_parser/dot11/dot11_defs.h"
 #include "attacks/mc_mitm/mc_mitm.h"
 #include "attacks/mc_mitm/wifi_util.h"
 #include "logger/error_log.h"

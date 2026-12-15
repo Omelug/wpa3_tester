@@ -4,7 +4,7 @@
 #include <span>
 #include <tins/llc.h>
 #include <tins/rawpdu.h>
-#include "../../../include/net_parser/dot11/dot11_defs.h"
+#include "net_parser/dot11/dot11_defs.h"
 #include "attacks/components/sniffer_helper.h"
 #include "attacks/enterprise/eap_defs.h"
 #include "attacks/mc_mitm/MonitorSocket.h"

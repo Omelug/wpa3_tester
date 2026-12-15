@@ -47,7 +47,7 @@ RadioTap get_BAR_frame(const MacAddr &ap_mac, const MacAddr &sta_mac, const uint
 	bar.bar_control(0x0004); // Compressed BAR, TID=0 (matches paper payload \x04\x00)
 	bar.fragment_number(fn);
 	bar.start_sequence(sn);
-	//TODo change these to somthing more readable ( isnt same in BA?)
+	//TODo change these to somthing more readable ( isn't same in BA?)
 	const vector<uint8_t> payload_data = { 0xff,
 		0xff,
 		0xff,

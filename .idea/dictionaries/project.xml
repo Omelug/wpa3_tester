@@ -137,6 +137,7 @@
       <w>fcsfail</w>
       <w>fetchcontent</w>
       <w>fflush</w>
+      <w>fhdr</w>
       <w>fhss</w>
       <w>findmnt</w>
       <w>firmaware</w>
@@ -287,6 +288,7 @@
       <w>peermac</w>
       <w>permaddr</w>
       <w>pfds</w>
+      <w>phdr</w>
       <w>phyname</w>
       <w>pidof</w>
       <w>pidstat</w>

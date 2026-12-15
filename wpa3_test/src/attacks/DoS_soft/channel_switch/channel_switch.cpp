@@ -98,7 +98,7 @@ vector<frame_raw_t> get_CSA_frames(const MacAddr &ap_mac, const Channel &ap_chan
 	for(int c = CHANNEL_SWITCH_MAX; c >= 0; --c)
 		frames.push_back(get_CSA_beacon(ap_mac, ap_channel, new_channel, c, src_ptr));
 	// after switch_count=0: inject unprotected Deauth
-	if(add_deauth) frames.push_back(deauth_attack::make_deauth(ap_mac, sta_mac).serialize());
+	if(add_deauth) frames.push_back(deauth_attack::make_deauth(ap_mac, sta_mac));
 	return frames;
 }
 void update_time_CSA_frames(vector<frame_raw_t> &frames, const uint64_t ap_tsf_base, const steady_clock::time_point capture_time) {

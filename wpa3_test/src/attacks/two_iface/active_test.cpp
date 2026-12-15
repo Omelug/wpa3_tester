@@ -15,13 +15,11 @@
 #include "net_parser/mac_addr.h"
 #include "net_parser/radiotap_defs.h"
 #include "system/hw_capabilities.h"
-
 namespace wpa3_tester::active_test {
 using namespace std;
 using namespace filesystem;
 using namespace chrono;
 using nlohmann::json;
-
 void run_attack(RunStatus &rs) {
 	const auto &att_cfg = rs.config().at("attack_config");
 	const int burst             = att_cfg.at("burst").get<int>();
@@ -31,7 +29,7 @@ void run_attack(RunStatus &rs) {
 	const int ack_threshold_pct = att_cfg.at("ack_threshold_pct").get<int>();
 	const bool use_spoofed      = att_cfg.value("use_spoofed", false);
 	auto &actor_tx = rs.get_actor("transceiver");
-	auto &actor_rx = rs.get_actor("receiver");
+	const auto &actor_rx = rs.get_actor("receiver");
 	if(use_spoofed) {
 		const MacAddr spoof_tx("02:aa:aa:aa:aa:01");
 		const MacAddr spoof_rx("02:aa:aa:aa:aa:02");
@@ -47,10 +45,8 @@ void run_attack(RunStatus &rs) {
 	const MacAddr tx_mac(actor_tx.get(SK::mac));
 	const MacAddr rx_mac(actor_rx.get(SK::mac));
 	const Channel ch = actor_tx->get_channel();
-
 	MonitorSocket sock(actor_tx.get(SK::iface), actor_tx[SK::netns]);
 	sock.set_filter("wlan addr1 " + tx_mac.to_string());
-
 	atomic ack_count{0};
 	const auto sniff_timeout = milliseconds(sleep_before_ms + burst * frame_interval_ms + sleep_after_ms + 200);
 	thread sniffer_thread([&] {
@@ -63,7 +59,6 @@ void run_attack(RunStatus &rs) {
 				return nullopt;
 			});
 	});
-
 	const frame_raw_t null_frame = dot11::make_null_data(rx_mac, tx_mac);
 	interruptible_sleep(milliseconds(sleep_before_ms));
 	for(int i = 0; i < burst; ++i) {
@@ -72,7 +67,6 @@ void run_attack(RunStatus &rs) {
 	}
 	interruptible_sleep(milliseconds(sleep_after_ms));
 	sniffer_thread.join();
-
 	const int acked     = ack_count.load();
 	const int not_acked = burst - acked;
 	const json result = {{"acked", acked}, {"not_acked", not_acked}, {"use_spoofed", use_spoofed},

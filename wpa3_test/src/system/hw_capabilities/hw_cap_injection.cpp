@@ -1,17 +1,16 @@
 #include <algorithm>
 #include <chrono>
-#include <cstring>
 #include <random>
 #include <vector>
 #include "attacks/components/sniffer_helper.h"
 #include "attacks/mc_mitm/MonitorSocket.h"
+#include "interrupt.h"
 #include "net_parser/channel_defs.h"
 #include "net_parser/dot11/data.h"
 #include "net_parser/radiotap_defs.h"
 #include "system/hw_capabilities.h"
 #include "system/injection_result.h"
 #include "system/utils.h"
-#include "interrupt.h"
 namespace wpa3_tester {
 using namespace std;
 using namespace chrono;
@@ -59,7 +58,9 @@ vector<frame_raw_t> hw_capabilities::inject_and_capture(const MonitorSocket &sou
 	}
 	return captured;
 }
-void hw_capabilities::flush_socket(MonitorSocket &s) { while(s.recv()); }
+void hw_capabilities::flush_socket(MonitorSocket &s) {
+	while(s.recv());
+}
 ProbeCapture hw_capabilities::capture_probe_response_ack(
 	const MonitorSocket &sout, MonitorSocket &sin, const frame_raw_t &probe_req,
 	const Channel &ch, const int retries) {
@@ -83,7 +84,7 @@ ProbeCapture hw_capabilities::capture_probe_response_ack(
 				if(r.raw.size() < rt_len + sizeof(dot11::MgmtHdr)) return false;
 				const auto &fhdr = *reinterpret_cast<const dot11::MgmtHdr *>(r.raw.data() + rt_len);
 				if(fhdr.addr1 == src && fhdr.addr2 == dst) cur.rx_probes.push_back(r.raw);
-			} else if(type == dot11::TYPE_CTRL && subtype == dot11::CTRL_ACK) {
+			} else if(fc->type() == dot11::TYPE_CTRL && fc->subtype() == dot11::CTRL_ACK) {
 				// ACK: FC(2)+Dur(2)+RA(6)
 				if(r.raw.size() < rt_len + 4 + MacAddr::len) return false;
 				MacAddr ra;
@@ -114,7 +115,7 @@ InjectionTestResult hw_capabilities::test_packet_injection(const MonitorSocket &
 	return { name, PASSED };
 }
 InjectionTestResult hw_capabilities::test_injection_fields(
-	MonitorSocket &sout, MonitorSocket &sin, const Dot11Ref &ref, const string &strtype, const Channel &ch) {
+	const MonitorSocket &sout, MonitorSocket &sin, const Dot11Ref &ref, const string &strtype, const Channel &ch) {
 	it_test_result result = PASSED;
 	string failed;
 	auto run = [&](const frame_raw_t &frame,
@@ -164,7 +165,7 @@ InjectionTestResult hw_capabilities::test_injection_fields(
 		}, "a-msdu", "A-MSDU not properly injected");
 	return { "injection_fields_" + strtype, result, failed };
 }
-InjectionTestResult hw_capabilities::test_injection_order(MonitorSocket &sout, MonitorSocket &sin,
+InjectionTestResult hw_capabilities::test_injection_order(const MonitorSocket &sout, MonitorSocket &sin,
 	const Dot11Ref &ref, const string &strtype, const Channel &ch, const int retries) {
 	// new label per retry round - ignore frames from a previous round
 	auto make_qos = [&](const uint8_t tid, const vector<uint8_t> &lbl) -> frame_raw_t {

@@ -6,10 +6,6 @@
 #include "net_parser/dot11/common.h"
 // Data frame builders for IEEE 802.11-2024.
 namespace wpa3_tester::dot11 {
-// Build a Null Data frame (AP -> STA, FromDS=1).
-// Used to wake a power-saving STA by signalling MoreData.
-// IEEE 802.11-2024, Section 9.3.2.4 (Null Data frame format)
-std::vector<uint8_t> make_null_data(const MacAddr &dst, const MacAddr &ap_mac, bool more_data = true);
 // QoS Data frame header (MgmtHdr + QoS Control field)
 // IEEE 802.11-2024, Section 9.3.2.2
 struct Dot11QoSDataHdr {
@@ -19,6 +15,11 @@ struct Dot11QoSDataHdr {
 	[[nodiscard]] uint8_t  frag_num() const { return static_cast<uint8_t>(hdr.seq_ctl & SEQCTL_FRAG_MASK); }
 };
 static_assert(sizeof(Dot11QoSDataHdr) == 26);
+// ----------helpers -------------
+// Build a Null Data frame (AP -> STA, FromDS=1).
+// Used to wake a power-saving STA by signalling MoreData.
+// IEEE 802.11-2024, Section 9.3.2.4 (Null Data frame format)
+std::vector<uint8_t> make_null_data(const MacAddr &dst, const MacAddr &ap_mac, bool more_data = true);
 // Returns pointer into raw at rt_len offset if the frame is long enough, otherwise nullptr.
 const Dot11QoSDataHdr *parse_qos_data(const std::vector<uint8_t> &raw, uint16_t rt_len);
 // Build a 3-address Data frame (raw 802.11, no radiotap).

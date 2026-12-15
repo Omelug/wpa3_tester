@@ -162,9 +162,8 @@ public:
 		const frame_raw_t &frame, const std::function<bool(const frame_raw_t &)> &test_func,
 		const std::string &name, const std::string &msgfail, const Channel &ch,
 		uint16_t tx_flags = radiotap::TX_DEFAULT);
-	static InjectionTestResult test_injection_fields(
-		MonitorSocket &sout, MonitorSocket &sin, const Dot11Ref &ref, const std::string &strtype, const Channel &ch);
-	static InjectionTestResult test_injection_order(MonitorSocket &sout, MonitorSocket &sin, const Dot11Ref &ref,
+	static InjectionTestResult test_injection_fields(const MonitorSocket &sout, MonitorSocket &sin, const Dot11Ref &ref, const std::string &strtype, const Channel &ch);
+	static InjectionTestResult test_injection_order(const MonitorSocket &sout, MonitorSocket &sin, const Dot11Ref &ref,
 		const std::string &strtype, const Channel &ch, int retries = 1);
 	static InjectionTestResult test_injection_retrans(const MonitorSocket &sout, MonitorSocket &sin,
 		const MacAddr &addr1, const MacAddr &addr2, const Channel &ch);

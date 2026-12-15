@@ -129,12 +129,12 @@ void run_attack(RunStatus &rs) {
 	const ActorPtr att = rs.get_actor("attacker");
 	const ActorPtr gc = rs.get_actor("get_commit");
 	const auto &att_cfg = rs.config().at("attack_config");
-	const int acm_pause_millisec = att_cfg.at("acm_pause_millisec").get<int>();
-	const int trigger_count = att_cfg.at("acm_trigger_count").get<int>();
-	const int attack_time = att_cfg.at("attack_time_sec").get<int>();
+	const int acm_pause_millisec = att_cfg.at("acm_pause_millisec");
+	const int trigger_count = att_cfg.at("acm_trigger_count");
+	const int attack_time = att_cfg.at("attack_time_sec");
 	const size_t burst_size = att_cfg.at("burst_size").get<size_t>();
 	const size_t frames_per_sec = att_cfg.at("frames_per_second_limit").get<size_t>();
-	const int cookie_wait_ms = att_cfg.at("cookie_wait_ms").get<int>();
+	const int cookie_wait_ms = att_cfg.at("cookie_wait_ms");
 	const optional<sae_helper::SAEPair> sae_params = cookie_guzzler::get_commit_values(
 		rs, gc.get(SK::iface), att.get(SK::iface), ap.get(SK::ssid), ap.get(SK::mac), 30);
 	if(!sae_params.has_value()) throw run_err("SAE Commit capture failed");

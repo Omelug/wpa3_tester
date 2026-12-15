@@ -20,7 +20,7 @@ void run_attack(RunStatus &rs) {
 	const ActorPtr ap = rs.get_actor("ap");
 	const ActorPtr attacker = rs.get_actor("attacker");
 	const auto &att_cfg = rs.config().at("attack_config");
-	const string variant = att_cfg.at("variant").get<string>();
+	const string variant = att_cfg.at("variant");
 	const bool hasty = variant == "hasty_peer";
 	const ActorPtr gc = rs.get_actor("get_commit");
 	const optional<sae_helper::SAEPair> sae_params =

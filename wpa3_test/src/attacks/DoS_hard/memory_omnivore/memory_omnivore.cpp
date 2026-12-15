@@ -51,12 +51,12 @@ void run_attack(RunStatus &rs) {
 	const ActorPtr ap = rs.get_actor("ap");
 	log(LogLevel::INFO, "Capturing SAE commit values...");
 	const auto &att_cfg = rs.config().at("attack_config");
-	const int attack_time = att_cfg.at("attack_time_sec").get<int>();
-	const int burst_size = att_cfg.at("burst_size").get<int>();
+	const int attack_time = att_cfg.at("attack_time_sec");
+	const int burst_size = att_cfg.at("burst_size");
 	const size_t fps_limit = att_cfg.at("frames_per_second_limit").get<size_t>();
-	const int acm_threshold = att_cfg.at("acm_threshold").get<int>();
-	const bool random_dh = att_cfg.at("random_dh_groups").get<bool>();
-	const bool use_conn_stas = att_cfg.at("use_connected_stas").get<bool>();
+	const int acm_threshold = att_cfg.at("acm_threshold");
+	const bool random_dh = att_cfg.at("random_dh_groups");
+	const bool use_conn_stas = att_cfg.at("use_connected_stas");
 	const string ap_ssid = hostapd::get_ssid(rs, "ap");
 	const string ssid = ap_ssid.empty() ? hostapd::get_ssid(rs, "client") : ap_ssid;
 	const MacAddr ap_mac = ap.get(SK::mac);

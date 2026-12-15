@@ -1,5 +1,4 @@
 #include "config/RunStatus.h"
-
 #include "logger/devices.h"
 #include "attacks/DoS_hard/PMK_gobbler/pmk_gobbler.h"
 #include "attacks/DoS_hard/cookie_guzzler/cookie_guzzler.h"
@@ -9,30 +8,23 @@
 #include "scan/active/scan_EAP.h"
 #include "scan/active/scan_STA.h"
 #include "system/utils.h"
-
 using namespace std;
 using namespace filesystem;
 using namespace chrono;
-
 namespace wpa3_tester::ap_info{
-
 void setup_attack(RunStatus &rs) {
 	// only setup if can
 	if(rs.get_actor("target")->is_WB())
 		components::setup_AP(rs, "target");
 }
-
 void run_attack(RunStatus &rs){
 	rs.start_observers();
 	const auto &att_cfg = rs.config().at("attack_config");
 	const auto target_ap = rs.get_actor("target");
 	const auto scanner = rs.get_actor("scanner");
-
 	log(LogLevel::DEBUG, "Scanning start");
-
 	//TODO add whitebox only section
 	//(has openwrt some info dump of hardware?)
-
 	scan::ScanAP scan_ap{};
 	scan_ap.bssid = target_ap.get(SK::mac);
 	if(att_cfg.value("beacon_scan", false)){
@@ -40,7 +32,7 @@ void run_attack(RunStatus &rs){
 		log(LogLevel::DEBUG, "Scanning beacon for {} seconds", timeout);
 		auto beacon_pcap = rs.run_folder() / (target_ap.get(SK::actor_name) + ".pcap");
 		auto beacon = scan::RSN_scan(scanner.get(SK::iface), timeout, target_ap.get(SK::permanent_mac), beacon_pcap);
-		if (beacon != nullptr) {
+		if (!beacon.empty()) {
 			scan_ap.load(beacon);
 			set_public_perms(beacon_pcap);
 			{
@@ -55,12 +47,10 @@ void run_attack(RunStatus &rs){
 			log(LogLevel::ERROR, "beacon not found in timeout");
 		}
 	}
-
 	if(att_cfg.value("stations_scan", false)){
 		const auto timeout = att_cfg.value("stations_timeout_sec", 10);
 		scan::station_scan(scan_ap, scanner.get(SK::iface), timeout, rs.run_folder());
 	}
-
 	if(att_cfg.value("EAP_scan", false)){
 		if(scan_ap.is_enterprise()){
 			const auto timeout = att_cfg.value("EAP_timeout_sec", 10);
@@ -70,13 +60,11 @@ void run_attack(RunStatus &rs){
 			log(LogLevel::INFO, "Skipping EAP scan: Beacon RSN does not indicate 802.1X/EAP support.");
 		}
 	}
-
 	bool acm_triggered = false;
 	if(att_cfg.value("ACM_trigger", false) && target_ap->get_or(BK::WPA3_SAE, false)){
 		//setup monitor sniff iface manually
 		scanner->create_sniff_iface();
 		scanner->up_sniff_iface();
-
 		const optional<sae_helper::SAEPair> sae_params = cookie_guzzler::get_commit_values(
 			rs, scanner.get(SK::iface), scanner.get_mon_iface(), scan_ap.ssid, target_ap.get(SK::mac), 30);
 		if(!sae_params.has_value()){
@@ -99,15 +87,12 @@ void run_attack(RunStatus &rs){
 				acm_triggered = true;
 		}
 	}
-
 	const string mfp = scan_ap.mfp_str();
 	const vector<string> akm = scan_ap.akm_strings();
-
 	const auto &stas = scan_ap.stations;
 	vector<string> stations_vec;
 	stations_vec.reserve(stas.size());
 	for(const auto &sta: stas) stations_vec.push_back(sta.to_string());
-
 	rs.save_result({
 		{"ssid", scan_ap.ssid}, {"mac", target_ap.get(SK::mac)},
 		{"beacon_found", scan_ap.rsn.has_value()}, {"mfp", mfp},
@@ -115,7 +100,6 @@ void run_attack(RunStatus &rs){
 		{"stations", stations_vec},
 	});
 }
-
 void stats_attack(const RunStatus &rs) {
 	const auto it = rs.actors.find("target");
 	if(it == rs.actors.end()) return;

@@ -236,11 +236,11 @@ void run_bl0ck_attack(RunStatus &rs) {
 	const string iface = attacker.get(SK::iface);
 	const string STA_mac = rs.get_actor("client").get(SK::mac);
 	const string AP_mac = rs.get_actor("ap").get(SK::mac);
-	const string bl0ck_att_type = att_cfg.at("attack_variant").get<string>();
-	const int duration = att_cfg.at("attack_time_sec").get<int>();
-	const int frame_in_batch = att_cfg.at("frame_in_batch").get<int>();
-	const bool random_mac = att_cfg.at("random_MAC").get<bool>();
-	const int ms_interval = att_cfg.at("ms_interval").get<int>();
+	const string bl0ck_att_type = att_cfg.at("attack_variant");
+	const int duration = att_cfg.at("attack_time_sec");
+	const int frame_in_batch = att_cfg.at("frame_in_batch");
+	const bool random_mac = att_cfg.at("random_MAC");
+	const int ms_interval = att_cfg.at("ms_interval");
 	rs.start_observers();
 	log(LogLevel::INFO, "Block Attack START (Type: {}, Frames: {})", bl0ck_att_type, frame_in_batch);
 	interruptible_sleep(seconds(att_cfg.at("sleep_before_sec")));

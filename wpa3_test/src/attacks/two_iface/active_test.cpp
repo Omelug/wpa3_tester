@@ -22,11 +22,11 @@ using namespace chrono;
 using nlohmann::json;
 void run_attack(RunStatus &rs) {
 	const auto &att_cfg = rs.config().at("attack_config");
-	const int burst             = att_cfg.at("burst").get<int>();
-	const int frame_interval_ms = att_cfg.at("frame_interval_ms").get<int>();
-	const int sleep_before_ms   = att_cfg.at("sleep_before_ms").get<int>();
-	const int sleep_after_ms    = att_cfg.at("sleep_after_ms").get<int>();
-	const int ack_threshold_pct = att_cfg.at("ack_threshold_pct").get<int>();
+	const int burst             = att_cfg.at("burst");
+	const int frame_interval_ms = att_cfg.at("frame_interval_ms");
+	const int sleep_before_ms   = att_cfg.at("sleep_before_ms");
+	const int sleep_after_ms    = att_cfg.at("sleep_after_ms");
+	const int ack_threshold_pct = att_cfg.at("ack_threshold_pct");
 	const bool use_spoofed      = att_cfg.value("use_spoofed", false);
 	auto &actor_tx = rs.get_actor("transceiver");
 	const auto &actor_rx = rs.get_actor("receiver");

@@ -20,7 +20,6 @@
 #include "net_parser/radiotap_defs.h"
 #include "observer/observers.h"
 #include "observer/tshark_wrapper.h"
-#include <tins/tins.h>
 #include "scan/active/scan_AP.h"
 #include "system/hw_capabilities.h"
 #include "system/netlink_guards.h"
@@ -127,9 +126,8 @@ void check_vulnerable(const MacAddr &ap_mac, const MacAddr &sta_mac, const strin
 	netlink_helper::NetNSContext ns_ctx(netns);
 	const MonitorSocket sender(iface_name, netns);
 	const auto end_time = steady_clock::now() + seconds(attack_time);
-	const auto beacon_ptr = scan::RSN_scan(iface_name, RSN_scan_timeout_sec, ap_mac, nullopt, netns);
-	if(!beacon_ptr) throw run_err("Not found beacon for reproduce");
-	const frame_raw_t beacon_raw = beacon_ptr->serialize();
+	const frame_raw_t beacon_raw = scan::RSN_scan(iface_name, RSN_scan_timeout_sec, ap_mac, nullopt, netns);
+	if(beacon_raw.empty()) throw run_err("Not found beacon for reproduce");
 	const auto scan_time = steady_clock::now();
 	const uint16_t rt_len = radiotap::get_rt_len(beacon_raw);
 	const size_t tsf_off = rt_len + sizeof(dot11::MgmtHdr);

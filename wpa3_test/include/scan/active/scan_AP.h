@@ -1,35 +1,37 @@
 #pragma once
 #include <filesystem>
 #include <optional>
+#include <set>
+#include <string>
+#include <vector>
+#include "net_parser/dot11/dot11_defs.h"
 #include "config/RunStatus.h"
 #include "net_parser/mac_addr.h"
-
 namespace wpa3_tester::scan {
+struct RsnInfo {
+	uint16_t caps = 0;
+	std::vector<dot11::Akm> akms;
+};
 class ScanAP {
 public:
 	std::string ssid;
 	MacAddr bssid;
-	Tins::Dot11Beacon beacon;
-	std::optional<Tins::RSNInformation> rsn;
+	frame_raw_t beacon_raw;
+	std::optional<RsnInfo> rsn;
 	std::set<MacAddr> stations;
-
-	static void print_AKMs(std::stringstream &ss, const Tins::RSNInformation::akm_type &akms);
-	static void print_AKM(std::stringstream &ss, Tins::RSNInformation::AKMSuites akm);
 	[[nodiscard]] std::string to_str() const;
 	[[nodiscard]] bool is_enterprise() const;
 	[[nodiscard]] std::string mfp_str() const;
 	[[nodiscard]] std::vector<std::string> akm_strings() const;
-	void load(const std::unique_ptr<Tins::Dot11Beacon> &beacon_to_load);
+	void load(const frame_raw_t &raw);
 };
-
-std::optional<std::unique_ptr<Tins::Dot11Beacon>> handle_beacon(
-	Tins::PDU &pdu, const MacAddr &ap_mac, const std::optional<std::filesystem::path> &beacon_pcap);
-
-std::unique_ptr<Tins::Dot11Beacon> RSN_scan(const std::string &interface, int timeout_sec,
-	const MacAddr &ap_mac, const std::optional<std::filesystem::path> &beacon_pcap = std::nullopt,
+std::optional<frame_raw_t> handle_beacon(
+	const frame_raw_t &raw, const MacAddr &ap_mac,
+	const std::optional<std::filesystem::path> &beacon_pcap);
+frame_raw_t RSN_scan(const std::string &interface, int timeout_sec,
+	const MacAddr &ap_mac,
+	const std::optional<std::filesystem::path> &beacon_pcap = std::nullopt,
 	const std::optional<std::string> &netns = std::nullopt);
-
-//TODO scan
-// check ACm threshold
-// check SAE GROUPS
+void fill_actor_caps_from_beacon(const frame_raw_t &frame, Actor_Config_external &cfg);
+Actor_Config_external scan_ap_actor(const std::string &iface, const std::string &bssid, int timeout_sec);
 }

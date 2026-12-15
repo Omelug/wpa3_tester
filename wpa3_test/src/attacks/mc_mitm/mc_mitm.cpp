@@ -35,14 +35,20 @@ void McMitm::setup_real_AP_RSN_frames(int beacon_timeout_sec) {
 	rogue_sta->set_channel(netconfig.real_channel);
 	// get real AP beacon
 	log(LogLevel::DEBUG, "Scanning beacon for {} seconds", beacon_timeout_sec);
-	beacon = scan::RSN_scan(rogue_sta.get(SK::iface),
+	const frame_raw_t beacon_raw = scan::RSN_scan(rogue_sta.get(SK::iface),
 		beacon_timeout_sec,
 		ap.get(SK::permanent_mac),
 		std::nullopt,
 		rogue_sta[SK::netns]);
-	if(beacon == nullptr)
+	if(beacon_raw.empty())
 		throw run_err("No beacon received of network \"{}\".",
 			ap.get(SK::ssid));
+	{
+		Tins::RadioTap rt(beacon_raw.data(), beacon_raw.size());
+		auto *b = rt.find_pdu<Tins::Dot11Beacon>();
+		if(!b) throw run_err("RSN_scan: frame is not a beacon");
+		beacon = std::unique_ptr<Tins::Dot11Beacon>(b->clone());
+	}
 	log(LogLevel::INFO,
 		"Monitor mode: using {} on real channel and {} on rogue channel.",
 		rogue_sta.get(SK::iface),
@@ -92,7 +98,12 @@ void McMitm::run(RunStatus &rs, const int timeout_sec) {
 	auto next_beacon = steady_clock::now();
 	const auto start_time = steady_clock::now();
 	const uint64_t beacon_ts0 = beacon->timestamp();
-	csa_frames = CSA_attack::get_CSA_frames(ap.get(SK::mac), netconfig.real_channel, netconfig.rogue_channel, beacon, sta.get(SK::mac));
+	{
+		Tins::RadioTap _rt;
+		_rt.inner_pdu(*beacon);
+		const frame_raw_t csa_raw = _rt.serialize();
+		csa_frames = CSA_attack::get_CSA_frames(ap.get(SK::mac), netconfig.real_channel, netconfig.rogue_channel, &csa_raw, sta.get(SK::mac));
+	}
 	csa_ap_tsf0 = beacon_ts0;
 	csa_capture_time = start_time;
 	while(!stop_mitm) {

@@ -36,7 +36,7 @@ void setup_or_prompt_client(RunStatus &rs, const ActorPtr &client, const ActorPt
 void run_attack(RunStatus &rs, const string &filter, const string &log_msg, const InjectFn &inject_fn) {
 	const ActorPtr client = rs.get_actor("client");
 	const auto &att_cfg   = rs.config().at("attack_config");
-	const int attack_time = att_cfg.at("attack_time_sec").get<int>();
+	const int attack_time = att_cfg.at("attack_time_sec");
 	const ActorPtr attacker = rs.get_actor("attacker");
 	const ActorPtr ap       = rs.get_actor("ap");
 	const string mon_iface  = attacker.get_mon_iface();
@@ -68,9 +68,9 @@ void run_attack(RunStatus &rs, const string &filter, const string &log_msg, cons
 int run_flood_attack(RunStatus &rs, const string &log_msg, const FloodFrameFn &make_frame) {
 	const ActorPtr client = rs.get_actor("client");
 	const auto &att_cfg   = rs.config().at("attack_config");
-	const int attack_time = att_cfg.at("attack_time_sec").get<int>();
-	const int burst_size  = att_cfg.at("burst_size").get<int>();
-	const int interval_ms = att_cfg.at("flood_interval_ms").get<int>();
+	const int attack_time = att_cfg.at("attack_time_sec");
+	const int burst_size  = att_cfg.at("burst_size");
+	const int interval_ms = att_cfg.at("flood_interval_ms");
 	const ActorPtr attacker = rs.get_actor("attacker");
 	const ActorPtr ap       = rs.get_actor("ap");
 	const string mon_iface  = attacker.get_mon_iface();

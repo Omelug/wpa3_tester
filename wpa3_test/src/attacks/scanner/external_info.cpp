@@ -99,7 +99,7 @@ void run_attack(RunStatus &rs) {
 	const auto &att_cfg = rs.config().at("attack_config");
 	const auto scanner = rs.get_actor("scanner");
 	log(LogLevel::INFO, "Scanning on channel {}", scanner.get(SK::channel));
-	const int timeout_sec = att_cfg.at("timeout_sec").get<int>();
+	const int timeout_sec = att_cfg.at("timeout_sec");
 	const int actor_limit = att_cfg.value("actor_limit", 0);
 	optional<Actor_Config_external> actor_filter;
 	if(att_cfg.contains("actor_filter")) actor_filter = Actor_Config_external(att_cfg.at("actor_filter"));

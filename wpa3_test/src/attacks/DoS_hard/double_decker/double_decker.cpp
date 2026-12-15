@@ -16,7 +16,6 @@
 #include "system/firmware/ath9k_htc.h"
 
 using namespace std;
-using namespace Tins;
 using namespace chrono;
 
 namespace wpa3_tester::double_decker {

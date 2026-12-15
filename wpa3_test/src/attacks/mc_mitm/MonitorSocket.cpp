@@ -79,7 +79,8 @@ void MonitorSocket::send(const frame_raw_t &raw, const Channel &ch, const uint16
 		write_to_inject_channel(tx_ch_, out);
 		return;
 	}
-	pcap_inject(handle_, out.data(), out.size());
+	const int written = pcap_inject(handle_, out.data(), out.size());
+	if(written < 0) throw run_err("pcap_inject failed: " + string(pcap_geterr(handle_)));
 }
 MonitorSocket::RecvResult MonitorSocket::parse_frame(const frame_raw_t &frame) {
 	const uint16_t rt_len = radiotap::get_rt_len(frame);

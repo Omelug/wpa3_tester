@@ -5,6 +5,7 @@
 #include <map>
 #include <span>
 #include <string_view>
+#include "net_parser/byte_order.h"
 #include "net_parser/dot11/common.h"
 
 // Information Element definitions for IEEE 802.11-2024 frames.
@@ -212,12 +213,7 @@ inline std::span<const uint8_t> find_ext_ie(const uint8_t *ies, const size_t len
 // Convert a suite selector enum value to its 4-byte big-endian (OUI+type) representation.
 // IEEE 802.11-2024, Section 9.4.2.23.2 (Cipher Suite Selector format)
 constexpr std::array<uint8_t, 4> suite_bytes(const uint32_t v) {
-	return {{
-		static_cast<uint8_t>(v >> 24),
-		static_cast<uint8_t>(v >> 16),
-		static_cast<uint8_t>(v >> 8),
-		static_cast<uint8_t>(v),
-	}};
+	return byte_order::to_be(v);
 }
 
 // RSN IE body for WPA2/802.1X (AKM=EAP, pairwise=CCMP-128, group=CCMP-128).

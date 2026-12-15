@@ -48,7 +48,11 @@ std::vector<uint8_t> make_probe_request(
 	std::span<const uint8_t> ssid = {},
 	std::span<const uint8_t> rates = {});
 // Build a Data frame (ToDS=1, no radiotap) with LLC/SNAP-encapsulated EAPOL payload (STA -> AP).
-// IEEE 802.11-2024 + IEEE 802.2 (LLC) + RFC 1042 (SNAP, EtherType=0x888E)
+// IEEE 802.11-2024, Section 9.3.2 + Annex M, Table M-1 (LLC/SNAP)
 std::vector<uint8_t> make_data_eapol(const MacAddr &ap, const MacAddr &sta,
+	std::span<const uint8_t> eapol_payload);
+// Build a Data frame (FromDS=1, no radiotap) with LLC/SNAP-encapsulated EAPOL payload (AP -> STA).
+// IEEE 802.11-2024, Section 9.3.2 + Annex M, Table M-1 (LLC/SNAP)
+std::vector<uint8_t> make_data_eapol_from_ap(const MacAddr &ap, const MacAddr &sta,
 	std::span<const uint8_t> eapol_payload);
 }

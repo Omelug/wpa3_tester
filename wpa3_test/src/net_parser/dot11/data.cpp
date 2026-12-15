@@ -89,18 +89,23 @@ std::vector<uint8_t> make_null_data_to_ap(const MacAddr &ap, const MacAddr &sta,
 	memcpy(frame.data(), &hdr, sizeof(hdr));
 	return frame;
 }
+static std::vector<uint8_t> wrap_llc_snap_eapol(const std::span<const uint8_t> eapol_payload) {
+	// LLC/SNAP header for EAPOL: AA-AA-03-00-00-00-88-8E
+	// IEEE 802.11-2024, Annex M, Table M-1; IETF RFC 1042
+	std::vector<uint8_t> payload;
+	payload.reserve(eap::LLC_SNAP_EAPOL_HDR.size() + eapol_payload.size());
+	payload.insert(payload.end(), eap::LLC_SNAP_EAPOL_HDR.begin(), eap::LLC_SNAP_EAPOL_HDR.end());
+	payload.insert(payload.end(), eapol_payload.begin(), eapol_payload.end());
+	return payload;
+}
 std::vector<uint8_t> make_data_eapol(const MacAddr &ap, const MacAddr &sta,
 	const std::span<const uint8_t> eapol_payload) {
-	// LLC/SNAP: DSAP(AA) SSAP(AA) Control(03) | OUI(00:00:00) | EtherType(88:8E)
-	static constexpr std::array<uint8_t, eap::LLC_SNAP_SIZE> llc_snap = {{
-		eap::LLC_SNAP_DSAP, eap::LLC_SNAP_DSAP, eap::LLC_SNAP_CTRL,
-		0x00, 0x00, 0x00,
-		eap::ETHERTYPE_EAPOL_HI, eap::ETHERTYPE_EAPOL_LO,
-	}};
-	std::vector<uint8_t> payload;
-	payload.reserve(llc_snap.size() + eapol_payload.size());
-	payload.insert(payload.end(), llc_snap.begin(), llc_snap.end());
-	payload.insert(payload.end(), eapol_payload.begin(), eapol_payload.end());
+	const auto payload = wrap_llc_snap_eapol(eapol_payload);
 	return make_data_frame(ap, sta, ap, 0, 0, /*to_ds=*/true, /*from_ds=*/false, false, payload);
+}
+std::vector<uint8_t> make_data_eapol_from_ap(const MacAddr &ap, const MacAddr &sta,
+	const std::span<const uint8_t> eapol_payload) {
+	const auto payload = wrap_llc_snap_eapol(eapol_payload);
+	return make_data_frame(sta, ap, ap, 0, 0, /*to_ds=*/false, /*from_ds=*/true, false, payload);
 }
 }

@@ -7,7 +7,6 @@
 #include "logger/log.h"
 
 using namespace std;
-using namespace Tins;
 
 namespace wpa3_tester::dos_helpers {
 // TODO make alternative external WB

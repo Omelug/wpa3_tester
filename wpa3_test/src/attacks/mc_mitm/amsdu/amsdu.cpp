@@ -8,14 +8,13 @@
 #include <sched.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
-#include <tins/tins.h>
 #include <unistd.h>
 #include "attacks/mc_mitm/mc_mitm_hooks.h"
 #include "attacks/mc_mitm/wifi_util.h"
 #include "logger/log.h"
 namespace wpa3_tester::amsdu {
 using namespace std;
-using namespace Tins;
+
 // Hooks: fire CVE-2020-26144 injection once the MitM is live
 namespace {
 class AmsduHooks : public McMitmHooks {

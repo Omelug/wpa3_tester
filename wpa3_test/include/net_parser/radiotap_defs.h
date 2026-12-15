@@ -6,6 +6,7 @@
 #include <optional>
 #include <string_view>
 #include <vector>
+#include "net_parser/byte_order.h"
 // Radiotap header definitions and helpers.
 // Source: https://www.radiotap.org/fields/defined
 namespace wpa3_tester::radiotap {
@@ -101,17 +102,12 @@ constexpr auto concat(const std::array<uint8_t, N> &a, const std::array<uint8_t,
                       const std::array<uint8_t, Ns> &...rest) {
 	return concat(concat(a, b), rest...);
 }
-constexpr std::array<uint8_t, 2> le16(const uint16_t v) {
-	return { static_cast<uint8_t>(v), static_cast<uint8_t>(v >> 8) };
-}
 // 4-byte LE it_present word with a single field bit set
 constexpr std::array<uint8_t, 4> it_present(const unsigned field) {
-	const uint32_t w = 1u << field;
-	return { static_cast<uint8_t>(w),       static_cast<uint8_t>(w >> 8),
-	         static_cast<uint8_t>(w >> 16),  static_cast<uint8_t>(w >> 24) };
+	return byte_order::to_le<uint32_t>(uint32_t{1} << field);
 }
 // 2-byte LE TX_FLAGS field value
-constexpr std::array<uint8_t, 2> tx_flags(const uint16_t v) { return le16(v); }
+constexpr std::array<uint8_t, 2> tx_flags(const uint16_t v) { return byte_order::to_le(v); }
 // 1-byte Flags field value
 constexpr std::array<uint8_t, 1> rt_flags(const uint8_t v)  { return {v}; }
 // ----- injection headers -----
@@ -119,18 +115,20 @@ constexpr std::array<uint8_t, 1> rt_flags(const uint8_t v)  { return {v}; }
 constexpr size_t TX_HDR_LEN = RT_HDR_SIZE + sizeof(uint16_t);
 constexpr auto TX_INJECT_HDR = concat(
 	std::array<uint8_t, 2>{VERSION, 0x00},
-	le16(TX_HDR_LEN),
+	byte_order::to_le<uint16_t>(static_cast<uint16_t>(TX_HDR_LEN)),
 	it_present(TX_FLAGS),
 	tx_flags(TX_DEFAULT)
 );
 // Runtime version of TX_INJECT_HDR: build a TX inject header with arbitrary flags.
 inline std::array<uint8_t, TX_HDR_LEN> make_tx_inject_hdr(const uint16_t flags) {
-	return concat(std::array<uint8_t, 2>{VERSION, 0x00}, le16(TX_HDR_LEN), it_present(TX_FLAGS), tx_flags(flags));
+	return concat(std::array<uint8_t, 2>{VERSION, 0x00},
+		byte_order::to_le<uint16_t>(static_cast<uint16_t>(TX_HDR_LEN)),
+		it_present(TX_FLAGS), tx_flags(flags));
 }
 // Injection header with Flags=FRAG|DATAPAD (it_len = RT_HDR_SIZE + 1)
 constexpr auto MINIMAL_INJECT_HDR = concat(
 	std::array<uint8_t, 2>{VERSION, 0x00},
-	le16(RT_HDR_SIZE + sizeof(uint8_t)),
+	byte_order::to_le<uint16_t>(static_cast<uint16_t>(RT_HDR_SIZE + sizeof(uint8_t))),
 	it_present(FLAGS),
 	rt_flags(F_FRAG | F_DATAPAD)
 );
@@ -141,7 +139,7 @@ inline std::string_view to_string(int field_id) {
 // Returns the radiotap header length (little-endian it_len at offset 2). 0 if too short.
 inline uint16_t get_rt_len(const std::vector<uint8_t> &raw) {
 	if(raw.size() < RT_HDR_SIZE) return 0;
-	return static_cast<uint16_t>(raw[2] | (static_cast<uint16_t>(raw[3]) << 8));
+	return byte_order::load_le<uint16_t>(raw.data() + 2);
 }
 // Returns the byte offset of a standard radiotap field within raw, if present and in-bounds.
 std::optional<size_t> field_offset(

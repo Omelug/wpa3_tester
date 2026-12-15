@@ -1,16 +1,20 @@
 #pragma once
+#include <array>
 #include <cstdint>
 #include <map>
 #include <string_view>
 
 namespace wpa3_tester::eap {
 
+// IEEE 802.11-2024, Section 12.7.2 - EAPOL-Key PDU format
 // IEEE 802.1X-2020, Section 11.3 - EtherType for EAPOL (assigned by IEEE Registration Authority)
 constexpr uint16_t ETHERTYPE_EAPOL    = 0x888E;
 constexpr uint8_t  ETHERTYPE_EAPOL_HI = 0x88;
 constexpr uint8_t  ETHERTYPE_EAPOL_LO = 0x8E;
 
 constexpr uint8_t EAPOL_VERSION = 1; // IEEE 802.1X-2020, Section 11.3
+// Protocol Version 2 (IEEE Std 802.1X-2004), used by EAPOL-Key PDUs in this project
+constexpr uint8_t EAPOL_VERSION_2004 = 2;
 
 // EAPOL packet types (IEEE 802.1X-2020, Section 11.3)
 enum EapolType : uint8_t {
@@ -117,23 +121,73 @@ constexpr uint8_t PWD_DATA_OFF    = PWD_EXCH_OFF + 1;              // offset of 
 constexpr uint8_t PWD_OPCODE_MASK = 0x3F; // lower 6 bits of PWD-Exch byte (RFC 5931, Section 3.1)
 constexpr uint8_t PWD_L_BIT       = 7;    // L-bit position in PWD-Exch byte (length-included flag)
 constexpr size_t  PWD_ID_PREFIX   = 9;    // PWD-ID fixed prefix: Group(2)+RF(1)+PRF(1)+Token(4)+Prep(1)
-// LLC+SNAP encapsulation for EAPOL-over-802.11 (IEEE 802.1H / RFC 1042)
+// LLC+SNAP encapsulation for EAPOL-over-802.11 LPD MSDU
+// IEEE 802.11-2024, Annex M, Table M-1 (LPD MSDU header AA-AA-03-00-00-00)
+// IETF RFC 1042 (SNAP header: DSAP/SSAP=0xAA, Control=0x03, OUI=00-00-00, EtherType)
 constexpr uint8_t LLC_SNAP_DSAP  = 0xAA;
+constexpr uint8_t LLC_SNAP_SSAP  = 0xAA;
 constexpr uint8_t LLC_SNAP_CTRL  = 0x03; // Unnumbered Information
-constexpr size_t  LLC_SNAP_SIZE  = 8;    // LLC(3) + OUI(3) + EtherType(2)
-constexpr size_t  SNAP_ETYPE_OFF = 6;    // EtherType offset within LLC+SNAP block
+constexpr std::array<uint8_t, 3> SNAP_OUI = {0x00, 0x00, 0x00};
+constexpr size_t LLC_SNAP_LLC_SIZE = 3; // DSAP + SSAP + Control
+constexpr size_t LLC_SNAP_OUI_SIZE = SNAP_OUI.size();
+constexpr size_t SNAP_ETYPE_OFF = LLC_SNAP_LLC_SIZE + LLC_SNAP_OUI_SIZE; // EtherType offset
+constexpr size_t LLC_SNAP_SIZE  = SNAP_ETYPE_OFF + sizeof(uint16_t);     // LLC(3) + OUI(3) + EtherType(2)
+inline constexpr std::array<uint8_t, LLC_SNAP_SIZE> LLC_SNAP_EAPOL_HDR = {
+	LLC_SNAP_DSAP, LLC_SNAP_SSAP, LLC_SNAP_CTRL,
+	SNAP_OUI[0], SNAP_OUI[1], SNAP_OUI[2],
+	ETHERTYPE_EAPOL_HI, ETHERTYPE_EAPOL_LO,
+};
+static_assert(LLC_SNAP_SIZE == 8, "LLC(3) + SNAP OUI(3) + EtherType(2)");
+static_assert(SNAP_ETYPE_OFF == 6, "EtherType follows LLC header and SNAP OUI");
+static_assert(LLC_SNAP_EAPOL_HDR.size() == LLC_SNAP_SIZE);
+static_assert(LLC_SNAP_EAPOL_HDR[SNAP_ETYPE_OFF] == ETHERTYPE_EAPOL_HI);
+static_assert(LLC_SNAP_EAPOL_HDR[SNAP_ETYPE_OFF + 1] == ETHERTYPE_EAPOL_LO);
 
-// EAPOL-Key frame: field offsets from start of EAPOL body (byte after 0x888E ethertype)
-// IEEE 802.1X-2020, Section 11.9; IEEE 802.11-2024, Section 12.7.2, Figure 12-35
-constexpr uint8_t EAPOL_KEY_OFF_TYPE  = 1; // EAPOL packet type (must equal EAPOL_KEY=3)
-constexpr uint8_t EAPOL_KEY_OFF_KI_HI = 5; // Key Information high byte (bits 15-8)
-constexpr uint8_t EAPOL_KEY_OFF_KI_LO = 6; // Key Information low byte  (bits  7-0)
-constexpr uint8_t EAPOL_KEY_MIN_SIZE  = 7; // bytes needed to read key info
+// EAPOL-Key frame: field offsets from start of EAPOL PDU (Protocol Version at offset 0)
+// IEEE 802.11-2024, Section 12.7.2, Figure 12-35
+// IEEE 802.1X-2020, Section 11.3 (EAPOL Protocol Version/Type/Body Length header)
+constexpr uint8_t EAPOL_KEY_DESC_RSN = 2; // Descriptor Type: IEEE 802.11 RSN Key Descriptor
+// Key Length for CCMP-128 (16 octets) - IEEE 802.11-2024, Section 12.7.2, Table 12-8
+constexpr uint16_t EAPOL_KEY_LEN_CCMP_128 = 16;
+constexpr size_t EAPOL_KEY_OFF_TYPE  = 1; // EAPOL packet type (must equal EAPOL_KEY=3)
+constexpr size_t EAPOL_KEY_OFF_DESC  = 4; // Descriptor Type (1 octet)
+constexpr size_t EAPOL_KEY_OFF_KI_HI = 5; // Key Information high byte (bits 15-8)
+constexpr size_t EAPOL_KEY_OFF_KI_LO = 6; // Key Information low byte  (bits  7-0)
+constexpr size_t EAPOL_KEY_MIN_SIZE  = 7; // bytes needed to read key info
 // offsets below assume standard 16-byte MIC (non-AEAD AKMs; IEEE 802.11-2024, Table 12-11)
-// layout: HDR(4)+DescType(1)+KI(2)+KeyLen(2)+ReplayCounter(8)+Nonce(32)+IV(16)+RSC(8)+Rsvd(8)+MIC(16)
-constexpr size_t EAPOL_KEY_MIC_SIZE   = 16;
-constexpr size_t EAPOL_KEY_OFF_KD_LEN = 97; // Key Data Length field (2 bytes, big-endian)
-constexpr size_t EAPOL_KEY_OFF_KD     = 99; // Key Data field start
+// layout: HDR(4)+DescType(1)+KI(2)+KeyLen(2)+ReplayCounter(8)+Nonce(32)+IV(16)+RSC(8)+Reserved(8)+MIC(16)+KD-Len(2)
+constexpr size_t EAPOL_KEY_DESC_SIZE      = 1;
+constexpr size_t EAPOL_KEY_KI_SIZE        = 2;
+constexpr size_t EAPOL_KEY_KEY_LEN_SIZE   = 2;
+constexpr size_t EAPOL_KEY_REPLAY_SIZE    = 8;
+constexpr size_t EAPOL_KEY_NONCE_SIZE     = 32;
+constexpr size_t EAPOL_KEY_IV_SIZE        = 16;
+constexpr size_t EAPOL_KEY_RSC_SIZE       = 8;
+constexpr size_t EAPOL_KEY_RESERVED_SIZE  = 8;
+constexpr size_t EAPOL_KEY_MIC_SIZE       = 16;
+constexpr size_t EAPOL_KEY_KD_LEN_SIZE    = 2;
+constexpr size_t EAPOL_KEY_OFF_KEY_LEN    = 7;  // Key Length field (2 bytes, big-endian)
+constexpr size_t EAPOL_KEY_OFF_REPLAY     = 9;  // Key Replay Counter (8 bytes, big-endian)
+constexpr size_t EAPOL_KEY_OFF_NONCE      = 17; // Key Nonce (32 octets)
+constexpr size_t EAPOL_KEY_OFF_IV         = 49; // EAPOL-Key IV (16 octets)
+constexpr size_t EAPOL_KEY_OFF_RSC        = 65; // RSC (8 octets)
+constexpr size_t EAPOL_KEY_OFF_RESERVED   = 73; // Reserved (8 octets)
+constexpr size_t EAPOL_KEY_OFF_MIC        = 81; // Key MIC (16 bytes for non-AEAD AKMs)
+constexpr size_t EAPOL_KEY_OFF_KD_LEN     = 97; // Key Data Length field (2 bytes, big-endian)
+constexpr size_t EAPOL_KEY_OFF_KD         = 99; // Key Data field start
+static_assert(EAPOL_KEY_OFF_DESC == EAPOL_HDR_SIZE);
+static_assert(EAPOL_KEY_OFF_KI_HI == EAPOL_KEY_OFF_DESC + EAPOL_KEY_DESC_SIZE);
+static_assert(EAPOL_KEY_OFF_KI_LO == EAPOL_KEY_OFF_KI_HI + 1);
+static_assert(EAPOL_KEY_OFF_KEY_LEN == EAPOL_KEY_OFF_KI_HI + EAPOL_KEY_KI_SIZE);
+static_assert(EAPOL_KEY_OFF_REPLAY == EAPOL_KEY_OFF_KEY_LEN + EAPOL_KEY_KEY_LEN_SIZE);
+static_assert(EAPOL_KEY_OFF_NONCE == EAPOL_KEY_OFF_REPLAY + EAPOL_KEY_REPLAY_SIZE);
+static_assert(EAPOL_KEY_OFF_IV == EAPOL_KEY_OFF_NONCE + EAPOL_KEY_NONCE_SIZE);
+static_assert(EAPOL_KEY_OFF_RSC == EAPOL_KEY_OFF_IV + EAPOL_KEY_IV_SIZE);
+static_assert(EAPOL_KEY_OFF_RESERVED == EAPOL_KEY_OFF_RSC + EAPOL_KEY_RSC_SIZE);
+static_assert(EAPOL_KEY_OFF_MIC == EAPOL_KEY_OFF_RESERVED + EAPOL_KEY_RESERVED_SIZE);
+static_assert(EAPOL_KEY_OFF_KD_LEN == EAPOL_KEY_OFF_MIC + EAPOL_KEY_MIC_SIZE);
+static_assert(EAPOL_KEY_OFF_KD == EAPOL_KEY_OFF_KD_LEN + EAPOL_KEY_KD_LEN_SIZE);
+static_assert(EAPOL_KEY_OFF_KD == 99, "EAPOL-Key fixed fields end at offset 99");
 
 // Key Information field bit masks - IEEE 802.11-2024, Section 12.7.2, Table 12-7
 // Stored big-endian; KI_HI = byte[5], KI_LO = byte[6] relative to EAPOL body

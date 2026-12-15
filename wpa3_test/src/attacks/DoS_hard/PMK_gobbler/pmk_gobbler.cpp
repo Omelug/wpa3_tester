@@ -17,8 +17,8 @@
 #include "system/firmware/ath9k_htc.h"
 #include "system/hw_capabilities.h"
 using namespace std;
-using namespace Tins;
 using namespace chrono;
+
 namespace wpa3_tester::pmk_gobbler {
 optional<ACMCookie> parse_acm_response(const frame_raw_t &frame) {
 	const auto sae = sae_helper::parse_sae_commit(frame);

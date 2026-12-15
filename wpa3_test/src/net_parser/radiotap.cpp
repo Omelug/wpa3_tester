@@ -1,14 +1,7 @@
 #include "net_parser/radiotap_defs.h"
-#include <cstring>
-#include <endian.h>
+#include "net_parser/byte_order.h"
 
 namespace wpa3_tester::radiotap {
-
-static uint32_t read_le32(const uint8_t *p) {
-	uint32_t w;
-	std::memcpy(&w, p, 4);
-	return le32toh(w);
-}
 
 // {alignment, field_size} pairs from https://www.radiotap.org/fields/defined
 // NOTE: incomplete, only fields needed for field_offset traversal
@@ -33,7 +26,7 @@ std::optional<size_t> field_offset(
 	size_t present_off = RT_PRESENT_OFFSET;
 	while(true) {
 		if(present_off > rt_len || rt_len - present_off < sizeof(uint32_t)) return std::nullopt;
-		const uint32_t word = read_le32(raw.data() + present_off);
+		const uint32_t word = byte_order::load_le<uint32_t>(raw.data() + present_off);
 		present_words.push_back(word);
 		present_off += sizeof(uint32_t);
 		if(!(word & RT_EXT)) break;
@@ -51,8 +44,8 @@ std::optional<size_t> field_offset(
 				radiotap_namespace = false;
 				field_off = (field_off + VENDOR_NS_ALIGN - 1) & ~(VENDOR_NS_ALIGN - 1);
 				if(field_off > rt_len || rt_len - field_off < VENDOR_NS_HDR_SIZE) return std::nullopt;
-				const size_t skip = raw[field_off + VENDOR_NS_SKIP_OFF]
-				                  | (static_cast<size_t>(raw[field_off + VENDOR_NS_SKIP_OFF + 1]) << 8);
+				const size_t skip = byte_order::load_le<uint16_t>(
+					raw.data() + field_off + VENDOR_NS_SKIP_OFF);
 				if(skip > rt_len - field_off - VENDOR_NS_HDR_SIZE) return std::nullopt;
 				field_off += VENDOR_NS_HDR_SIZE + skip;
 				continue;
@@ -79,7 +72,7 @@ int8_t get_signal(const std::vector<uint8_t> &raw, const uint16_t rt_len) {
 uint16_t get_channel_freq(const std::vector<uint8_t> &raw, const uint16_t rt_len) {
 	const auto off = field_offset(raw, rt_len, CHANNEL);
 	if(!off || *off + 2 > rt_len) return 0;
-	return static_cast<uint16_t>(raw[*off] | (static_cast<uint16_t>(raw[*off + 1]) << 8));
+	return byte_order::load_le<uint16_t>(raw.data() + *off);
 }
 
 }

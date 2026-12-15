@@ -131,12 +131,18 @@ string hw_capabilities::run_cmd_output(const vector<string> &argv, const optiona
 
 void hw_capabilities::pkill_wait(const string &pattern) {
 	const string out = run_cmd_output({"pgrep", "-f", pattern});
-	run_cmd({"pkill", "-f", pattern}, nullopt, RunPrint::NO_PRINT);
+	vector<pid_t> pids;
 	istringstream ss(out);
 	string line;
 	while (getline(ss, line)) {
-		if (line.empty()) continue;
-		const int fd = static_cast<int>(syscall(SYS_pidfd_open, static_cast<pid_t>(stoi(line)), 0));
+		if (line.find_first_not_of(" \t\r\n") == string::npos) continue;
+		pids.push_back(stoi(line));
+	}
+	if (pids.empty()) return;
+
+	run_cmd({"pkill", "-f", pattern}, nullopt, RunPrint::NO_PRINT);
+	for (const pid_t pid: pids) {
+		const int fd = static_cast<int>(syscall(SYS_pidfd_open, pid, 0));
 		if (fd < 0) continue;  // processes already ended
 		pollfd pfd{fd, POLLIN, 0};
 		poll(&pfd, 1, -1);

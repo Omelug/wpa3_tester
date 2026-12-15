@@ -81,7 +81,7 @@ TEST_CASE("apply_wpa_overrides - inject missing network key") {
 	auto km_pos = out.find("key_mgmt=SAE");
 	auto brace_pos = out.rfind('}');
 	CHECK_NE(km_pos, string::npos);
-	CHECK(km_pos < brace_pos);
+	CHECK_LT(km_pos, brace_pos);
 	remove(cfg);
 }
 

@@ -63,7 +63,7 @@ TEST_SUITE("handle_probe") {
 		const auto req = ensure_radiotap(make_probe_req_raw(MacAddr::broadcast(), MacAddr(CLIENT_MAC), ""));
 		CHECK_EQ(m->handle_probe(MacAddr(CLIENT_MAC), req), STOP);
 		CHECK_EQ(m->rogue_send_count, 1);
-		CHECK(m->client_state.is_state(ClientState::Finding));
+		CHECK_GT(m-, client_state.is_state(ClientState::Finding));
 	}
 	TEST_CASE("ProbeRequest addr1 = other AP MAC -> STOP, no send (filtered)") {
 		auto m = make_fixture();
@@ -79,7 +79,7 @@ TEST_SUITE("handle_probe") {
 		const auto req = ensure_radiotap(make_probe_req_raw(MacAddr(AP_MAC), MacAddr(CLIENT_MAC), "test_mc_mitm"));
 		CHECK_EQ(m->handle_probe(MacAddr(CLIENT_MAC), req), STOP);
 		CHECK_EQ(m->rogue_send_count, 1);
-		CHECK(m->client_state.is_state(ClientState::Finding));
+		CHECK_GT(m-, client_state.is_state(ClientState::Finding));
 	}
 	TEST_CASE("ProbeResponse -> STOP, no send") {
 		auto m = make_fixture();
@@ -103,7 +103,7 @@ TEST_SUITE("handle_open_auth") {
 		CHECK_EQ(m->handle_open_auth(MacAddr(CLIENT_MAC), auth), STOP);
 		CHECK_EQ(m->rogue_send_count, 1); // seq=2 reply to rogue
 		CHECK_EQ(m->real_send_count, 0);  // not forwarded to real (rogue terminates auth itself)
-		CHECK(m->client_state.is_state(ClientState::Authenticated));
+		CHECK_GT(m-, client_state.is_state(ClientState::Authenticated));
 	}
 	TEST_CASE("Auth seq=2 -> CONTINUE, no send") {
 		auto m = make_fixture();
@@ -136,7 +136,7 @@ TEST_SUITE("handle_assoc_request") {
 			MacAddr(AP_MAC), MacAddr(CLIENT_MAC), "test_mc_mitm"));
 		CHECK_EQ(m->handle_assoc_request(MacAddr(CLIENT_MAC), req), STOP);
 		CHECK_EQ(m->rogue_send_count, 1);
-		CHECK(m->client_state.is_state(ClientState::Associated));
+		CHECK_GT(m-, client_state.is_state(ClientState::Associated));
 	}
 	TEST_CASE("ReAssocRequest -> STOP, 1 rogue send, state=Associated") {
 		auto m = make_fixture();
@@ -150,7 +150,7 @@ TEST_SUITE("handle_assoc_request") {
 		const auto req = ensure_radiotap(raw);
 		CHECK_EQ(m->handle_assoc_request(MacAddr(CLIENT_MAC), req), STOP);
 		CHECK_EQ(m->rogue_send_count, 1);
-		CHECK(m->client_state.is_state(ClientState::Associated));
+		CHECK_GT(m-, client_state.is_state(ClientState::Associated));
 	}
 	TEST_CASE("Beacon -> CONTINUE, no send") {
 		auto m = make_fixture();
@@ -192,7 +192,7 @@ TEST_SUITE("handle_eapol_rogue") {
 		REQUIRE(is_eapol(raw));
 		CHECK_EQ(m->handle_eapol_rogue(addr1, addr2, raw), STOP);
 		CHECK_EQ(m->real_send_count, 1); // M4 forwarded
-		CHECK(m->client_state.is_state(ClientState::GotMitm));
+		CHECK_GT(m-, client_state.is_state(ClientState::GotMitm));
 	}
 }
 }

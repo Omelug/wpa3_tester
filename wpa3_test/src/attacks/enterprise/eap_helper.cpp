@@ -3,6 +3,7 @@
 #include <map>
 #include <span>
 #include "net_parser/dot11/dot11_defs.h"
+#include "net_parser/llc_snap_defs.h"
 #include "net_parser/radiotap_defs.h"
 #include "attacks/components/sniffer_helper.h"
 #include "attacks/enterprise/eap_defs.h"
@@ -291,11 +292,13 @@ vector<uint8_t> extract_eapol(const frame_raw_t &p, const MacAddr &our_mac) {
 	const size_t dot11_hdr = hdr->subtype() >= dot11::QOS_DATA ? dot11::QOS_DATA_HDR_SIZE : sizeof(dot11::MgmtHdr);
 	// LLC+SNAP: AA AA 03 | OUI(3) | EtherType(2) = 8 bytes total
 	const size_t llc_off = rt_len + dot11_hdr;
-	if(p.size() < llc_off + LLC_SNAP_SIZE) return {};
-	if(p[llc_off] != LLC_SNAP_DSAP || p[llc_off + 1] != LLC_SNAP_DSAP || p[llc_off + 2] != LLC_SNAP_CTRL) return {};
-	if(p[llc_off + SNAP_ETYPE_OFF] != ETHERTYPE_EAPOL_HI || p[llc_off + SNAP_ETYPE_OFF + 1] != ETHERTYPE_EAPOL_LO) return {};
+	if(p.size() < llc_off + sizeof(llc_snap::Header)) return {};
+	const auto *llc = reinterpret_cast<const llc_snap::Header *>(p.data() + llc_off);
+	if(llc->llc.dsap != llc_snap::LLC_DSAP_SNAP || llc->llc.ssap != llc_snap::LLC_SSAP_SNAP ||
+	   llc->llc.control != llc_snap::LLC_CTRL_UI) return {};
+	if(byte_order::from_be<uint16_t>(llc->snap.ethertype) != llc_snap::ETHERTYPE_EAPOL) return {};
 	// EAPOL: version(1) + type(1) + length(2) + body; use length field to trim
-	const size_t eapol_off = llc_off + LLC_SNAP_SIZE;
+	const size_t eapol_off = llc_off + sizeof(llc_snap::Header);
 	if(p.size() < eapol_off + EAPOL_HDR_SIZE) return {};
 	const uint16_t body_len = (static_cast<uint16_t>(p[eapol_off + EAPOL_LEN_OFF]) << 8) | p[eapol_off + EAPOL_LEN_OFF + 1];
 	const size_t eapol_end = eapol_off + EAPOL_HDR_SIZE + body_len;

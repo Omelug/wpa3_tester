@@ -3,6 +3,7 @@
 #include <set>
 #include <sys/poll.h>
 #include "net_parser/dot11/dot11_defs.h"
+#include "net_parser/llc_snap_defs.h"
 #include "attacks/components/sniffer_helper.h"
 #include "attacks/enterprise/eap_helper.h"
 #include "logger/log.h"
@@ -35,14 +36,15 @@ static optional<monostate> handle_eap_frame(
 	const bool four_addr = hdr->is_set(dot11::FC1_TO_DS) && hdr->is_set(dot11::FC1_FROM_DS);
 	const size_t hdr_size = sizeof(dot11::MgmtHdr) + (four_addr ? MacAddr::len : 0) + (qos ? 2 : 0);
 	// RFC 3748 Sec.4: minimum EAP frame = EAP_HDR_SIZE bytes (Success/Failure)
-	if(frame.size() < rt_len + hdr_size + LLC_SNAP_SIZE + EAPOL_HDR_SIZE + EAP_HDR_SIZE) return nullopt;
-	const uint8_t *llc = frame.data() + rt_len + hdr_size;
-	if(llc[0] != LLC_SNAP_DSAP || llc[1] != LLC_SNAP_DSAP || llc[2] != LLC_SNAP_CTRL) return nullopt;
-	if(llc[SNAP_ETYPE_OFF] != ETHERTYPE_EAPOL_HI || llc[SNAP_ETYPE_OFF + 1] != ETHERTYPE_EAPOL_LO) return nullopt;
-	const uint8_t *eapol = llc + LLC_SNAP_SIZE;
+	if(frame.size() < rt_len + hdr_size + sizeof(llc_snap::Header) + EAPOL_HDR_SIZE + EAP_HDR_SIZE) return nullopt;
+	const auto *llc = reinterpret_cast<const llc_snap::Header *>(frame.data() + rt_len + hdr_size);
+	if(llc->llc.dsap != llc_snap::LLC_DSAP_SNAP || llc->llc.ssap != llc_snap::LLC_SSAP_SNAP ||
+	   llc->llc.control != llc_snap::LLC_CTRL_UI) return nullopt;
+	if(byte_order::from_be<uint16_t>(llc->snap.ethertype) != llc_snap::ETHERTYPE_EAPOL) return nullopt;
+	const uint8_t *eapol = frame.data() + rt_len + hdr_size + sizeof(llc_snap::Header);
 	if(eapol[EAPOL_TYPE_OFF] != EAPOL_EAP) return nullopt;
 	const uint8_t *eap_start = eapol + EAPOL_HDR_SIZE;
-	const size_t available = frame.size() - (rt_len + hdr_size + LLC_SNAP_SIZE + EAPOL_HDR_SIZE);
+	const size_t available = frame.size() - (rt_len + hdr_size + sizeof(llc_snap::Header) + EAPOL_HDR_SIZE);
 	// cap at EAPOL body-length field to exclude FCS appended by some adapters
 	const uint16_t eapol_body_len = (static_cast<uint16_t>(eapol[EAPOL_LEN_OFF]) << 8) | eapol[EAPOL_LEN_OFF + 1];
 	const size_t eap_len = min(static_cast<size_t>(eapol_body_len), available);

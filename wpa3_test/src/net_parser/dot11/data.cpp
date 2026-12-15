@@ -4,7 +4,7 @@
 #include <span>
 #include "net_parser/dot11/common.h"
 #include "net_parser/dot11/ie.h"
-#include "net_parser/eap_defs.h"
+#include "net_parser/llc_snap_defs.h"
 #include "net_parser/radiotap_defs.h"
 namespace wpa3_tester::dot11 {
 std::vector<uint8_t> make_null_data(const MacAddr &dst, const MacAddr &ap_mac, const bool more_data) {
@@ -70,10 +70,11 @@ std::vector<uint8_t> make_qos_data_frame(
 }
 std::vector<uint8_t> make_probe_request(
 	const MacAddr &dst, const MacAddr &src, const uint16_t seq_num,
-	const std::span<const uint8_t> ssid, const std::span<const uint8_t> rates) {
+	const std::span<const uint8_t> ssid, const std::span<const uint8_t> rates,
+	const std::optional<MacAddr> bssid) {
 	constexpr uint8_t fc0 = make_fc0(TYPE_MGMT, MGMT_PROBE_REQ);
 	const auto seq_ctl = static_cast<uint16_t>(seq_num << SEQCTL_SEQ_SHIFT);
-	auto f = build_data_hdr(fc0, 0, dst, src, dst, seq_ctl);
+	auto f = build_data_hdr(fc0, 0, dst, src, bssid.value_or(dst), seq_ctl);
 	push_ie(f, IE_SSID, ssid);
 	if(!rates.empty()) push_ie(f, IE_RATES, rates);
 	return f;
@@ -92,9 +93,10 @@ std::vector<uint8_t> make_null_data_to_ap(const MacAddr &ap, const MacAddr &sta,
 static std::vector<uint8_t> wrap_llc_snap_eapol(const std::span<const uint8_t> eapol_payload) {
 	// LLC/SNAP header for EAPOL: AA-AA-03-00-00-00-88-8E
 	// IEEE 802.11-2024, Annex M, Table M-1; IETF RFC 1042
+	const auto header_bytes = llc_snap::to_bytes(llc_snap::HDR_EAPOL);
 	std::vector<uint8_t> payload;
-	payload.reserve(eap::LLC_SNAP_EAPOL_HDR.size() + eapol_payload.size());
-	payload.insert(payload.end(), eap::LLC_SNAP_EAPOL_HDR.begin(), eap::LLC_SNAP_EAPOL_HDR.end());
+	payload.reserve(header_bytes.size() + eapol_payload.size());
+	payload.insert(payload.end(), header_bytes.begin(), header_bytes.end());
 	payload.insert(payload.end(), eapol_payload.begin(), eapol_payload.end());
 	return payload;
 }

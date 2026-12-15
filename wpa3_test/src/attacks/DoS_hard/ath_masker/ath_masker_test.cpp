@@ -1,17 +1,18 @@
-#include "attacks/DoS_hard/cookie_guzzler/cookie_guzzler.h"
-#include "attacks/mc_mitm/wifi_util.h"
+#include "attacks/mc_mitm/MonitorSocket.h"
 #include "config/RunStatus.h"
 #include "interrupt.h"
 #include "logger/log.h"
+#include "net_parser/channel_defs.h"
+#include "net_parser/dot11/data.h"
 #include "observer/tshark_wrapper.h"
 #include "setup/program.h"
 #include "system/firmware/ath9k_htc.h"
 #include "system/hw_capabilities.h"
 
 using namespace std;
-using namespace Tins;
 
 namespace wpa3_tester::ath_masker_test {
+
 void setup_attack(RunStatus &rs) {
 	program::start(rs, "ap");
 	rs.process_manager.wait_for("ap", "AP-ENABLED", chrono::seconds(40));
@@ -23,28 +24,19 @@ void run_attack(RunStatus &rs) {
 	const auto att = rs.get_actor("attacker");
 	const auto ap = rs.get_actor("ap");
 
-	const NetworkInterface iface(att.get(SK::iface));
-	PacketSender sender(iface);
+	const MonitorSocket sender(att.get(SK::iface), att[SK::netns]);
+	const MacAddr ap_mac = ap.get(SK::mac);
 
 	for(int i = 0; i < test_count; ++i) {
-		auto ath_mac = firmware::get_rotating_ath_masker_mac(att.get(SK::mac));
-
-		Dot11ProbeRequest probe(tins_mac(MacAddr::broadcast()), tins_mac(ath_mac));
-		probe.addr3(ap.get(SK::mac));
-		probe.ssid("");
-		probe.supported_rates({ 1.0f, 2.0f, 5.5f, 11.0f });
-		RadioTap radiotap{};
-		//Channel ch;
-		//ch.ch_num = stoi(ap.get(SK::channel)); //FIXME band fromconfig
-
-		//const int freq_mhz = hw_capabilities::channel_to_freq(ch);
-		//radiotap.channel(freq_mhz, RadioTap::OFDM);
-		radiotap.inner_pdu(probe);
-		//radiotap.flags(RadioTap::FCS);
+		const MacAddr ath_mac = firmware::get_rotating_ath_masker_mac(att.get(SK::mac));
+		const frame_raw_t probe = dot11::make_probe_request(
+			MacAddr::broadcast(), ath_mac, 0, {}, dot11::PROBE_REQ_RATES_1_2_5_5_11, ap_mac);
 
 		try {
-			sender.send(radiotap, iface);
-		} catch(const pcap_error &e) { log(LogLevel::ERROR, "PCAP Error: ", e.what()); } catch(const exception &e) {
+			sender.send(probe, Channel{});
+		} catch(const run_err &e) {
+			log(LogLevel::ERROR, "PCAP Error: {}", e.what());
+		} catch(const exception &e) {
 			log(LogLevel::ERROR, "General Error: {}", e.what());
 		}
 

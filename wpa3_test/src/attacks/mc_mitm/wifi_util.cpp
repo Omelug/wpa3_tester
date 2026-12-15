@@ -42,7 +42,7 @@ EapolMsg get_eapol_msg_num(const frame_raw_t &raw, const bool print) {
 	if(it == raw.end()) return EapolMsg::Unknown;
 	const size_t off = static_cast<size_t>(it - raw.begin()) + 2;
 	if(off + eap::EAPOL_KEY_MIN_SIZE > raw.size()) return EapolMsg::Unknown;
-	if(raw[off + eap::EAPOL_KEY_OFF_TYPE] != eap::EAPOL_KEY) return EapolMsg::Unknown;
+	if(raw[off + eap::EAPOL_TYPE_OFF] != eap::EAPOL_KEY) return EapolMsg::Unknown;
 	const uint8_t ki_hi = raw[off + eap::EAPOL_KEY_OFF_KI_HI];
 	const uint8_t ki_lo = raw[off + eap::EAPOL_KEY_OFF_KI_LO];
 	const bool key_type = ki_lo & eap::KI_LO_TYPE;
@@ -77,7 +77,7 @@ string eap_description(const frame_raw_t &raw) {
 	if(it == raw.end()) return "EAPOL?";
 	const size_t off = static_cast<size_t>(it - raw.begin()) + 2;
 	if(off + 2 > raw.size()) return "EAPOL?";
-	if(raw[off + 1] != EAPOL_EAP) return "EAPOL type=" + to_string(raw[off + 1]);
+	if(raw[off + 1] != EAPOL_EAP) return "EAPOL type=" + std::to_string(raw[off + 1]);
 	if(off + EAP_CODE_OFF >= raw.size()) return "EAP";
 	const auto code = static_cast<EapCode>(raw[off + EAP_CODE_OFF]);
 	if(code == CODE_SUCCESS || code == CODE_FAILURE) return "EAP " + string(to_string(code));
@@ -85,7 +85,7 @@ string eap_description(const frame_raw_t &raw) {
 		if(off + EAP_TYPE_OFF >= raw.size()) return "EAP " + string(to_string(code));
 		return "EAP " + string(to_string(code)) + " " + string(to_string(static_cast<EapType>(raw[off + EAP_TYPE_OFF])));
 	}
-	return "EAP code=" + to_string(raw[off + eap::EAP_CODE_OFF]);
+	return "EAP code=" + std::to_string(raw[off + eap::EAP_CODE_OFF]);
 }
 vector<uint8_t> ensure_radiotap(const frame_raw_t &raw) {
 	if(raw.size() < radiotap::RT_HDR_SIZE) throw run_err("ensure_radiotap: frame too short ({} bytes)", raw.size());

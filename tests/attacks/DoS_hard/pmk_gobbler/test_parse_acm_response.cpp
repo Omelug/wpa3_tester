@@ -5,7 +5,6 @@
 #include "pcap_helper.h"
 
 using namespace std;
-using namespace Tins;
 using namespace wpa3_tester::pmk_gobbler;
 
 namespace wpa3_tester {

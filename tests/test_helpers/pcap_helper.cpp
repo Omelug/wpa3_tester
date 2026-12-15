@@ -1,6 +1,7 @@
 #include <vector>
 #include <pcap/pcap.h>
 
+#include "pcap_helper.h"
 #include "config/RunStatus.h"
 #include "logger/error_log.h"
 

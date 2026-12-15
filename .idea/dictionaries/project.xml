@@ -346,6 +346,7 @@
       <w>rwxrwxrwx</w>
       <w>seqctl</w>
       <w>setcap</w>
+      <w>setfilter</w>
       <w>setnonblock</w>
       <w>setsid</w>
       <w>siocgifflags</w>

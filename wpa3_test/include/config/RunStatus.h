@@ -3,7 +3,6 @@
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <string>
-#include <tins/pdu.h>
 #include <unordered_map>
 #include <vector>
 #include "Actor_Config/ActorPtr.h"
@@ -103,7 +102,6 @@ public:
 		const std::filesystem::path &config_path, std::string testName = "", const std::string &sub_folder = "");
 	void clean();
 	void execute();
-	static void solve_new_pdu(Tins::PDU &pdu, ActorMACMap &seen, AssocMap &assoc);
 	static void solve_new_pdu(const frame_raw_t &frame, ActorMACMap &seen, AssocMap &assoc);
 	static bool should_skip(const std::filesystem::path &p);
 	static std::unordered_map<std::string, std::string> scan_attack_configs(CONFIG_TYPE ct = TEST);

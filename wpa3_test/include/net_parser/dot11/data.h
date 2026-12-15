@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 #include "net_parser/mac_addr.h"
@@ -43,10 +44,12 @@ std::vector<uint8_t> make_qos_data_frame(
 	std::span<const uint8_t> payload = {});
 // Build a Probe Request management frame with SSID and optional Supported Rates IEs.
 // IEEE 802.11-2024, Section 9.3.3.10
+// addr1=RA (dst), addr2=TA (src), addr3=BSSID (defaults to dst).
 std::vector<uint8_t> make_probe_request(
 	const MacAddr &dst, const MacAddr &src, uint16_t seq_num,
 	std::span<const uint8_t> ssid = {},
-	std::span<const uint8_t> rates = {});
+	std::span<const uint8_t> rates = {},
+	std::optional<MacAddr> bssid = std::nullopt);
 // Build a Data frame (ToDS=1, no radiotap) with LLC/SNAP-encapsulated EAPOL payload (STA -> AP).
 // IEEE 802.11-2024, Section 9.3.2 + Annex M, Table M-1 (LLC/SNAP)
 std::vector<uint8_t> make_data_eapol(const MacAddr &ap, const MacAddr &sta,

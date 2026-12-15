@@ -1,6 +1,7 @@
 #pragma once
+#include <cstdint>
+#include <optional>
 #include <string>
-#include <tins/tins.h>
 #include <unordered_map>
 
 #include "attacks/sae_helper.h"

@@ -93,7 +93,10 @@ struct MgmtHdr {
 static_assert(sizeof(MgmtHdr) == 24);
 // QoS Control (2 B) appended after MgmtHdr for QoS data subtypes
 // IEEE 802.11-2024, Section 9.2.4.5
-constexpr size_t  QOS_DATA_HDR_SIZE  = sizeof(MgmtHdr) + 2;
+constexpr size_t  QOS_CONTROL_SIZE   = sizeof(uint16_t);
+constexpr size_t  QOS_DATA_HDR_SIZE  = sizeof(MgmtHdr) + QOS_CONTROL_SIZE;
+// FCS field is a 32-bit CRC - IEEE 802.11-2024, Section 9.2.4.9
+constexpr size_t  FCS_SIZE           = 4;
 // QoS Control low-byte bit masks - IEEE 802.11-2024, Section 9.2.4.5.1, Figure 9-10
 constexpr uint8_t QOS_TID_MASK       = 0x0F; // bits 3:0 - Traffic Identifier
 constexpr uint8_t QOS_AMSDU_PRESENT  = 0x80; // bit  7   - A-MSDU Present (non-mesh QoS Data)

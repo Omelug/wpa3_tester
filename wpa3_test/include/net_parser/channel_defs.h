@@ -91,6 +91,14 @@ constexpr uint8_t RATE_12_MBPS       = 0x18; // 12 Mbps
 constexpr std::array PROBE_REQ_RATES = {
 	RATE_1_5_MBPS, RATE_9_MBPS, RATE_11_MBPS_BASIC, RATE_12_MBPS
 };
+// Legacy DSSS/CCK Supported Rates set used by the ath_masker probe request.
+constexpr uint8_t RATE_1_MBPS   = 0x02; // 1 Mbps
+constexpr uint8_t RATE_2_MBPS   = 0x04; // 2 Mbps
+constexpr uint8_t RATE_5_5_MBPS = 0x0B; // 5.5 Mbps
+constexpr uint8_t RATE_11_MBPS  = 0x16; // 11 Mbps
+constexpr std::array PROBE_REQ_RATES_1_2_5_5_11 = {
+	RATE_1_MBPS, RATE_2_MBPS, RATE_5_5_MBPS, RATE_11_MBPS
+};
 // Secondary Channel Offset field values - IEEE 802.11-2024, Section 9.4.2.57, Table 9-158
 // bits 0-1 of HT Operation IE byte[1]
 constexpr uint8_t HT_SEC_CHAN_MASK = 0x03;

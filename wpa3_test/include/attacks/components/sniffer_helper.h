@@ -1,8 +1,12 @@
 #pragma once
 #include <cerrno>
+#include <chrono>
+#include <memory>
+#include <optional>
 #include <pcap/pcap.h>
+#include <string>
 #include <sys/poll.h>
-#include <tins/pdu.h>
+#include <variant>
 #include "interrupt.h"
 #include "system/hw_capabilities.h"
 #include "logger/error_log.h"
@@ -63,41 +67,5 @@ std::variant<T, StopReason> poll_sniffer(pcap_t *handle, const std::optional<std
 		}
 	}
 	return StopReason::Interrupted;
-}
-template<typename T, typename Handler>
-std::variant<T, StopReason> poll_sniffer_pdu(Handler &&on_frame, const std::string &interface,
-	const std::string &filter = "", const std::optional<std::chrono::milliseconds> timeout = std::nullopt) {
-	Tins::SnifferConfiguration sniff_config;
-	sniff_config.set_timeout(100); //TODO hardcoded
-	sniff_config.set_immediate_mode(true);
-	sniff_config.set_filter(filter);
-	log(LogLevel::INFO, "Scanning with {}", filter);
-	Tins::Sniffer sniffer(interface, sniff_config);
-	const int pcap_fd = pcap_get_selectable_fd(sniffer.get_pcap_handle());
-	if(pcap_fd == -1) throw run_err("pcap fd not selectable");
-	pollfd pfds[2] = {
-		{ .fd = pcap_fd, .events = POLLIN, .revents = 0 },
-		{ .fd = g_interrupt_pipe.read_fd, .events = POLLIN, .revents = 0 },
-	};
-	const auto deadline = timeout ? std::optional{ std::chrono::steady_clock::now() + timeout.value() } : std::nullopt;
-	while(true) {
-		int remaining_ms = -1;
-		if(deadline) {
-			remaining_ms = static_cast<int>(
-				std::chrono::duration_cast<std::chrono::milliseconds>(*deadline - std::chrono::steady_clock::now())
-					.count());
-			if(remaining_ms <= 0) return StopReason::Timeout;
-		}
-		const int ret = poll(pfds, 2, remaining_ms);
-		if(ret < 0) {
-			if(errno == EINTR) continue;
-			throw run_err("poll error: " + std::to_string(errno));
-		}
-		if(pfds[1].revents & POLLIN) return StopReason::Interrupted;
-		if(ret == 0 || !(pfds[0].revents & POLLIN)) continue;
-		if(const std::unique_ptr<Tins::PDU> pdu{ sniffer.next_packet() }) {
-			if(auto result = on_frame(*pdu)) return std::move(*result);
-		}
-	}
 }
 }

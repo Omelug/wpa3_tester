@@ -1,8 +1,11 @@
 #pragma once
 #include <atomic>
+#include <cstdint>
 #include <mutex>
+#include <optional>
 #include <string>
-#include <tins/hw_address.h>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "attacks/DoS_hard/dos_helpers.h"

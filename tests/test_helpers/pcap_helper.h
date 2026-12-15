@@ -1,5 +1,6 @@
 #pragma once
 #include <vector>
+#include <tins/radiotap.h>
 
 #include "config/RunStatus.h"
 

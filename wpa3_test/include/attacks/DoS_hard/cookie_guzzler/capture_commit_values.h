@@ -1,5 +1,7 @@
 #pragma once
-#include <tins/hw_address.h>
+#include <optional>
+#include <pcap/pcap.h>
+#include <string>
 #include "attacks/DoS_hard/cookie_guzzler/cookie_guzzler.h"
 #include "config/RunStatus.h"
 

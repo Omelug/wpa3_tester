@@ -3,8 +3,8 @@
 #include "attacks/mc_mitm/ssid_confusion/ssid_helper.h"
 #include "net_parser/eap_defs.h"
 #include "net_parser/kde_defs.h"
+
 namespace wpa3_tester::ssid_confusion {
-using namespace Tins;
 using namespace std;
 //TODO test
 // Strip PMKID KDE from EAPOL-Key msg1 key data (IEEE 802.11-2024, Sec.12.7.2, Fig 12-40).

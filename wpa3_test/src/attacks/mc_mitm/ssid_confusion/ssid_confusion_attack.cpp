@@ -14,7 +14,6 @@
 #include "visual/result_helper.h"
 
 using namespace std;
-using namespace Tins;
 using namespace chrono;
 
 namespace wpa3_tester::ssid_confusion {

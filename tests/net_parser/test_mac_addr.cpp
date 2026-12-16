@@ -48,7 +48,7 @@ TEST_CASE("MacAddr - comparison") {
 	const MacAddr c("00:11:22:33:44:55");
 	CHECK_EQ(a, b);
 	CHECK_NE(a, c);
-	CHECK(c < a);
+	CHECK_LT(c, a);
 }
 TEST_CASE("MacAddr - formatter") {
 	CHECK_EQ(std::format("{}", MacAddr("aa:bb:cc:dd:ee:ff")), "aa:bb:cc:dd:ee:ff");

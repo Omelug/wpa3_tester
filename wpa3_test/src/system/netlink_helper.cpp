@@ -67,7 +67,7 @@ nl80211_iftype query_wifi_iftype(const string_view iface_name, const optional<st
 // up correctly
 [[nodiscard]] bool iface_is_up(const string_view iface_name, const optional<string> &netns){
 	return get_iface_flags(iface_name, netns).transform([](const short f){
-		return (f & IFF_UP) != 0 /*&& (f & IFF_RUNNING) != 0*/;
+		return (f & IFF_UP) != 0;
 	}).value_or(false);
 }
 // down correctly

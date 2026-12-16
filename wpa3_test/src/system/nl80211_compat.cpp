@@ -44,19 +44,20 @@ void check_CSA(nlattr **attrs, NlCaps *caps){
 		}
 	}
 }
+static bool ext_feat_set(const uint8_t *ext, size_t len, uint32_t feat){
+	return feat / 8 < len && (ext[feat / 8] >> (feat % 8) & 1);
+}
 void check_beacon_prot(nlattr * attrs[], NlCaps * caps){
 	if(!attrs[NL80211_ATTR_EXT_FEATURES]) return;
-	const uint8_t *ext_features = static_cast<uint8_t *>(nla_data(attrs[NL80211_ATTR_EXT_FEATURES]));
-	const int len = nla_len(attrs[NL80211_ATTR_EXT_FEATURES]);
-	constexpr int feature = NL80211_EXT_FEATURE_BEACON_PROTECTION;
-	if(feature / 8 < len) caps->beacon_prot = ext_features[feature / 8] >> (feature % 8) & 1;
+	const auto *ext = static_cast<uint8_t *>(nla_data(attrs[NL80211_ATTR_EXT_FEATURES]));
+	const size_t len = nla_len(attrs[NL80211_ATTR_EXT_FEATURES]);
+	caps->beacon_prot = ext_feat_set(ext, len, NL80211_EXT_FEATURE_BEACON_PROTECTION);
 }
 void check_OCV(nlattr **attrs, NlCaps *caps){
 	if(!attrs[NL80211_ATTR_EXT_FEATURES]) return;
-	const uint8_t *ext = static_cast<uint8_t *>(nla_data(attrs[NL80211_ATTR_EXT_FEATURES]));
-	const int len = nla_len(attrs[NL80211_ATTR_EXT_FEATURES]);
-	constexpr int feature = NL80211_EXT_FEATURE_OPERATING_CHANNEL_VALIDATION;
-	if(feature / 8 < len) caps->ocv = ext[feature / 8] >> (feature % 8) & 1;
+	const auto *ext = static_cast<uint8_t *>(nla_data(attrs[NL80211_ATTR_EXT_FEATURES]));
+	const size_t len = nla_len(attrs[NL80211_ATTR_EXT_FEATURES]);
+	caps->ocv = ext_feat_set(ext, len, NL80211_EXT_FEATURE_OPERATING_CHANNEL_VALIDATION);
 }
 void check_MFP(nlattr **attrs, NlCaps *caps){
 	if(!attrs[NL80211_ATTR_CIPHER_SUITES]) return;
@@ -91,14 +92,8 @@ void check_OWE(nlattr **attrs, NlCaps *caps){
 	if(attrs[NL80211_ATTR_EXT_FEATURES]){
 		const auto *ext = static_cast<const uint8_t *>(nla_data(attrs[NL80211_ATTR_EXT_FEATURES]));
 		const size_t ext_len = nla_len(attrs[NL80211_ATTR_EXT_FEATURES]);
-		for(const uint32_t feat : {
-			static_cast<uint32_t>(NL80211_EXT_FEATURE_OWE_OFFLOAD),
-			static_cast<uint32_t>(NL80211_EXT_FEATURE_OWE_OFFLOAD_AP)
-		}){
-			const uint32_t byte_idx = feat / 8; // TODO simplify near functions
-			const uint8_t  bit_mask = 1u << (feat % 8);
-			if(ext_len > byte_idx && (ext[byte_idx] & bit_mask)){ caps->owe = true; return; }
-		}
+		if(ext_feat_set(ext, ext_len, NL80211_EXT_FEATURE_OWE_OFFLOAD) ||
+		   ext_feat_set(ext, ext_len, NL80211_EXT_FEATURE_OWE_OFFLOAD_AP)){ caps->owe = true; return; }
 	}
 }
 void check_WPA3_SAE(nlattr **attrs, NlCaps *caps){
@@ -109,24 +104,12 @@ void check_WPA3_SAE(nlattr **attrs, NlCaps *caps){
 		}
 	}
 	if(attrs[NL80211_ATTR_EXT_FEATURES]){
-		void *ext_features_data = nla_data(attrs[NL80211_ATTR_EXT_FEATURES]);
-		const size_t ext_features_len = nla_len(attrs[NL80211_ATTR_EXT_FEATURES]);
-		constexpr uint32_t STA_BYTE_INDEX = NL80211_EXT_FEATURE_SAE_OFFLOAD / 8;      // 7
-		constexpr uint32_t STA_BIT_MASK = 1 << (NL80211_EXT_FEATURE_SAE_OFFLOAD % 8); // 1 << 4 (16)
-		if(ext_features_len > STA_BYTE_INDEX){
-			const uint8_t target_byte = static_cast<uint8_t *>(ext_features_data)[STA_BYTE_INDEX];
-			if(target_byte & STA_BIT_MASK){
-				caps->wpa3_sae = true; //SAE supported by hardware (can be accelerated with chip)
-			}
-		}
-		constexpr uint32_t AP_BYTE_INDEX = NL80211_EXT_FEATURE_SAE_OFFLOAD_AP / 8;
-		constexpr uint32_t AP_BIT_MASK = 1 << (NL80211_EXT_FEATURE_SAE_OFFLOAD_AP % 8);
-		if(ext_features_len > AP_BYTE_INDEX){
-			if(const uint8_t target_byte = static_cast<uint8_t *>(ext_features_data)[AP_BYTE_INDEX]; target_byte &
-				AP_BIT_MASK){
-				caps->wpa3_sae = true; // AP can use WPA3, STA not //FIXME separate?
-			}
-		}
+		const auto *ext = static_cast<uint8_t *>(nla_data(attrs[NL80211_ATTR_EXT_FEATURES]));
+		const size_t len = nla_len(attrs[NL80211_ATTR_EXT_FEATURES]);
+		if(ext_feat_set(ext, len, NL80211_EXT_FEATURE_SAE_OFFLOAD))
+			caps->wpa3_sae = true; //SAE supported by hardware (can be accelerated with chip)
+		if(ext_feat_set(ext, len, NL80211_EXT_FEATURE_SAE_OFFLOAD_AP))
+			caps->wpa3_sae = true; // AP can use WPA3, STA not //FIXME separate?
 	}
 }
 void hw_capabilities::check_band_caps(nlattr * attrs[], NlCaps * caps){

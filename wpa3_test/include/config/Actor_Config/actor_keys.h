@@ -40,10 +40,10 @@ enum class SK : uint8_t {
 // Bool keys
 enum class BK : uint8_t {
 	AP,
-	STA, //TODO are STA and managed different?
-	monitor,
-	managed,
-	active_monitor,
+	STA,     // capability: driver supports station mode
+	monitor, // active: switch iface to monitor mode (triggers set_managed_mode)
+	managed, // active: switch iface to managed mode (triggers set_managed_mode)
+	active_monitor, // only suuport
 	control_monitor,
 	sniff_iface,
 	//THIS IS ONLY SUPPORT, NOT ACTIVE/USAGE

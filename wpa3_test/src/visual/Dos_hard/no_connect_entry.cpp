@@ -48,7 +48,7 @@ void NoConnectEntry::render_table(overview::HtmlGuard &f, const string &module, 
 	helper::div_card<NoConnectEntry>(
 		f, module, suite_data_dir, [&](overview::HtmlGuard &hg, const vector<NoConnectEntry> &entries) {
 			HtmlPathTable t(hg, entries, t_name);
-#define COL(name, body) col((name), [&]([[maybe_unused]] const auto &e) { (body); })
+#define COL(name, body) col((name), [&]([[maybe_unused]] const auto &e) { body; })
 			t.build([&](auto col) {
 				 COL("Test", hg << overview::test_name_cell(e.test_folder, e.name, page_dir));
 				 if(ranges::any_of(entries, [](const auto &e) { return e.client_connected.has_value(); }))

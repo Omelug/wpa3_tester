@@ -7,7 +7,7 @@ VPNS (At least Mullvad had some conflicts with it )
 
 - ignore_interfaces are name specific - so you need same names after restart
 - ignore_interfaces are for example f=ro internet connection
-  How hard link mac to name on debian :
+  How hard link MAC to name on debian :
   ```sudo vim /etc/systemd/network/10-internal-wifi.link```
 
 ```

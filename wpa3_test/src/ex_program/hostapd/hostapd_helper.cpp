@@ -11,7 +11,8 @@
 #include <nlohmann/json.hpp>
 #include <regex>
 #include <set>
-#include "observer/tshark_wrapper.h" namespace wpa3_tester::hostapd{
+#include "observer/tshark_wrapper.h"
+namespace wpa3_tester::hostapd{
 using namespace std;
 using namespace filesystem;
 using namespace wpa3_tester;
@@ -441,7 +442,7 @@ static optional<uint8_t> akm_type_from_text(const string &text){
 }
 string get_mfp_from_supplicant(const path &conf){
 	if(!exists(conf)) return {};
-	const string val = get_conf_value(conf, {"ieee80211w"});
+	const string val = hostapd::get_conf_value(conf, {"ieee80211w"});
 	if(val == "1") return "OPTIONAL";
 	if(val == "2") return "REQUIRED";
 	if(val == "0") return "OFF";

@@ -4,14 +4,11 @@
 #include <fstream>
 #include <optional>
 #include <string>
-
 #include "default.h"
 #include "logger/report.h"
-
 using namespace std;
 using namespace filesystem;
 using namespace wpa3_tester::report;
-
 struct ReportFixture {
 	path dir;
 	explicit ReportFixture(const string &name):
@@ -24,19 +21,16 @@ struct ReportFixture {
 	}
 	~ReportFixture() { remove_all(dir); }
 };
-
 TEST_CASE("ReportGuard - creates report.md") {
 	ReportFixture fx("rg_creates");
 	{ ReportGuard rg(fx.dir); }
 	CHECK(exists(fx.dir / REPORT_NAME));
 }
-
 TEST_CASE("ReportGuard - operator bool") {
 	ReportFixture fx("rg_bool");
 	ReportGuard rg(fx.dir);
-	CHECK_LT(static_cast, bool>(rg));
+	CHECK(static_cast<bool>(rg));
 }
-
 TEST_CASE("ReportGuard - string: non-empty written as-is") {
 	ReportFixture fx("rg_str");
 	{
@@ -45,7 +39,6 @@ TEST_CASE("ReportGuard - string: non-empty written as-is") {
 	}
 	CHECK_EQ(fx.read_report(), "hello");
 }
-
 TEST_CASE("ReportGuard - string: empty written as '?'") {
 	ReportFixture fx("rg_str_empty");
 	{
@@ -54,7 +47,6 @@ TEST_CASE("ReportGuard - string: empty written as '?'") {
 	}
 	CHECK_EQ(fx.read_report(), "?");
 }
-
 TEST_CASE("ReportGuard - bool true -> 'yes'") {
 	ReportFixture fx("rg_bool_true");
 	{
@@ -63,7 +55,6 @@ TEST_CASE("ReportGuard - bool true -> 'yes'") {
 	}
 	CHECK_EQ(fx.read_report(), "yes");
 }
-
 TEST_CASE("ReportGuard - bool false -> 'no'") {
 	ReportFixture fx("rg_bool_false");
 	{
@@ -72,7 +63,6 @@ TEST_CASE("ReportGuard - bool false -> 'no'") {
 	}
 	CHECK_EQ(fx.read_report(), "no");
 }
-
 TEST_CASE("ReportGuard - optional<bool> true -> 'yes'") {
 	ReportFixture fx("rg_opt_true");
 	{
@@ -81,7 +71,6 @@ TEST_CASE("ReportGuard - optional<bool> true -> 'yes'") {
 	}
 	CHECK_EQ(fx.read_report(), "yes");
 }
-
 TEST_CASE("ReportGuard - optional<bool> false -> 'no'") {
 	ReportFixture fx("rg_opt_false");
 	{
@@ -90,7 +79,6 @@ TEST_CASE("ReportGuard - optional<bool> false -> 'no'") {
 	}
 	CHECK_EQ(fx.read_report(), "no");
 }
-
 TEST_CASE("ReportGuard - optional<bool> nullopt -> 'N/A'") {
 	ReportFixture fx("rg_opt_null");
 	{
@@ -99,7 +87,6 @@ TEST_CASE("ReportGuard - optional<bool> nullopt -> 'N/A'") {
 	}
 	CHECK_EQ(fx.read_report(), "-");
 }
-
 TEST_CASE("ReportGuard - path relativized to run_dir") {
 	ReportFixture fx("rg_path");
 	{
@@ -108,7 +95,6 @@ TEST_CASE("ReportGuard - path relativized to run_dir") {
 	}
 	CHECK_EQ(fx.read_report(), string("subdir/file.txt"));
 }
-
 TEST_CASE("ReportGuard - path already relative unchanged") {
 	ReportFixture fx("rg_path_rel");
 	{
@@ -117,7 +103,6 @@ TEST_CASE("ReportGuard - path already relative unchanged") {
 	}
 	CHECK_EQ(fx.read_report(), string("subdir/file.txt"));
 }
-
 TEST_CASE("ReportGuard - chaining preserves overloads") {
 	ReportFixture fx("rg_chain");
 	{
@@ -126,7 +111,6 @@ TEST_CASE("ReportGuard - chaining preserves overloads") {
 	}
 	CHECK_EQ(fx.read_report(), "val=yes opt=- path=x.txt");
 }
-
 TEST_CASE("ReportGuard - integer passthrough") {
 	ReportFixture fx("rg_int");
 	{
@@ -135,7 +119,6 @@ TEST_CASE("ReportGuard - integer passthrough") {
 	}
 	CHECK_EQ(fx.read_report(), "42");
 }
-
 TEST_CASE("ReportGuard - Link: existing path rendered as relative markdown link") {
 	ReportFixture fx("link_exists");
 	const path file = fx.dir / "sub" / REPORT_NAME;
@@ -147,7 +130,6 @@ TEST_CASE("ReportGuard - Link: existing path rendered as relative markdown link"
 	}
 	CHECK_EQ(fx.read_report(), "[label](sub/report.md)");
 }
-
 TEST_CASE("ReportGuard - Link: relative path left as-is") {
 	ReportFixture fx("link_rel");
 	const path file = fx.dir / "sub" / REPORT_NAME;
@@ -159,7 +141,6 @@ TEST_CASE("ReportGuard - Link: relative path left as-is") {
 	}
 	CHECK_EQ(fx.read_report(), "[label](sub/report.md)");
 }
-
 TEST_CASE("ReportGuard - Link: missing path renders plain text") {
 	ReportFixture fx("link_missing");
 	{

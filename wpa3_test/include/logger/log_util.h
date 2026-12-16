@@ -1,6 +1,7 @@
 #pragma once
 #include <optional>
 #include "config/Actor_Config/actor_keys.h"
+#include "config/RunStatus.h"
 #include "log.h"
 namespace wpa3_tester {
 void log_actor_map(const std::string &name, const ActorMap &m);

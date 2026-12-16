@@ -7,23 +7,17 @@
 #include <string>
 #include <utility>
 #include <vector>
-
 #include "config/RunStatus.h"
 #include "ex_program/hostapd/hostapd_helper.h"
 #include "logger/log.h"
 #include "overview/described.h"
 #include "overview/html_guard.h"
-
 class GraphElements;
-
 namespace wpa3_tester::visual::helper {
 std::optional<nlohmann::json> load_result_json(const std::filesystem::path &test_folder);
-
 TimeWindow get_run_window(const RunStatus &rs);
 TimeWindow get_run_window(const RunStatus &rs, const ActorPtr &actor);
-
 std::pair<std::optional<bool>, std::optional<hostapd::CrackResult>>
-
 //helper function
 // DISCLAIMER: some helpers only works for ap, client, attacker and rogue_ap
 hostapd_mana_crack(const RunStatus &rs, std::vector<std::unique_ptr<GraphElements>> &elements);
@@ -36,22 +30,18 @@ described_bool get_client_disconnected(const RunStatus &rs, TimeWindow window = 
 described_bool get_ap_disconnected(const RunStatus &rs, const std::string &client_mac, TimeWindow window = {});
 described_str get_ap_WPA_support(const RunStatus &rs);
 described_str get_client_scanning(const RunStatus &rs, TimeWindow window = {});
-described_str get_ap_wpa3_trans_disable(const RunStatus &rs, TimeWindow time_window = {}, std::string password = {});
-
+described_str get_ap_wpa3_trans_disable(const RunStatus &rs, TimeWindow time_window = {}, const std::string &password = {});
 void img_cell(overview::HtmlGuard &hg, const std::filesystem::path &png, const std::filesystem::path &page_dir);
-
 // Entry template
 template<typename T>
 inline constexpr bool is_optional_field = false;
 template<typename T>
 inline constexpr bool is_optional_field<std::optional<T>> = true;
-
 // display-only fields: never stored in result.json
 template<typename T>
 inline constexpr bool is_pair_field = false;
 template<typename A, typename B>
 inline constexpr bool is_pair_field<std::pair<A, B>> = true;
-
 template<typename T>
 T entry_default() {
 	return T{};
@@ -64,7 +54,6 @@ template<>
 inline std::optional<std::string> entry_default<std::optional<std::string>>() {
 	return "-";
 }
-
 // load field values by matching field name to JSON key
 template<typename Entry>
 Entry load_result_default(const nlohmann::json &result) {
@@ -91,12 +80,10 @@ Entry load_result_default(const nlohmann::json &result) {
 		});
 	return e;
 }
-
 template<typename Entry>
 Entry load_result_default(const std::filesystem::path &test_folder) {
 	const auto result = load_result_json(test_folder);
 	if(!result) return Entry{};
 	return load_result_default<Entry>(*result);
 }
-
 }

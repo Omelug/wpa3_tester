@@ -4,11 +4,13 @@
 #include "types.h"
 #include <algorithm>
 #include <cstdio>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <print>
 #include <string>
 #include <string_view>
+#include <unistd.h>
 #include <vector>
 
 
@@ -16,11 +18,80 @@ using namespace std;
 using namespace std::chrono;
 using namespace std::filesystem;
 
+// Parse epoch seconds from a combined.log line: "2026-12-09T22:51:14.xxx+0100 ..."
+static int64_t parse_log_epoch_sec(const string& line)
+{
+    tm t{};
+    const char* p = strptime(line.c_str(), "%Y-%m-%dT%H:%M:%S", &t);
+    if (!p) return 0;
+    while (*p && *p != '+' && *p != '-') ++p; // skip fractional seconds
+    int tz_offset_sec = 0;
+    if (*p == '+' || *p == '-') {
+        const int sign = (*p++ == '+') ? 1 : -1;
+        int hhmm = 0;
+        for (int i = 0; i < 4 && isdigit(*p); ++i, ++p) hhmm = hhmm * 10 + (*p - '0');
+        tz_offset_sec = sign * (hhmm / 100 * 3600 + hhmm % 100 * 60);
+    }
+    t.tm_isdst = 0;
+    return static_cast<int64_t>(timegm(&t)) - tz_offset_sec;
+}
+
+// Return {attack_start_sec, attack_stop_sec} from the combined.log next to pcap.
+// Finds combined.log by walking up to the parent of "observer/", then logger/.
+static pair<int64_t,int64_t> attack_window(const path& pcap)
+{
+    // pcap is at <test>/observer/<obs>/attacker_capture.pcap
+    // combined.log is at   <test>/logger/combined.log
+    path p = pcap.parent_path();
+    while (!p.empty() && p.filename() != "observer")
+        p = p.parent_path();
+    if (p.empty()) return {};
+    path log = p.parent_path() / "logger" / "combined.log";
+    if (!exists(log)) return {};
+
+    int64_t start = 0, stop = 0;
+    ifstream f(log);
+    string line;
+    while (getline(f, line)) {
+        if (!start && line.contains("@attack_start")) start = parse_log_epoch_sec(line);
+        else if (!stop && line.contains("@attack_stop"))  stop  = parse_log_epoch_sec(line);
+    }
+    return {start, stop};
+}
+
+// Trim pcap to [start_sec, stop_sec] using editcap.
+// Returns temp path on success, empty path on failure (caller uses original).
+// Caller must unlink the returned path when done.
+static path trim_pcap(const path& pcap, int64_t start_sec, int64_t stop_sec)
+{
+    if (!start_sec && !stop_sec) return {};
+
+    char tmpl[] = "/tmp/wids_trimXXXXXX.pcap";
+    int fd = mkstemps(tmpl, 5);
+    if (fd < 0) return {};
+    close(fd);
+
+    auto fmt_utc = [](int64_t sec) {
+        tm t{}; time_t s = sec; gmtime_r(&s, &t);
+        char buf[32]; strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%S", &t);
+        return string(buf);
+    };
+
+    string cmd = "editcap";
+    if (start_sec) cmd += " -A '" + fmt_utc(start_sec) + "'";
+    if (stop_sec)  cmd += " -B '" + fmt_utc(stop_sec)  + "'";
+    cmd += " '" + pcap.string() + "' '" + string(tmpl) + "' 2>/dev/null";
+
+    if (system(cmd.c_str()) != 0) { unlink(tmpl); return {}; }
+    return path{tmpl};
+}
+
 static void usage(const char* argv0){
     std::println(stderr,
         "Usage:\n  {} --data_dir <path> [--out <dir>] [--force]\n  {} --pcap <file>     [--out <dir>] [--force]\n       [--test_name <n>] [--observer <o>] [--attacker <a>]\n\n  --data_dir  crawl for attacker_capture.pcap files (batch mode)\n  --pcap      single pcap file\n  --out       output directory (default: wids_out)\n  --force     ignore cache, re-run Kismet on every pcap",
         argv0, argv0);
 }
+
 static vector<PcapRecord> run_batch(const path& data_root,
                                          const path& out_dir,
                                          bool force)
@@ -36,6 +107,7 @@ static vector<PcapRecord> run_batch(const path& data_root,
     vector<PcapRecord> records;
     vector<size_t> kismet_indices; // indices into records needing Kismet
     vector<path>    kismet_pcaps;
+    vector<path>    kismet_trimmed; // temp files to unlink after (empty = not trimmed)
     for (const auto& pcap : pcaps) {
         PcapRecord rec;
         rec.path = relative(pcap, data_root).string();
@@ -47,13 +119,21 @@ static vector<PcapRecord> run_batch(const path& data_root,
         } else {
             kismet_indices.push_back(records.size());
             kismet_pcaps.push_back(pcap);
+            auto [ws, we] = attack_window(pcap);
+            path trimmed = trim_pcap(pcap, ws, we);
+            kismet_trimmed.push_back(trimmed);
         }
         records.push_back(std::move(rec));
     }
     if (!kismet_pcaps.empty()) {
         println(stderr, "[kismet] processing {} pcap(s) in one session...",
                 kismet_pcaps.size());
-        auto batch = kismet_alerts_batch(kismet_pcaps);
+        // Pass trimmed paths to Kismet where available, originals otherwise.
+        vector<path> effective;
+        effective.reserve(kismet_pcaps.size());
+        for (size_t i = 0; i < kismet_pcaps.size(); ++i)
+            effective.push_back(kismet_trimmed[i].empty() ? kismet_pcaps[i] : kismet_trimmed[i]);
+        auto batch = kismet_alerts_batch(effective);
         for (size_t i = 0; i < kismet_indices.size(); ++i) {
             size_t ri = kismet_indices[i];
             records[ri].alerts = std::move(batch[i]);
@@ -63,6 +143,7 @@ static vector<PcapRecord> run_batch(const path& data_root,
                 print(stderr, "  [{}]", a.header);
             println(stderr, "");
             cache_store(cache, kismet_pcaps[i], records[ri].alerts);
+            if (!kismet_trimmed[i].empty()) unlink(kismet_trimmed[i].c_str());
         }
     }
     save_cache(cache, cache_file);
@@ -110,7 +191,10 @@ int main(int argc, char* argv[]){
                     rec.path, rec.alerts.size());
         } else {
             println(stderr, "[kismet] {}", rec.path);
-            rec.alerts = kismet_alerts_for(pcap_file);
+            auto [ws, we] = attack_window(pcap_file);
+            path trimmed = trim_pcap(pcap_file, ws, we);
+            rec.alerts = kismet_alerts_for(trimmed.empty() ? pcap_file : trimmed);
+            if (!trimmed.empty()) unlink(trimmed.c_str());
             println(stderr, "         {} alert(s)", rec.alerts.size());
             cache_store(cache, pcap_file, rec.alerts);
         }

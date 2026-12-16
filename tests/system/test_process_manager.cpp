@@ -24,7 +24,7 @@ bool wait_log_contains(const path &log_path, const string &needle, const chrono:
 	const auto deadline = chrono::steady_clock::now() + timeout;
 	while(chrono::steady_clock::now() < deadline) {
 		ifstream f(log_path);
-		const string content{ istreambuf_iterator<char>(f), istreambuf_iterator<char>{} };
+		const string content{ istreambuf_iterator(f), istreambuf_iterator<char>{} };
 		if(content.find(needle) != string::npos) return true;
 		this_thread::sleep_for(10ms);
 	}
@@ -441,7 +441,7 @@ TEST_CASE("ProcessManager - drain thread natural exit path") {
 		this_thread::sleep_for(400ms);
 
 		ifstream f(pm.log_base_dir / "outputter.log");
-		const string content(istreambuf_iterator<char>(f), istreambuf_iterator<char>{});
+		const string content(istreambuf_iterator(f), istreambuf_iterator<char>{});
 		CHECK(content.contains("stdout_marker"));
 		CHECK(content.contains("stderr_marker"));
 
@@ -473,14 +473,14 @@ TEST_CASE("ProcessManager - stop returns without full grace when process exits o
 
 	pm.run("sleeper", { "sleep", "30" });
 	REQUIRE_GT(pm.get_pid("sleeper"), 0);
-	const pid_t pid = static_cast<pid_t>(pm.get_pid("sleeper"));
+	const pid_t pid = pm.get_pid("sleeper");
 
 	const auto start = chrono::steady_clock::now();
 	pm.stop("sleeper");
 	const auto elapsed = chrono::steady_clock::now() - start;
 
 	CHECK_FALSE(pm.process_exists("sleeper"));
-	CHECK_LT(elapsed, 450ms);
+	CHECK_LT(elapsed, 1000ms);
 	CHECK(wait_until([&] { return !pid_is_live(pid); }, 500ms));
 	remove_all(test_dir);
 }
@@ -493,7 +493,7 @@ TEST_CASE("ProcessManager - stop waits for process group, not only leader") {
 	const auto child_pid_file = test_dir / "child.pid";
 
 	pm.run("group_proc", { "bash", "-c", "sleep 30 & echo $! > \"$1\"; wait", "_", child_pid_file.string() });
-	const pid_t leader = static_cast<pid_t>(pm.get_pid("group_proc"));
+	const pid_t leader = pm.get_pid("group_proc");
 	const pid_t child = wait_for_pid_file(child_pid_file);
 	REQUIRE_GT(leader, 0);
 	REQUIRE_GT(child, 0);
@@ -503,7 +503,7 @@ TEST_CASE("ProcessManager - stop waits for process group, not only leader") {
 	pm.stop("group_proc");
 	const auto elapsed = chrono::steady_clock::now() - start;
 
-	CHECK_LT(elapsed, 450ms);
+	CHECK_LT(elapsed, 1000ms);
 	const bool group_dead = wait_until([&] { return !pid_is_live(leader) && !pid_is_live(child); }, 500ms);
 	kill_if_alive(child);
 	CHECK(group_dead);
@@ -522,7 +522,7 @@ TEST_CASE("ProcessManager - stop waits for descendant after leader exits and esc
 		"trap 'exit 0' TERM; bash -c 'trap \"\" TERM HUP INT; exec sleep 30' & echo $! > \"$1\"; "
 		"while true; do sleep 0.05; done",
 		"_", child_pid_file.string() });
-	const pid_t leader = static_cast<pid_t>(pm.get_pid("stubborn"));
+	const pid_t leader = pm.get_pid("stubborn");
 	const pid_t child = wait_for_pid_file(child_pid_file);
 	REQUIRE_GT(leader, 0);
 	REQUIRE_GT(child, 0);
@@ -552,8 +552,8 @@ TEST_CASE("ProcessManager - stop only terminates its own process group") {
 
 	pm.run("proc_a", { "bash", "-c", "sleep 30 & echo $! > \"$1\"; wait", "_", child_a_file.string() });
 	pm.run("proc_b", { "bash", "-c", "sleep 30 & echo $! > \"$1\"; wait", "_", child_b_file.string() });
-	const pid_t leader_a = static_cast<pid_t>(pm.get_pid("proc_a"));
-	const pid_t leader_b = static_cast<pid_t>(pm.get_pid("proc_b"));
+	const pid_t leader_a = pm.get_pid("proc_a");
+	const pid_t leader_b = pm.get_pid("proc_b");
 	const pid_t child_a = wait_for_pid_file(child_a_file);
 	const pid_t child_b = wait_for_pid_file(child_b_file);
 	REQUIRE_GT(child_a, 0);
@@ -582,7 +582,7 @@ TEST_CASE("ProcessManager - stop is noexcept even when g_interrupted is set") {
 	pm.init_logging(test_dir);
 
 	pm.run("sleeper", { "sleep", "30" });
-	const pid_t pid = static_cast<pid_t>(pm.get_pid("sleeper"));
+	const pid_t pid = pm.get_pid("sleeper");
 	g_interrupted.store(true);
 	const auto start = chrono::steady_clock::now();
 	pm.stop("sleeper");

@@ -19,13 +19,18 @@ jobs:
       - run: |
           ! git ls-files -z -- '*.c' '*.h' '*.cc' '*.cpp' '*.cxx' '*.hpp' '*.hxx' '*.hh' '*.inl' '*.cmake' \
             | xargs -0 --no-run-if-empty grep -InP --color=always '[^\x00-\x7F]|^[ \t]*[\r\v\f][ \t\r\v\f]*$|[ \t]+$'
+      - name: test CHECK-rewrite perl script
+        run: perl tests/githooks/test_check_rewrite.pl
       - name: doctest specific assertions (auto-fix + commit)
         run: |
           git ls-files -- 'tests/*.cpp' 'tests/*.h' | while IFS= read -r f; do
             perl -i -pe '
-              s/\bCHECK(?!_)\(\s*(.+?)\s*(==|!=|>=|<=|>|<)\s*(.+?)\s*\);/
-                my %m = (q(==)=>q(CHECK_EQ), q(!=)=>q(CHECK_NE), q(>=)=>q(CHECK_GE),
-                         q(<=)=>q(CHECK_LE), q(>)=>q(CHECK_GT),  q(<)=>q(CHECK_LT));
+              s/\bCHECK(?!_)\(\s*(.+?)\s*(==|!=|>=|<=)\s*(.+?)\s*\);/
+                my %m = (q(==)=>q(CHECK_EQ), q(!=)=>q(CHECK_NE), q(>=)=>q(CHECK_GE), q(<=)=>q(CHECK_LE));
+                "$m{$2}($1, $3);"
+              /gex;
+              s/\bCHECK(?!_)\(\s*(\S.*?)\s+([<>])\s+(\S.*?)\s*\);/
+                my %m = (q(<)=>q(CHECK_LT), q(>)=>q(CHECK_GT));
                 "$m{$2}($1, $3);"
               /gex
             ' "$f"

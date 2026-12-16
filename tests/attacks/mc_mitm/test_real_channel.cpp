@@ -61,7 +61,7 @@ TEST_SUITE("handle_auth_from_client_real") {
 			dot11::AUTH_ALG_OPEN, dot11::AUTH_SEQ_REQ));
 		CHECK_EQ(m->handle_auth_from_client_real(MacAddr(AP_MAC), auth), STOP);
 		CHECK_GT(m->real_send_count, 0); // at least one CSA beacon injected
-		CHECK(m->client_state.is_state(ClientState::Sent_to_rogue));
+		CHECK_GT(m-, client_state.is_state(ClientState::Sent_to_rogue));
 	}
 }
 TEST_SUITE("handle_eapol_real") {
@@ -91,7 +91,7 @@ TEST_SUITE("handle_from_ap_real") {
 		const auto beacon = ensure_radiotap(make_test_beacon("test"));
 		m->handle_rx_real_chan(beacon);
 		CHECK_EQ(m->rogue_send_count, 0);
-		CHECK(m->client_state.is_state(ClientState::GotMitm)); // unchanged
+		CHECK_GT(m-, client_state.is_state(ClientState::GotMitm)); // unchanged
 	}
 	TEST_CASE("Auth seq=2 to client -> dropped (not forwarded)") {
 		auto m = make_fixture();

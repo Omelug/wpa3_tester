@@ -29,7 +29,7 @@ DeauthTestEntry DeauthTestEntry::parse(const path &test_folder) {
 	return e;
 }
 vector<DeauthTestEntry> DeauthTestEntry::collect_results(const path &test_data_dir) {
-	auto entries = helper::collect_entries_flat(test_data_dir, DeauthTestEntry::parse);
+	auto entries = helper::collect_entries_flat(test_data_dir, parse);
 	ranges::sort(entries, [](const DeauthTestEntry &a, const DeauthTestEntry &b) {
 		return tie(a.client_version, a.client_mfp, a.ap_mac) < tie(b.client_version, b.client_mfp, b.ap_mac);
 	});
@@ -40,7 +40,7 @@ void DeauthTestEntry::render_table(overview::HtmlGuard &f, const string &title, 
 	helper::div_card<DeauthTestEntry>(
 		f, title, suite_data_dir, [&](overview::HtmlGuard &hg, const vector<DeauthTestEntry> &entries) {
 			HtmlPathTable t(hg, entries, t_name);
-#define COL(name, body) col(name, [&]([[maybe_unused]] const auto &e) { hg << body; })
+#define COL(name, body) col((name), [&]([[maybe_unused]] const auto &e) { hg << body; }) // NOLINT(bugprone-macro-parentheses)
 			t.build([&](auto col) {
 				 col("Test", &DeauthTestEntry::test_name);
 				 COL("AP MAC (source)", overview::device(e.ap_mac, page_dir) << " (" << e.ap_source << ")");

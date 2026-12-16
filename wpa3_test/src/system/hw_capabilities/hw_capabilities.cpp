@@ -1,43 +1,37 @@
 #include "system/hw_capabilities.h"
+#include <fstream>
+#include <iterator>
+#include <mutex>
+#include <net/if.h>
+#include <openssl/evp.h>
+#include <random>
+#include <set>
+#include <sstream>
+#include <string>
+#include <sys/ioctl.h>
+#include <sys/socket.h>
+#include <sys/types.h>
+#include <unistd.h>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
 #include "config/RunStatus.h"
 #include "config/global_config.h"
 #include "logger/error_log.h"
 #include "logger/log.h"
 #include "system/netlink_guards.h"
 #include "system/netlink_helper.h"
-#include <cstdio>
-#include <fstream>
-#include <iterator>
-#include <mutex>
-#include <openssl/evp.h>
-#include <net/if.h>
-#include <random>
-#include <queue>
-#include <set>
-#include <sstream>
-#include <unordered_map>
-#include <unordered_set>
-#include <string>
-#include <sys/ioctl.h>
-#include <sys/socket.h>
-#include <sys/types.h>
-#include <unistd.h>
-#include <vector>
-
 namespace wpa3_tester{
 using namespace std;
 using namespace filesystem;
-
 namespace {
 mutex hash_cache_mutex;
 unordered_map<string, optional<string>> driver_hash_cache;
 unordered_map<string, optional<string>> module_hash_cache;
-
 string normalize_module_name(string name){
 	for(char &c: name) if(c == '-') c = '_';
 	return name;
 }
-
 optional<vector<string>> read_proc_modules_deps(const string &driver_name){
 	ifstream ifs("/proc/modules");
 	if(!ifs.is_open()) return nullopt;
@@ -61,7 +55,6 @@ optional<vector<string>> read_proc_modules_deps(const string &driver_name){
 	}
 	return nullopt;
 }
-
 string md5_hex(const string &input){
 	unsigned char digest[EVP_MAX_MD_SIZE];
 	unsigned int digest_len = 0;
@@ -77,19 +70,15 @@ string md5_hex(const string &input){
 	return out;
 }
 }
-
 string hw_capabilities::read_sysfs(const string &iface, const string &file){
 	const string path = "/sys/class/net/" + iface + "/" + file;
-
 	ifstream ifs(path);
 	if(!ifs.is_open()){ throw config_err("read_sysfs failed"); }
-
 	string content;
 	getline(ifs, content);
 	if(!content.empty() && content.back() == '\n') content.pop_back();
 	return content;
 }
-
 string hw_capabilities::get_driver_name(const string &iface, const optional<string> &netns){
 	//need new process for netns change (read_sys dont reflect it)
 	string target = run_cmd_output({"readlink", "/sys/class/net/" + iface + "/device/driver"}, netns);
@@ -97,14 +86,12 @@ string hw_capabilities::get_driver_name(const string &iface, const optional<stri
 	if(target.empty()) throw config_err("get_driver_name: no driver symlink for " + iface);
 	return path(target).filename().string();
 }
-
 optional<string> hw_capabilities::get_driver_hash(const string &driver_name){
 	{
 		scoped_lock lock(hash_cache_mutex);
 		if(const auto it = driver_hash_cache.find(driver_name); it != driver_hash_cache.end())
 			return it->second;
 	}
-
 	const auto compute = [&]() -> optional<string> {
 		// try srcversion (fast, kernel-embedded)
 		{
@@ -119,17 +106,15 @@ optional<string> hw_capabilities::get_driver_hash(const string &driver_name){
 		string sv = run_cmd_output({"modinfo", "-F", "srcversion", driver_name});
 		while(!sv.empty() && (sv.back() == '\n' || sv.back() == '\r' || sv.back() == ' ')) sv.pop_back();
 		if(!sv.empty()) return sv;
-
 		// md5sum the .ko binary
 		string ko_path = run_cmd_output({"modinfo", "-F", "filename", driver_name});
 		while(!ko_path.empty() && (ko_path.back() == '\n' || ko_path.back() == '\r' || ko_path.back() == ' ')) ko_path.pop_back();
 		if(ko_path.empty() || ko_path == "(builtin)") return nullopt;
 		ifstream ko(ko_path, ios::binary);
 		if(!ko.is_open()) return nullopt;
-		const string data{ istreambuf_iterator<char>(ko), istreambuf_iterator<char>{} };
+		const string data{ istreambuf_iterator(ko), istreambuf_iterator<char>{} };
 		return md5_hex(data);
 	};
-
 	const auto result = compute();
 	{
 		scoped_lock lock(hash_cache_mutex);
@@ -137,14 +122,12 @@ optional<string> hw_capabilities::get_driver_hash(const string &driver_name){
 	}
 	return result;
 }
-
 optional<string> hw_capabilities::get_module_hash(const string &driver_name){
 	{
 		scoped_lock lock(hash_cache_mutex);
 		if(const auto it = module_hash_cache.find(driver_name); it != module_hash_cache.end())
 			return it->second;
 	}
-
 	const auto compute = [&]() -> optional<string> {
 		// module list: driver itself + direct dependencies from /proc/modules (fallback modinfo)
 		vector<string> modules;
@@ -163,7 +146,6 @@ optional<string> hw_capabilities::get_module_hash(const string &driver_name){
 				}
 			}
 		}
-
 		// collect "module:hash;" for each module (same fallback chain as get_driver_hash)
 		string combined;
 		for(const auto &mod: modules){
@@ -172,7 +154,6 @@ optional<string> hw_capabilities::get_module_hash(const string &driver_name){
 		if(combined.empty()) return nullopt;
 		return md5_hex(combined);
 	};
-
 	const auto result = compute();
 	{
 		scoped_lock lock(hash_cache_mutex);
@@ -180,7 +161,6 @@ optional<string> hw_capabilities::get_module_hash(const string &driver_name){
 	}
 	return result;
 }
-
 string hw_capabilities::get_phy(const string &iface, const optional<string> &netns){
 	if(netns) {
 		const string out = run_cmd_output({"readlink", "/sys/class/net/" + iface + "/phy80211"}, netns);
@@ -191,32 +171,26 @@ string hw_capabilities::get_phy(const string &iface, const optional<string> &net
 	if(!exists(link)) return "";
 	return read_symlink(link).filename().string();
 }
-
 int get_interface_arphrd_type(const path &iface_path){
 	ifstream file(iface_path / "type");
 	if(int type = 0; file >> type) return type;
 	return 0;
 }
-
 vector<InterfaceInfo> hw_capabilities::list_interfaces(const optional<InterfaceType> filter,
 														const optional<string> &netns
 ){
 	vector<InterfaceInfo> result;
 	const path net_path = "/sys/class/net";
-
 	if(!exists(net_path)) return result;
 	for(const auto &entry: directory_iterator(net_path)){
 		string iface = entry.path().filename().string();
-
 		vector<string> ignored_list{};
 		if(auto g = get_global_config(); !g.empty()) ignored_list = g.at("actors").value(
 			"ignore_interfaces", vector<string>{});
-
 		if(set ignored_set(ignored_list.begin(), ignored_list.end()); ignored_set.contains(iface)){
 			log(LogLevel::DEBUG, "Ignoring interface {} due to ignore_interfaces config", iface);
 			continue;
 		}
-
 		auto type = InterfaceType::Unknown;
 		if(iface == "lo"){
 			type = InterfaceType::Loopback; // Loopback ('lo')
@@ -249,17 +223,13 @@ vector<InterfaceInfo> hw_capabilities::list_interfaces(const optional<InterfaceT
 	}
 	return result;
 }
-
 void hw_capabilities::create_netns(const string &ns_name){
 	run_cmd({"ip", "netns", "add", ns_name}, nullopt, RunPrint::NO_PRINT); // ok if exists
 	run_cmd({"ip", "netns", "exec", ns_name, "ip", "link", "set", "lo", "up"});
 }
-
 bool hw_capabilities::move_to_netns(const string &iface, const string &netns){
 	log(LogLevel::INFO, "Moving interface {} to netns {}", iface, netns);
-
 	const string phy_cmd = "iw dev " + iface + " info | grep wiphy | awk '{print \"phy\"$2}'";
-
 	// Already in target netns?
 	{
 		string phy = run_cmd_output({"/bin/sh", "-c", "ip netns exec " + netns + " " + phy_cmd});
@@ -269,11 +239,9 @@ bool hw_capabilities::move_to_netns(const string &iface, const string &netns){
 			return true;
 		}
 	}
-
 	// Must be in default netns
 	string phy_name = run_cmd_output({"/bin/sh", "-c", phy_cmd});
 	erase(phy_name, '\n');
-
 	if(phy_name.empty())
 		throw run_err("Interface {} not in default netns (and not already in target {}). "
 		              "Likely left in a wrong netns by a failed previous run.", iface, netns);
@@ -286,47 +254,35 @@ bool hw_capabilities::move_to_netns(const string &iface, const string &netns){
 	}
 	return true;
 }
-
 string hw_capabilities::get_iface(const string &ip_address, const optional<string> &netns){
 	const string output = run_cmd_output({"ip", "route", "get", ip_address}, netns);
 	if(output.empty()) throw run_err("Failed to get route for IP: " + ip_address);
-
 	smatch match;
 	if(!regex_search(output, match, regex(R"(dev (\S+))"))){
 		throw run_err("Could not find interface for IP: " + ip_address);
 	}
-
 	return match[1].str();
 }
-
 // return mac address (actual if spoofed, return spoofed )
 MacAddr hw_capabilities::get_mac_address(const string &iface, const optional<string> &netns){
 	netlink_helper::NetNSContext ns_guard(netns);
-
 	ifreq ifr{};
 	iface.copy(ifr.ifr_name, IFNAMSIZ - 1);
-
 	const int sock = socket(AF_INET, SOCK_DGRAM, 0);
 	if(sock < 0) throw config_err("get_mac_address: socket failed for {}", iface);
-
 	if(ioctl(sock, SIOCGIFHWADDR, &ifr) < 0){
 		close(sock);
 		throw config_err("get_mac_address: ioctl failed for {}", iface);
 	}
 	close(sock);
-
 	return MacAddr(reinterpret_cast<const uint8_t *>(ifr.ifr_hwaddr.sa_data));
 }
-
 string hw_capabilities::detect_mac_layer(const std::string& interface) {
 	const path driver_path = path("/sys/class/net") / interface / "device" / "driver";
 	if (!exists(driver_path)) return "unknown";
-
 	const path module_link = driver_path / "module";
 	if (!exists(module_link)) return "unknown";
-
 	const string module_name = read_symlink(module_link).filename().string();
-
 	const path mac80211_holders = "/sys/module/mac80211/holders";
 	if (exists(mac80211_holders)) {
 		// BFS through the holder tree: layered drivers are transitive holders only
@@ -352,8 +308,6 @@ string hw_capabilities::detect_mac_layer(const std::string& interface) {
 	if (!exists(phy_dbg)) return "unknown";
 	return exists(phy_dbg / "mac80211stats") ? "SoftMAC" : "FullMAC";
 }
-
-
 string hw_capabilities::get_permanent_mac(const string &iface, const optional<string> &netns){
 	const string output = run_cmd_output({"ip", "-j", "link", "show", iface}, netns);
 	if(output.empty()) return {};
@@ -368,7 +322,6 @@ string hw_capabilities::get_permanent_mac(const string &iface, const optional<st
 	}
 	return {};
 }
-
 void hw_capabilities::set_mac_address(const string &iface, const MacAddr &new_mac,
 									const optional<string> &netns
 ){
@@ -376,7 +329,6 @@ void hw_capabilities::set_mac_address(const string &iface, const MacAddr &new_ma
 	set_iface_down(iface, netns);
 	run_cmd({"ip", "link", "set", iface, "address", new_mac.to_string()}, netns);
 }
-
 void hw_capabilities::set_channel(const string &iface, const Channel &ch, const optional<string> &netns){
 	log(LogLevel::INFO, "Setting interface {} to channel {}", iface, ch.ch_num);
 	// monitor-mode channel changes require the vif to already be up
@@ -385,18 +337,14 @@ void hw_capabilities::set_channel(const string &iface, const Channel &ch, const 
 	if(const auto res = netlink_helper::set_channel_nl(iface, netns, ch); res)
 		throw run_err("Failed to set '{}' to channel {}:{}", iface, to_string(ch.ch_num), res.message());
 }
-
 string get_iface_type(const string &iface, const optional<string> &netns){
 	const string output = hw_capabilities::run_cmd_output({"iw", iface, "info"}, netns);
 	if(output.empty()) throw run_err("Failed to get interface info for: " + iface);
-
 	smatch match;
 	if(!regex_search(output, match, regex(R"(type (\w+))")))
 		throw run_err("Could not determine interface type for: " + iface);
-
 	return match[1].str();
 }
-
 void hw_capabilities::set_iface_down(const string &iface, const optional<string> &netns){
 	if(run_cmd({"ip", "link", "set", iface, "down"}, netns) != 0){
 		if(run_cmd({"ip", "link", "show", iface}, netns, RunPrint::NO_PRINT) != 0) return; // interface gone (e.g. USB driver race)
@@ -405,19 +353,16 @@ void hw_capabilities::set_iface_down(const string &iface, const optional<string>
 	if(const auto res = netlink_helper::wait_for_link_flags(iface, netns, false); res)
 		throw timeout_err("Timeout waiting for '" + iface + "' to go DOWN:" + res.message());
 }
-
 void hw_capabilities::set_iface_up(const string &iface, const optional<string> &netns) {
 	if(run_cmd({"ip", "link", "set", iface, "up"}, netns) != 0)
 		throw run_err("Failed to set '{}' up", iface);
 	if(const auto res = netlink_helper::wait_for_link_flags(iface, netns, true); res)
 		throw timeout_err("Timeout waiting for '" + iface + "' to go UP:" + res.message());
 }
-
 void hw_capabilities::set_wifi_type(const string_view iface, const nl80211_iftype type, const optional<string> &netns,
 									const vector<string> &monitor_flags
 ){
 	if(netlink_helper::query_wifi_iftype(iface, netns) == type) return;
-
 	const auto *type_str = [&]() ->const char *{
 		switch(type){
 		case NL80211_IFTYPE_MONITOR: return "monitor";
@@ -426,7 +371,6 @@ void hw_capabilities::set_wifi_type(const string_view iface, const nl80211_iftyp
 		default: throw run_err("Unsupported nl80211 iftype: {}", static_cast<int>(type));
 		}
 	}();
-
 	if(type == NL80211_IFTYPE_AP) {
 		// del + recreate is required for ath9k_htc (in-place set type corrupts state first)
 		// fall back to set type if del fails (e.g. iface already gone)
@@ -442,29 +386,24 @@ void hw_capabilities::set_wifi_type(const string_view iface, const nl80211_iftyp
 		if(run_cmd({"iw", "dev", iface.data(), "set", "type", type_str}, netns) != 0)
 			throw run_err("iw set type {} on '{}' failed", type_str, iface);
 	}
-
 	if(const auto res = netlink_helper::wait_for_wifi_iftype(iface, netns, type); res) throw run_err(
 		"Timeout waiting for '{}' to reach type '{}': {}", iface, type_str, res.message());
-
 	if(type == NL80211_IFTYPE_MONITOR && !monitor_flags.empty()){
 		vector<string> cmd = {"iw", "dev", iface.data(), "set", "monitor"};
 		cmd.insert(cmd.end(), monitor_flags.begin(), monitor_flags.end());
 		run_cmd(cmd, netns);
 	}
 }
-
 // TX power control
 int hw_capabilities::get_tx_power(const string &iface, const optional<string> &netns){
 	const string output = run_cmd_output({"iw", "dev", iface, "info"}, netns);
 	if(output.empty()) throw run_err("Failed to get interface info for: " + iface);
-
 	smatch match;
 	if(regex_search(output, match, regex(R"(txpower ([0-9.]+) dBm)"))){
 		return stoi(match[1].str());
 	}
 	throw run_err("Could not find TX power for interface: " + iface);
 }
-
 void hw_capabilities::set_tx_power(const string &iface, const int power_dbm, const optional<string> &netns){
 	const vector<string> cmd = {"iw", "dev", iface, "set", "txpower", "fixed", to_string(power_dbm)};
 	if(run_cmd(cmd, netns) != 0){

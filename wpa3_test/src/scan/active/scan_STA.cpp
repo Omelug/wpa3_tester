@@ -34,7 +34,7 @@ bool parse_data_frame(const dot11::MgmtHdr *data, ScanAP &scan_ap){
 	const MacAddr &src = data->addr2;
 	const MacAddr &dst = data->addr1;
 	if(src == scan_ap.bssid || dst == scan_ap.bssid){
-		const MacAddr &potential_sta = (src == scan_ap.bssid) ? dst : src;
+		const MacAddr &potential_sta = src == scan_ap.bssid ? dst : src;
 		if(!potential_sta.is_broadcast() && potential_sta != scan_ap.bssid)
 			return add_station(scan_ap, potential_sta, "data frame");
 	}

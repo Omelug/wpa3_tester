@@ -42,7 +42,7 @@ void VendorSpecificEntry::render_table(overview::HtmlGuard &f, const string &tit
 	helper::div_card<VendorSpecificEntry>(
 		f, title, suite_data_dir, [&](overview::HtmlGuard &hg, const vector<VendorSpecificEntry> &entries) {
 			HtmlPathTable t(hg, entries, t_name);
-#define COL(name, body) col(name, [&]([[maybe_unused]] const auto &e) { hg << body; })
+#define COL(name, body) col((name), [&]([[maybe_unused]] const auto &e) { hg << body; }) // NOLINT(bugprone-macro-parentheses)
 			t.build([&](auto col) {
 				COL("Test", overview::test_name_cell(e.test_folder, e.test_name, page_dir));
 				col("Case", &VendorSpecificEntry::vendor_case);

@@ -67,7 +67,7 @@ void Bl0ckTestEntry::render_table(overview::HtmlGuard &f, const string &title, c
 	helper::div_card<Bl0ckTestEntry>(
 		f, title, suite_data_dir, [&](overview::HtmlGuard &hg, const std::vector<Bl0ckTestEntry> &entries) {
 			HtmlPathTable t(hg, entries, t_name);
-#define COL(name, body) col(name, [&]([[maybe_unused]] const auto &e) { hg << body; })
+#define COL(name, body) col((name), [&]([[maybe_unused]] const auto &e) { hg << body; }) // NOLINT(bugprone-macro-parentheses)
 			t.build([&](auto col) {
 				 COL("Test", e.name);
 				 COL("AP MAC (source)", overview::device(e.ap_mac, page_dir) << " (" << e.ap_source << ")");

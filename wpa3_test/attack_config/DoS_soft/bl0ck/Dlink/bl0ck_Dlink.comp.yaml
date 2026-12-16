@@ -41,7 +41,7 @@ actors:
         control_monitor
       ]
 observers:
-  #NOT ONLy for view, important for bl0ck  QoS generation
+  #NOT ONLy for view, important for bl0ck QoS generation
   mausezahn: #FIXME only one direction traffic
     actor: client
     program: mausezahn

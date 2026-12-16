@@ -26,7 +26,7 @@ Wpa3TransDowngradeTestEntry Wpa3TransDowngradeTestEntry::parse(const path &test_
 	e.client_mac = client->get(SK::permanent_mac);
 	e.client_driver = client[SK::driver_name];
 	const auto window = helper::get_run_window(*rs);
-	string password = hostapd::get_password(*rs, "ap");
+	const string password = hostapd::get_password(*rs, "ap");
 	e.ap_wpa3_trans_disable = helper::get_ap_wpa3_trans_disable(*rs, window, password);
 	return e;
 }
@@ -58,7 +58,7 @@ void Wpa3TransDowngradeTestEntry::render_table(
 		suite_data_dir,
 		[&](overview::HtmlGuard &hg, const std::vector<Wpa3TransDowngradeTestEntry> &entries) {
 			HtmlPathTable t(hg, entries, t_name);
-#define COL(name, body) col(name, [&]([[maybe_unused]] const auto &e) { hg << body; })
+#define COL(name, body) col((name), [&]([[maybe_unused]] const auto &e) { hg << body; }) // NOLINT(bugprone-macro-parentheses)
 			t.build([&](auto col) {
 				 COL("Test", e.test_name);
 				 COL("AP ", e.ap_mac << "(" << e.ap_driver << ")");

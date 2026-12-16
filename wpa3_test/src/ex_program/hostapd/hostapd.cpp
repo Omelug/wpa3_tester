@@ -341,7 +341,7 @@ void run_hostapd_mana(RunStatus &rs, const string &actor_name){
 		while(ss >> token) command.push_back(token);
 	}
 	rs.process_manager.run(actor_name, command, rs.run_folder());
-	rs.process_manager.after_stop(actor_name, [&rs, actor_name](){
+	rs.process_manager.after_stop(actor_name, [&rs, actor_name] {
 		const path log_path = rs.run_folder() / "logger" / (actor_name + ".log");
 		const path output_path = rs.run_folder() / "captured_hashes.txt";
 		ofstream out(output_path);

@@ -1,15 +1,11 @@
 #pragma once
 #include <memory>
 #include <nlohmann/json.hpp>
-
 #include "config/Actor_Config/actor_keys.h"
-
 namespace wpa3_tester {
 class Actor_config;
-
 struct HwInfo {
 	friend class Actor_config;
-
 	// returns true if the key represents persistent hardware capability
 	// (suitable for caching and hw-capability filtering)
 	static constexpr bool is_hw_info(const BK k) {
@@ -36,13 +32,12 @@ struct HwInfo {
 		default: return false;
 		}
 	}
-
 	static constexpr bool is_hw_info(const SK k) {
 		return k == SK::permanent_mac || k == SK::driver_name || k == SK::driver_hash || k == SK::module_hash;
 	}
 private:
 	std::shared_ptr<Actor_config> actor{};
-	nlohmann::json to_json() const;
+	[[nodiscard]] nlohmann::json to_json() const;
 	void from_json(const nlohmann::json &j) const;
 };
 }

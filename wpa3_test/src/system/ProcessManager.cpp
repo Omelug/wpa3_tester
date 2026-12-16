@@ -19,12 +19,10 @@
 #include <system_error>
 #include <thread>
 #include <unistd.h>
-
 namespace wpa3_tester{
 using namespace std;
 using namespace filesystem;
 using namespace chrono;
-
 namespace {
 bool read_proc_stat(const pid_t pid, char &state, long &pgrp){
 	ifstream stat_file("/proc/" + to_string(pid) + "/stat");
@@ -38,7 +36,6 @@ bool read_proc_stat(const pid_t pid, char &state, long &pgrp){
 	pgrp = 0;
 	return static_cast<bool>(ss >> state >> ppid >> pgrp);
 }
-
 bool pgrp_has_live_members(const pid_t pgid){
 	DIR *dir = opendir("/proc");
 	if(!dir) return false;
@@ -61,7 +58,6 @@ bool pgrp_has_live_members(const pid_t pgid){
 	closedir(dir);
 	return found;
 }
-
 // reproc starts the external setsid wrapper and returns once it has exec'd it,
 // before setsid has actually created the new session/process group. Wait until
 // the child's process group id matches its pid so stop() cannot signal a group
@@ -77,7 +73,6 @@ void wait_for_pgrp_established(const pid_t pid, const milliseconds timeout){
 		this_thread::sleep_for(milliseconds(1));
 	}
 }
-
 void wait_for_pgrp_grace(const pid_t pgid, const pid_t leader_pid, const milliseconds timeout){
 	const int pidfd = static_cast<int>(syscall(SYS_pidfd_open, leader_pid, 0));
 	const auto deadline = steady_clock::now() + timeout;
@@ -104,13 +99,11 @@ void wait_for_pgrp_grace(const pid_t pgid, const pid_t leader_pid, const millise
 	if(pidfd >= 0) close(pidfd);
 }
 }
-
 void ProcessManager::start_drain_for(const string &process_name, const shared_ptr<ManagedProcess> &mp){
 	if(!mp) return;
 	mp->shutting_down = false;
-	mp->drain_thread = thread([this, process_name, mp](){
+	mp->drain_thread = thread([this, process_name, mp] {
 		uint8_t buffer[4096];
-
 		struct StreamInfo{
 			reproc::stream stream;
 			const char *label;
@@ -119,7 +112,6 @@ void ProcessManager::start_drain_for(const string &process_name, const shared_pt
 		constexpr StreamInfo streams[] = {
 			{reproc::stream::out, "stdout", reproc::event::out}, {reproc::stream::err, "stderr", reproc::event::err}
 		};
-
 		bool natural_exit = false;
 		while(!mp->shutting_down.load()){
 			//log(LogLevel::DEBUG, "poll start "+process_name);
@@ -150,14 +142,12 @@ void ProcessManager::start_drain_for(const string &process_name, const shared_pt
 			}
 			for(const auto &s: streams){
 				if(!(events & s.event)) continue;
-
 				// one read per poll event (reproc_read calls reproc_poll(INFINITE) internally)
 				auto [n, read_ec] = mp->proc->read(s.stream, buffer, sizeof(buffer));
 				if(!read_ec && n > 0)
 					handle_chunk(process_name, s.label, string(reinterpret_cast<char *>(buffer), n));
 			}
 		}
-
 		// flush subprocess pipe if process died naturally
 		if(natural_exit){
 			mp->naturally_exited = true;
@@ -170,7 +160,6 @@ void ProcessManager::start_drain_for(const string &process_name, const shared_pt
 					if(auto [events, poll_ec] = mp->proc->poll(
 						event, reproc::milliseconds(min(remaining.count(), milliseconds(50).count()))); poll_ec || !(
 						events & event)) break;
-
 					auto [n, read_ec] = mp->proc->read(stream, buffer, sizeof(buffer));
 					if(read_ec || n == 0) break;
 					handle_chunk(process_name, label, string(reinterpret_cast<char *>(buffer), n));
@@ -178,7 +167,6 @@ void ProcessManager::start_drain_for(const string &process_name, const shared_pt
 			}
 			log(LogLevel::DEBUG, "flush done {}", process_name);
 		}
-
 		// flush incomplete (no trailing newline) lines and emit error if process died unexpectedly
 		{
 			scoped_lock lock(logger_mtx);
@@ -200,13 +188,11 @@ void ProcessManager::start_drain_for(const string &process_name, const shared_pt
 		log(LogLevel::DEBUG, "Drain thread exited for {}", process_name);
 	});
 }
-
 ProcessManager::~ProcessManager(){
 	stop_all();
 	scoped_lock lock(logger_mtx);
 	if(combined_log.is_open()) combined_log.close();
 }
-
 void ProcessManager::handle_chunk(
 	const string &process_name, const string &label, const string &data
 ){
@@ -221,20 +207,15 @@ void ProcessManager::handle_chunk(
 		const auto mp = it->second;
 		auto &incomplete = mp->logs.buffers[label];
 		incomplete += data;
-
 		size_t pos;
 		while((pos = incomplete.find('\n')) != string::npos){
 			string line = incomplete.substr(0, pos);
 			incomplete.erase(0, pos + 1);
-
 			if(line.empty()) continue;
-
 			const string full_line = format("{} [{}] [{}] {}", current_timestamp(), process_name, label, line);
-
 			if(combined_log.is_open()) write_log_line(combined_log, full_line);
 			if(mp->logs.log.is_open()) write_log_line(mp->logs.log, full_line);
 			if(mp->logs.history_enabled) mp->logs.history += line + "\n";
-
 			if(mp->logs.wait.pattern && regex_search(line, *mp->logs.wait.pattern)){
 				log(LogLevel::DEBUG, "MATCH {} {}", process_name, line);
 				mp->logs.wait.matched_line = line;
@@ -243,44 +224,35 @@ void ProcessManager::handle_chunk(
 			}
 		}
 	} // logger_mtx
-
 	if(should_notify){
 		scoped_lock wait_lock(wait_mutex);
 		wait_cv.notify_all();
 	}
 }
-
 void ProcessManager::run_dummy(const string &process_name){
 	const auto mp = make_shared<ManagedProcess>();
 	mp->proc = nullptr;
 	mp->logs.history_enabled = true;
-
 	const path log_path = log_base_dir / (process_name + ".log");
 	mp->logs.log.open(log_path, ios::out | ios::trunc);
 	set_public_perms(log_path);
-
 	scoped_lock lock(logger_mtx);
 	processes[process_name] = mp;
 }
-
 void ProcessManager::run(const string &process_name, const vector<string> &cmd, const path &working_dir,
 						const path &logging_dir
 ){
 	if(const auto proc_it = processes.find(process_name); proc_it != processes.end()){
 		throw run_err("This process already exists:" + process_name);
 	}
-
 	auto mp = make_shared<ManagedProcess>();
 	mp->proc = make_shared<reproc::process>();
-
 	reproc::options options{};
 	options.stop.first = {reproc::stop::terminate, reproc::milliseconds(500)};
 	options.stop.second = {reproc::stop::kill, reproc::milliseconds(500)};
 	options.redirect.out.type = reproc::redirect::pipe;
 	options.redirect.err.type = reproc::redirect::pipe;
-
 	path log_dir = log_base_dir;
-
 	string wd_string; //this need to be here, not in block, idk why
 	if(!working_dir.empty()){
 		create_public_dirs(working_dir);
@@ -289,28 +261,22 @@ void ProcessManager::run(const string &process_name, const vector<string> &cmd, 
 	}
 	if(!logging_dir.empty()){ log_dir = logging_dir; }
 	path log_path = log_dir / (process_name + ".log");
-
 	log(LogLevel::DEBUG, "Starting process {}: '{}'", process_name, join(cmd, " "));
-
 	// Initialize logs BEFORE starting process
 	auto &logs = mp->logs;
 	logs.log.close();
 	logs.log.open(log_path, ios::out | ios::trunc);
 	logs.history.clear();
 	logs.history_enabled = true;
-
 	if(!logs.log.is_open()){ throw config_err("Failed to open log for {}:{}", process_name, log_path.string()); }
 	set_public_perms(log_path);
-
 	{
 		scoped_lock lock(logger_mtx);
 		processes[process_name] = mp;
 	}
-
 	vector<string> cmd_with_setsid;
 	cmd_with_setsid.emplace_back("setsid"); // crate new group to kill all with subprocesses
 	cmd_with_setsid.insert(cmd_with_setsid.end(), cmd.begin(), cmd.end());
-
 	if(const auto ec = mp->proc->start(cmd_with_setsid, options)){
 		{
 			scoped_lock lock(logger_mtx);
@@ -318,21 +284,17 @@ void ProcessManager::run(const string &process_name, const vector<string> &cmd, 
 		}
 		throw run_err(format("Failed to start {}: {}", process_name, ec.message()));
 	}
-
 	// setsid puts the child in its own session/process group so killpg kills the whole tree.
 	const pid_t child_pid = mp->proc->pid().first;
 	wait_for_pgrp_established(child_pid, milliseconds(500));
 	mp->pgid = child_pid;
 	mp->start_pid = child_pid;
-
 	start_drain_for(process_name, mp);
-
 	const string line = format("{} [{}] [cmd] {}", current_timestamp(), process_name, join(cmd, " "));
 	scoped_lock lock(logger_mtx);
 	if(combined_log.is_open()){ write_log_line(combined_log, line); }
 	if(logs.log.is_open()){ write_log_line(logs.log, line); }
 }
-
 bool ProcessManager::wait_for(const string &actor_name, const string &pattern, const milliseconds timeout,
 							const bool throw_err, string *matched_line
 ){
@@ -344,10 +306,8 @@ bool ProcessManager::wait_for(const string &actor_name, const string &pattern, c
 		if(it == processes.end() || !it->second) throw run_err("Unknown process in wait_for: " + actor_name);
 		mp = it->second;
 		auto &logs = mp->logs;
-
 		logs.wait.pattern = regex(pattern);
 		logs.wait.matched = false;
-
 		stringstream ss(logs.history);
 		string line;
 		while(getline(ss, line)){
@@ -360,7 +320,6 @@ bool ProcessManager::wait_for(const string &actor_name, const string &pattern, c
 			}
 		}
 	}
-
 	auto &logs = mp->logs;
 	bool pred_met = false;
 	const auto deadline = steady_clock::now() + timeout;
@@ -375,10 +334,8 @@ bool ProcessManager::wait_for(const string &actor_name, const string &pattern, c
 			});
 		}
 	}
-
 	scoped_lock data_lock(logger_mtx);
 	logs.wait.pattern = nullopt;
-
 	if(g_interrupted && !logs.wait.matched){
 		log(LogLevel::DEBUG, "wait_for for '{}' interrupted: Ctrl+C", actor_name);
 		return false;
@@ -397,17 +354,14 @@ bool ProcessManager::wait_for(const string &actor_name, const string &pattern, c
 	logs.history.clear();
 	return true;
 }
-
 void ProcessManager::stop(const string &process_name) noexcept{
 	shared_ptr<ManagedProcess> mp;
 	{
 		std::scoped_lock lock(logger_mtx);
 		const auto proc_iter = processes.find(process_name);
 		if(proc_iter == processes.end()) return;
-
 		mp = proc_iter->second;
 		write_log_line(mp->logs.log, END_STOP_tag);
-
 		// clean up wait state and notify any waiting threads
 		mp->logs.history_enabled = false;
 		mp->shutting_down = true;
@@ -416,11 +370,9 @@ void ProcessManager::stop(const string &process_name) noexcept{
 		scoped_lock wait_lock(wait_mutex);
 		wait_cv.notify_all();
 	}
-
 	reproc::stop_actions operations{};
 	operations.first = {reproc::stop::terminate, reproc::milliseconds(500)};
 	operations.second = {reproc::stop::kill, reproc::milliseconds(500)};
-
 	if(!mp->naturally_exited){
 		if(mp->pgid > 0){
 			(void)killpg(mp->pgid, SIGTERM);
@@ -428,7 +380,6 @@ void ProcessManager::stop(const string &process_name) noexcept{
 			(void)killpg(mp->pgid, SIGKILL);
 		}
 	}
-
 	// close pipe read-ends to unblock a drain thread waiting in reproc_poll(INFINITE, exit-only)
 	if(mp->proc){
 		if(const auto ec = mp->proc->close(reproc::stream::out); ec)
@@ -436,15 +387,12 @@ void ProcessManager::stop(const string &process_name) noexcept{
 		if(const auto ec = mp->proc->close(reproc::stream::err); ec)
 			log(LogLevel::DEBUG, "close err for {}: {}", process_name, ec.message());
 	}
-
 	if(mp->drain_thread.joinable()) mp->drain_thread.join();
-
 	// erase after drain thread exits so flush-phase handle_chunk calls still find the process
 	{
 		std::scoped_lock lock(logger_mtx);
 		processes.erase(process_name);
 	}
-
 	// call on_stop callback if registered
 	if(mp->before_stop_callback){
 		try{
@@ -453,7 +401,6 @@ void ProcessManager::stop(const string &process_name) noexcept{
 			log(LogLevel::WARNING, "Error in on_stop callback for {}:{}", process_name, e.what());
 		}
 	}
-
 	if(mp->proc){
 		if(mp->naturally_exited){
 			// collect exit status so reproc destructor doesn't attempt a redundant stop/close.
@@ -465,7 +412,6 @@ void ProcessManager::stop(const string &process_name) noexcept{
 		}
 	}
 	log(LogLevel::DEBUG, "proc->stop done for {}", process_name);
-
 	// call on_stop callback if registered
 	if(mp->after_stop_callback){
 		try{
@@ -475,7 +421,6 @@ void ProcessManager::stop(const string &process_name) noexcept{
 		}
 	}
 }
-
 void ProcessManager::before_stop(const string &process_name, const function<void()> &callback){
 	std::scoped_lock lock(logger_mtx);
 	const auto proc_iter = processes.find(process_name);
@@ -483,14 +428,12 @@ void ProcessManager::before_stop(const string &process_name, const function<void
 		proc_iter->second->before_stop_callback = callback;
 	}
 }
-
 void ProcessManager::after_stop(const string &process_name, const function<void()> &callback){
 	std::scoped_lock lock(logger_mtx);
 	if(const auto proc_iter = processes.find(process_name); proc_iter != processes.end() && proc_iter->second){
 		proc_iter->second->after_stop_callback = callback;
 	}
 }
-
 void ProcessManager::stop_all(){
 	vector<string> process_names;
 	write_log_all(END_STOP_ALL_tag);
@@ -499,7 +442,6 @@ void ProcessManager::stop_all(){
 		process_names.reserve(processes.size());
 		for(const auto &name: processes | views::keys){ process_names.push_back(name); }
 	}
-
 	for(const auto &process_name: process_names) stop(process_name);
 	log(LogLevel::DEBUG, "All processes stopped");
 }

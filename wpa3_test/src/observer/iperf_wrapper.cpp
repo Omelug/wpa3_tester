@@ -16,11 +16,9 @@
 #include <optional>
 #include <thread>
 #include <utility>
-
 namespace wpa3_tester::observer {
 using namespace std;
 using namespace filesystem;
-
 IperfData parse_iperf_log(const path &log_path, const string &actor_tag) {
 	IperfData data;
 	ifstream ifs(log_path);
@@ -194,7 +192,7 @@ void start_iperf3(RunStatus &rs, const string &actor_name, const string &src_nam
 		{ "route to server", { "ip", "route", "get", dst_ip } },
 		{ "neighbor",        { "ip", "neigh", "show", "to", dst_ip } },
 	};
-	auto diag_log = [&](LogLevel lvl) {
+	auto diag_log = [&](const LogLevel lvl) {
 		for(const auto &[label, cmd]: diags) {
 			const string out = hw_capabilities::run_cmd_output(cmd, netns);
 			log(lvl, "iperf3 diagnostic {} ({}): {}", label, src_name, out.empty() ? "<no output>" : out);

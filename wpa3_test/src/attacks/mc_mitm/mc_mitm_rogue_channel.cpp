@@ -41,7 +41,7 @@ FrameProcess McMitm::handle_open_auth(const MacAddr &addr2, const frame_raw_t &r
 	const auto alg = static_cast<dot11::AuthAlg>(p[0] | (uint16_t{p[1]} << 8));
 	const auto seq = static_cast<dot11::AuthSeq>(p[2] | (uint16_t{p[3]} << 8));
 	if(alg == dot11::AUTH_ALG_OPEN && seq == dot11::AUTH_SEQ_REQ) {
-		auto resp = dot11::make_auth(addr2, ap.get(SK::mac), ap.get(SK::mac),
+		const auto resp = dot11::make_auth(addr2, ap.get(SK::mac), ap.get(SK::mac),
 			dot11::AUTH_ALG_OPEN, dot11::AUTH_SEQ_RESP, dot11::STATUS_SUCCESS);
 		send_to_rogue(ensure_radiotap(resp));
 		display_traffic(raw, "Rogue channel", " -- Replied");

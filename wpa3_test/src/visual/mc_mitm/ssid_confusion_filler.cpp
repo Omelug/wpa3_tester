@@ -57,7 +57,7 @@ void SsidConfusionEntry::render_table(
 	helper::div_card<SsidConfusionEntry>(
 		f, title, suite_data_dir, [&](overview::HtmlGuard &hg, const vector<SsidConfusionEntry> &entries) {
 			HtmlPathTable t(hg, entries, t_name);
-#define COL(name, body) col(name, [&]([[maybe_unused]] const auto &e) { hg << body; })
+#define COL(name, body) col((name), [&]([[maybe_unused]] const auto &e) { hg << body; }) // NOLINT(bugprone-macro-parentheses)
 			t.build([&](auto col) {
 				 COL("AP (driver)", overview::device(e.ap_mac, page_dir) << " (" << e.ap_driver << ")");
 				 COL("Client (mac)", overview::device(e.sta_mac, page_dir) << " (" << e.sta_driver << ")");

@@ -39,12 +39,12 @@ void InvalidCurveTestEntry::render_table(
 	helper::div_card<InvalidCurveTestEntry>(
 		f, title, suite_data_dir, [&](overview::HtmlGuard &hg, const std::vector<InvalidCurveTestEntry> &entries) {
 			HtmlPathTable t(hg, entries, t_name);
-#define COL(name, body) col(name, [&]([[maybe_unused]] const auto &e) { hg << body; })
+#define COL(name, body) col((name), [&]([[maybe_unused]] const auto &e) { hg << body; }) // NOLINT(bugprone-macro-parentheses)
 			t.build([&](auto col) {
 				col("Test", &InvalidCurveTestEntry::test_name);
 				COL("AP (driver)", overview::device(e.ap_mac, page_dir) << " (" << e.ap_driver << ")");
 				col("Hostapd version", &InvalidCurveTestEntry::ap_hostapd_version);
-				COL("Attacker (driver)", e.attacker_mac<< " (" << e.attacker_driver << ")");
+				COL("Attacker (driver)", e.attacker_mac << " (" << e.attacker_driver << ")");
 				col("AP openssl version", &InvalidCurveTestEntry::ap_openssl_version);
 				col("Connected?", &InvalidCurveTestEntry::connected);
 			});

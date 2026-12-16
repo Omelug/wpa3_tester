@@ -61,7 +61,7 @@ string ScanAP::to_str() const {
 	if(rsn) {
 		const auto flags = parse_rsn_caps(rsn->caps);
 		ss << "--- RSN Capabilities ---\n";
-		ss << "MFP: " << (flags.mfp_required ? "REQUIRED" : (flags.mfp_capable ? "Capable" : "No")) << "\n";
+		ss << "MFP: " << (flags.mfp_required ? "REQUIRED" : flags.mfp_capable ? "Capable" : "No") << "\n";
 		ss << "OCV: " << flags.ocvc << "\n";
 		ss << "AKM Suites: ";
 		for(const auto akm : rsn->akms) ss << akm_name(akm) << " ";
@@ -110,8 +110,7 @@ optional<frame_raw_t> handle_beacon(
 	if(hdr->subtype() != dot11::MGMT_BEACON && hdr->subtype() != dot11::MGMT_PROBE_RESP) return nullopt;
 	if(MacAddr(hdr->addr2) != ap_mac) return nullopt;
 	if(beacon_pcap) {
-		pcap_t *pd = pcap_open_dead(DLT_IEEE802_11_RADIO, 65535);
-		if(pd) {
+		if(pcap_t *pd = pcap_open_dead(DLT_IEEE802_11_RADIO, 65535)) { //FIXME hardcoded
 			if(pcap_dumper_t *dp = pcap_dump_open(pd, beacon_pcap->c_str())) {
 				timeval ts{};
 				gettimeofday(&ts, nullptr);

@@ -11,11 +11,9 @@
 #include "overview/html_utils.h"
 #include "visual/result_helper.h"
 #include "visual/suite_helper.h"
-
 namespace wpa3_tester::visual::sa_query_dos_suite {
 using namespace std;
 using namespace filesystem;
-
 SaQueryDosEntry SaQueryDosEntry::parse(const path &test_folder) {
 	auto e = helper::load_result_default<SaQueryDosEntry>(test_folder);
 	e.test_name = test_folder.filename().string();
@@ -59,13 +57,12 @@ vector<SaQueryDosEntry> SaQueryDosEntry::collect_results(const path &suite_data_
 		return e;
 	});
 }
-
 void SaQueryDosEntry::render_table(overview::HtmlGuard &f, const string &title, const path &suite_data_dir,
 	const path &page_dir, const string &t_name) {
 	helper::div_card<SaQueryDosEntry>(
 		f, title, suite_data_dir, [&](overview::HtmlGuard &hg, const vector<SaQueryDosEntry> &entries) {
 			HtmlPathTable t(hg, entries, t_name);
-#define COL(name, body) col(name, [&]([[maybe_unused]] const auto &e) { hg << body; })
+#define COL(name, body) col((name), [&]([[maybe_unused]] const auto &e) { hg << body; }) // NOLINT(bugprone-macro-parentheses)
 			t.build([&](auto col) {
 				col("Test", &SaQueryDosEntry::test_name);
 				COL("AP MAC (source)", overview::device(e.ap_mac, page_dir) << " (" << e.ap_source << ")");

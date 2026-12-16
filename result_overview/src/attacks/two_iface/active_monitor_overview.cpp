@@ -5,19 +5,15 @@
 #include "visual/suite_helper.h"
 #include "visual/two_iface/active_test_filler.h"
 #include <filesystem>
-
 namespace wpa3_tester::overview {
 using namespace std;
 using namespace filesystem;
 using visual::active_test_filler::ActiveTestEntry;
-
 void generate_active_monitor_overview(const path &output_dir, const path &data_dir) {
 	const path page_dir = output_dir / "attacks" / "two_iface" / "active_monitor";
 	const path base = data_dir / DATA_SUITE / "two_iface" / "active_test" / "active_test_filler";
 	if(data_unchanged(page_dir, base)) return;
-
 	HtmlGuard hg(page_dir);
-
 	hg << R"html(<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -37,14 +33,12 @@ void generate_active_monitor_overview(const path &output_dir, const path &data_d
 	</div>
 	<div class="card">
 )html";
-
 	const auto entries = visual::helper::get_results_default<ActiveTestEntry>(base);
-
 	auto render_table = [&](const vector<ActiveTestEntry> &rows, const string &title) {
 		if(rows.empty()) return;
 		hg << "<h2>" << title << "</h2>";
 		HtmlPathTable table(hg, rows, string("active_test_filler"));
-#define COL(name, body) col(name, [&]([[maybe_unused]] const auto &e) { hg << body; })
+#define COL(name, body) col((name), [&]([[maybe_unused]] const auto &e) { hg << body; }) // NOLINT(bugprone-macro-parentheses)
 		table.build([&](auto col) {
 			col("Test",       &ActiveTestEntry::test_name);
 			col("TX Driver",  &ActiveTestEntry::tx_driver);
@@ -55,7 +49,6 @@ void generate_active_monitor_overview(const path &output_dir, const path &data_d
 		})->render({ "Test" });
 #undef COL
 	};
-
 	if(entries.empty()) {
 		hg << "<p>No results found. Run active_test_filler to populate.</p>";
 	} else {
@@ -65,9 +58,7 @@ void generate_active_monitor_overview(const path &output_dir, const path &data_d
 		render_table(base_entries,    "Real MAC");
 		render_table(spoofed_entries, "Spoofed MAC");
 	}
-
 	hg << "</div></body></html>";
 	write_data_stamp(page_dir, base);
 }
-
 }

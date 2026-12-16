@@ -53,7 +53,7 @@ void SaeDosFolderEntry::render_table(overview::HtmlGuard &f, const string &modul
 	helper::div_card<SaeDosFolderEntry>(
 		f, module, suite_data_dir, [&](overview::HtmlGuard &hg, const std::vector<SaeDosFolderEntry> &entries) {
 			HtmlPathTable t(hg, entries, t_name);
-#define COL(name, body) col(name, [&]([[maybe_unused]] const auto &e) { body; })
+#define COL(name, body) col((name), [&]([[maybe_unused]] const auto &e) { (body); })
 			t.build([&](auto col) {
 				 COL("Test",          hg << overview::test_name_cell(e.test_folder, e.name, page_dir));
 				 col("Iperf connectivity", &SaeDosFolderEntry::iperf);

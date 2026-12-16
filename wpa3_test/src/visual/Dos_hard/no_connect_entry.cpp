@@ -1,21 +1,16 @@
 #include "visual/DoS_hard/no_connect/no_connect_entry.h"
-
 #include <algorithm>
 #include <filesystem>
 #include <set>
-
 #include "default.h"
 #include "overview/html_guard.h"
 #include "overview/html_utils.h"
 #include "visual/result_helper.h"
 #include "visual/suite_helper.h"
-
 namespace wpa3_tester::visual::no_connect {
 using namespace std;
 using namespace filesystem;
-
 static const set<string> k_no_connect_modules = { "peer_deceiver", "bad_token", "ghost_attack" };
-
 NoConnectEntry NoConnectEntry::parse(const path &test_folder) {
 	NoConnectEntry e;
 	if(const auto result = helper::load_result_json(test_folder)) {
@@ -33,7 +28,6 @@ NoConnectEntry NoConnectEntry::parse(const path &test_folder) {
 	if(exists(png)) e.ap_res_png = png;
 	return e;
 }
-
 vector<NoConnectEntry> NoConnectEntry::collect_results(const path &suite_data_dir, const string &module_filter) {
 	vector<NoConnectEntry> entries;
 	for(const auto &entry: directory_iterator(suite_data_dir)) {
@@ -49,13 +43,12 @@ vector<NoConnectEntry> NoConnectEntry::collect_results(const path &suite_data_di
 	}
 	return entries;
 }
-
 void NoConnectEntry::render_table(overview::HtmlGuard &f, const string &module, const path &suite_data_dir,
 	const path &page_dir, const string &t_name) {
 	helper::div_card<NoConnectEntry>(
 		f, module, suite_data_dir, [&](overview::HtmlGuard &hg, const vector<NoConnectEntry> &entries) {
 			HtmlPathTable t(hg, entries, t_name);
-#define COL(name, body) col(name, [&]([[maybe_unused]] const auto &e) { body; })
+#define COL(name, body) col((name), [&]([[maybe_unused]] const auto &e) { (body); })
 			t.build([&](auto col) {
 				 COL("Test", hg << overview::test_name_cell(e.test_folder, e.name, page_dir));
 				 if(ranges::any_of(entries, [](const auto &e) { return e.client_connected.has_value(); }))
@@ -72,5 +65,4 @@ void NoConnectEntry::render_table(overview::HtmlGuard &f, const string &module, 
 #undef COL
 		});
 }
-
 }

@@ -40,7 +40,7 @@ static optional<monostate> handle_eap_frame(
 	const auto *llc = reinterpret_cast<const llc_snap::Header *>(frame.data() + rt_len + hdr_size);
 	if(llc->llc.dsap != llc_snap::LLC_DSAP_SNAP || llc->llc.ssap != llc_snap::LLC_SSAP_SNAP ||
 	   llc->llc.control != llc_snap::LLC_CTRL_UI) return nullopt;
-	if(byte_order::from_be<uint16_t>(llc->snap.ethertype) != llc_snap::ETHERTYPE_EAPOL) return nullopt;
+	if(byte_order::from_be<uint16_t>(llc->snap.ethertype) != ETHERTYPE_EAPOL) return nullopt;
 	const uint8_t *eapol = frame.data() + rt_len + hdr_size + sizeof(llc_snap::Header);
 	if(eapol[EAPOL_TYPE_OFF] != EAPOL_EAP) return nullopt;
 	const uint8_t *eap_start = eapol + EAPOL_HDR_SIZE;
@@ -49,7 +49,7 @@ static optional<monostate> handle_eap_frame(
 	const uint16_t eapol_body_len = (static_cast<uint16_t>(eapol[EAPOL_LEN_OFF]) << 8) | eapol[EAPOL_LEN_OFF + 1];
 	const size_t eap_len = min(static_cast<size_t>(eapol_body_len), available);
 	const MacAddr mac1(hdr->addr1), mac2(hdr->addr2);
-	const MacAddr client_mac = (mac1 == ap_mac) ? mac2 : mac1;
+	const MacAddr client_mac = mac1 == ap_mac ? mac2 : mac1;
 	const auto [code, identity, method, type_code] = parse_eap_frame({ eap_start, eap_len });
 	auto &session = sessions[client_mac];
 	session.last_seen = steady_clock::now();

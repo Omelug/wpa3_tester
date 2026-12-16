@@ -16,7 +16,7 @@ static frame_raw_t make_mgmt_raw(const uint8_t subtype, const MacAddr &addr2) {
 	raw[2] = static_cast<uint8_t>(RT_LEN);
 	auto *hdr = reinterpret_cast<dot11::MgmtHdr *>(raw.data() + RT_LEN);
 	hdr->fc.fc0 = dot11::make_fc0(dot11::TYPE_MGMT, subtype);
-	fill(begin(hdr->addr1.bytes), end(hdr->addr1.bytes), uint8_t{0xFF});
+	ranges::fill(hdr->addr1.bytes, uint8_t{0xFF});
 	hdr->addr2 = addr2;
 	hdr->addr3 = addr2;
 	return raw;
@@ -24,7 +24,7 @@ static frame_raw_t make_mgmt_raw(const uint8_t subtype, const MacAddr &addr2) {
 static frame_raw_t make_beacon_raw(const string_view ssid, const MacAddr &mac) {
 	frame_raw_t raw = make_mgmt_raw(dot11::MGMT_BEACON, mac);
 	raw.resize(raw.size() + dot11::BEACON_FIXED, 0); // timestamp + interval + caps
-	const auto ssid_bytes = span<const uint8_t>(reinterpret_cast<const uint8_t *>(ssid.data()), ssid.size());
+	const auto ssid_bytes = span(reinterpret_cast<const uint8_t *>(ssid.data()), ssid.size());
 	dot11::push_ie(raw, dot11::IE_SSID, ssid_bytes);
 	return raw;
 }

@@ -9,27 +9,22 @@
 #include "ex_program/hostapd/hostapd_helper.h"
 #include "config/Actor_Config/actor_keys.h"
 #include "system/hw_capabilities.h"
-
 namespace wpa3_tester{
 using namespace std;
 using namespace filesystem;
 using json = nlohmann::json;
-
 path global_config_path(const path &project_root_dir){
 	return project_root_dir / "attack_config" / "global_config.yaml";
 }
-
 nlohmann::json &get_global_config(const path &project_root_dir, const bool reset){
 	static json global_config_cache{};
 	static bool loaded = false;
-
 	if(!loaded || reset){
 		try{
 			const path global_config_file = global_config_path(project_root_dir);
 			if(!exists(global_config_file)){
 				throw config_err("Global paths configuration file not found: {}", global_config_file);
 			}
-
 			const YAML::Node yaml_node = YAML::LoadFile(global_config_file.string());
 			global_config_cache = yaml_to_json(yaml_node);
 			resolve_relative_paths(global_config_cache, global_config_file.parent_path());
@@ -47,7 +42,6 @@ nlohmann::json &get_global_config(const path &project_root_dir, const bool reset
 	}
 	return global_config_cache;
 }
-
 const Run_Config &get_global_run_config(const path &project_root_dir, const bool reset){
 	static Run_Config run_config_cache{};
 	static bool loaded = false;
@@ -59,8 +53,7 @@ const Run_Config &get_global_run_config(const path &project_root_dir, const bool
 	}
 	return run_config_cache;
 }
-
-void disable_ifaces_NetworkManager(ActorMap actors){
+void disable_ifaces_NetworkManager(const ActorMap& actors){
 	auto &gcfg = get_global_config();
 	if(gcfg.at("actors").value("nm_exclude_actors", false)) {
 		for(const auto &[name, actor]: actors) {
@@ -85,5 +78,4 @@ void requirement_prebuild(nlohmann::json config) {
 		}
 	}
 }
-
 }

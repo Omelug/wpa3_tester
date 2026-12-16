@@ -7,7 +7,7 @@ AlignConsecutiveDeclarations: false
 AlignOperands: false
 AlignTrailingComments: true
 AllowShortCaseLabelsOnASingleLine: true
-AllowShortIfStatementsOnASingleLine: true
+AllowShortIfStatementsOnASingleLine: WithoutElse
 AllowShortLoopsOnASingleLine: true
 AllowShortBlocksOnASingleLine: Always
 AllowShortFunctionsOnASingleLine: All
@@ -65,7 +65,7 @@ SpacesInCStyleCastParentheses: false
 SpacesInParentheses: false
 FixNamespaceComments: false
 Cpp11BracedListStyle: false
-AlignAfterOpenBracket: false
+AlignAfterOpenBracket: DontAlign
 IndentWidth: 4
 ContinuationIndentWidth: 4
 

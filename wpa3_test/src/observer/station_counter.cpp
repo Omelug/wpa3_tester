@@ -15,7 +15,7 @@ namespace wpa3_tester::observer::station_counter{
 using namespace std;
 using namespace filesystem;
 constexpr string program_name = "station_counter";
-static string build_count_script(const string &iface, const string &log_file, int interval_sec, bool append) {
+static string build_count_script(const string &iface, const string &log_file, const int interval_sec, const bool append) {
 	const string write_cmd = append ? ">> " + log_file : "";
 	return "while true; do count=$(iw dev " + iface + " station dump 2>/dev/null"
 		   " | awk '/^Station/{n++} END{print n+0}'); "
@@ -37,7 +37,7 @@ static void validate_interface(const string &iface, const std::optional<std::str
 		throw run_err("station_counter: interface '" + iface + "' not found or not an AP interface.");
 	}
 }
-void start_remote(RunStatus &rs, const string &actor_name, int interval_sec, const string &local_log){
+void start_remote(RunStatus &rs, const string &actor_name, const int interval_sec, const string &local_log){
 	const auto &actor = rs.get_actor(actor_name);
 	const string iface = actor.get(SK::iface);
 	const string remote_log = "/tmp/" + actor_name + SUFFIX_sta + ".log";
@@ -48,14 +48,15 @@ void start_remote(RunStatus &rs, const string &actor_name, int interval_sec, con
 		false);
 	const string script = build_count_script(iface, remote_log, interval_sec, true);
 	actor->conn->exec(script + " & echo $! > " + pid_file, false);
-	actor->conn->on_disconnect([remote_log, local_log, actor, pid_file](){
+	actor->conn->on_disconnect([remote_log, local_log, actor, pid_file] {
 		actor->conn->exec("kill $(cat " + pid_file + "); rm " + pid_file);
 		actor->conn->download_file(remote_log, local_log);
 		actor->conn->exec("rm " + remote_log);
 	});
 }
 void start_local(RunStatus &rs, const string &actor_name, const string &iface,
-	const std::optional<std::string> &netns, int interval_sec) {
+	const std::optional<std::string> &netns,
+	const int interval_sec) {
 	validate_interface(iface, netns);
 	const string log_dir = get_observer_folder(rs, program_name);
 	const string script = build_count_script(iface, "", interval_sec, false);
@@ -74,7 +75,7 @@ void start_station_monitoring(RunStatus &rs, const string &actor_name, const int
 		start_local(rs, actor_name, iface, actor[SK::netns], interval_sec);
 	}
 }
-static void setup_station_graph(Graph &g, const string &output_path, double max_y) {
+static void setup_station_graph(Graph &g, const string &output_path, const double max_y) {
 	g.ymin = 0.0;
 	g.ymax = max_y;
 	g.file = popen("gnuplot", "w");

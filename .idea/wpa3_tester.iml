@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module classpath="CIDR" type="CPP_MODULE" version="4">
+  <component name="NewModuleRootManager">
+    <content url="file://$MODULE_DIR$">
+      <excludeFolder url="file://$MODULE_DIR$/build" />
+      <excludeFolder url="file://$MODULE_DIR$/tester_setup/raspberry_pi4/run/kernel-src" />
+      <excludeFolder url="file://$MODULE_DIR$/tester_setup/raspberry_pi4/run/tools-src" />
+      <excludeFolder url="file://$MODULE_DIR$/tester_setup/raspberry_pi4/run/drivers-src" />
+    </content>
+  </component>
+</module>

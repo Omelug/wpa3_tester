@@ -49,7 +49,7 @@ void start_trace_cmd(RunStatus &rs, const string &actor_name, const vector<strin
 	for(const auto &e: events){ command.emplace_back("-e"); command.push_back(e); }
 	for(const auto &k: kprobes){ command.emplace_back("--kprobe"); command.push_back(k); }
 	rs.process_manager.run(actor_name + "_trace", command, obs_folder);
-	rs.process_manager.after_stop(actor_name + "_trace", [dat_path, txt_path, ref_path, &rs](){
+	rs.process_manager.after_stop(actor_name + "_trace", [dat_path, txt_path, ref_path, &rs] {
 		if(!exists(dat_path)){
 			log(LogLevel::WARNING, "trace_cmd: dat not found, skipping report: {}", dat_path);
 			return;

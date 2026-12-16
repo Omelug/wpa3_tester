@@ -19,9 +19,9 @@ MonitorSocket::MonitorSocket(const string &iface, const optional<string> &netns)
 	if(pcap_setnonblock(handle_, 1, errbuf) == -1)
 		throw run_err("pcap_setnonblock failed: " + string(errbuf));
 }
-MonitorSocket::MonitorSocket(ssh_channel rx_ch):
+MonitorSocket::MonitorSocket(const ssh_channel rx_ch):
 	rx_ch_(rx_ch) {}
-MonitorSocket::MonitorSocket(ssh_channel tx_ch, tag_tx_t):
+MonitorSocket::MonitorSocket(const ssh_channel tx_ch, tag_tx_t):
 	tx_ch_(tx_ch) {}
 MonitorSocket::~MonitorSocket() {
 	if(handle_) { pcap_close(handle_); handle_ = nullptr; }
@@ -44,7 +44,7 @@ MonitorSocket::MonitorSocket(MonitorSocket &&o) noexcept:
 	rx_head_(o.rx_head_),
 	pcap_hdr_done_(o.pcap_hdr_done_),
 	mf_workaround(o.mf_workaround) {}
-static void write_to_inject_channel(ssh_channel ch, const frame_raw_t &bytes) {
+static void write_to_inject_channel(const ssh_channel ch, const frame_raw_t &bytes) {
 	const uint16_t len_be = htons(static_cast<uint16_t>(bytes.size()));
 	ssh_channel_write(ch, &len_be, 2);
 	ssh_channel_write(ch, bytes.data(), static_cast<uint32_t>(bytes.size()));

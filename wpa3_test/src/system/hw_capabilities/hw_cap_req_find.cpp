@@ -6,13 +6,10 @@
 #include "config/RunStatus.h"
 #include "logger/error_log.h"
 #include "system/hw_capabilities.h"
-
 namespace wpa3_tester {
 using namespace std;
 using namespace filesystem;
-
 // ---------------------- BACKTRACKING ------------------------ Map of (RuleKey -> OptionKey)
-
 static string hash_from(const ActorMap &assignment) {
 	vector<string> mac_parts;
 	for(const auto &[actor_name, hw]: assignment) {
@@ -25,7 +22,6 @@ static string hash_from(const ActorMap &assignment) {
 	oss << hex << hash<string>{}(join(mac_parts));
 	return oss.str().substr(0, 8);
 }
-
 bool hw_capabilities::find_solution(const vector<string> &ruleKeys, const size_t ruleIdx, const ActorMap &rules,
 	const vector<ActorPtr> &options, unordered_set<size_t> &usedOptions, ActorMap &currentAssignment,
 	const vector<string> &disabled_tests_hash_filler) {
@@ -36,30 +32,23 @@ bool hw_capabilities::find_solution(const vector<string> &ruleKeys, const size_t
 			return false;
 		return true;
 	}
-
 	const string &actor_name = ruleKeys[ruleIdx];
 	const auto &ruleIt = rules.find(actor_name);
 	if(ruleIt == rules.end()) throw config_err("Missing rule actor config for actor: {}", actor_name);
-
 	const Actor_config &currentRuleReq = *ruleIt->second;
-
 	for(size_t i = 0; i < options.size(); i++) {
 		if(usedOptions.contains(i)) continue;
 		if(!currentRuleReq.matches(*options[i])) continue;
-
 		usedOptions.insert(i);
 		currentAssignment.insert_or_assign(actor_name, options[i]);
-
 		if(find_solution(
 			   ruleKeys, ruleIdx + 1, rules, options, usedOptions, currentAssignment, disabled_tests_hash_filler))
 			return true;
-
 		usedOptions.erase(i);
 		currentAssignment.erase(actor_name);
 	}
 	return false;
 }
-
 void hw_capabilities::find_all_solutions(const vector<string> &ruleKeys, const size_t ruleIdx, const ActorMap &rules,
 	const vector<ActorPtr> &options, unordered_set<size_t> &usedOptions, ActorMap &current, vector<ActorMap> &results) {
 	if(ruleIdx == ruleKeys.size()) {
@@ -80,7 +69,6 @@ void hw_capabilities::find_all_solutions(const vector<string> &ruleKeys, const s
 		current.erase(actor_name);
 	}
 }
-
 vector<ActorMap> hw_capabilities::check_all_req_options(const ActorMap &rules, const vector<ActorPtr> &options) {
 	vector<string> ruleKeys;
 	for(const auto &key: rules | views::keys) ruleKeys.push_back(key);
@@ -90,7 +78,6 @@ vector<ActorMap> hw_capabilities::check_all_req_options(const ActorMap &rules, c
 	find_all_solutions(ruleKeys, 0, rules, options, used, current, results);
 	return results;
 }
-
 //TODO test
 string hw_capabilities::get_heuristic_err_msg(const ActorMap &rules, const vector<ActorPtr> &options) {
 	if(options.size() < rules.size())
@@ -105,8 +92,7 @@ string hw_capabilities::get_heuristic_err_msg(const ActorMap &rules, const vecto
 			if(!r) continue;
 			set<string> possible;
 			for(const auto &opt: options) {
-				const auto &o = (*opt)[k];
-				if(o) possible.insert(*o);
+				if(const auto &o = (*opt)[k]) possible.insert(*o);
 			}
 			if(possible.empty() || possible.contains(*r)) continue;
 			msg += format(
@@ -117,8 +103,7 @@ string hw_capabilities::get_heuristic_err_msg(const ActorMap &rules, const vecto
 			if(!r) continue;
 			set<string> possible;
 			for(const auto &opt: options) {
-				const auto &o = (*opt)[k];
-				if(o) possible.insert(*o ? "true" : "false");
+				if(const auto &o = (*opt)[k]) possible.insert(*o ? "true" : "false");
 			}
 			const string req_val = *r ? "true" : "false";
 			if(possible.contains(req_val)) continue;
@@ -135,8 +120,7 @@ string hw_capabilities::get_heuristic_err_msg(const ActorMap &rules, const vecto
 			if(k == SK::actor_name || k == SK::channel || k == SK::netns || k == SK::ip_addr) continue;
 			map<string, vector<string>> demand;
 			for(const auto &[name, req_ptr]: rules) {
-				const auto &r = (*req_ptr)[k];
-				if(r) demand[*r].push_back(name);
+				if(const auto &r = (*req_ptr)[k]) demand[*r].push_back(name);
 			}
 			for(const auto &[val, actors]: demand) {
 				auto supply = static_cast<size_t>(ranges::count_if(options, [&](const auto &opt) {
@@ -155,8 +139,7 @@ string hw_capabilities::get_heuristic_err_msg(const ActorMap &rules, const vecto
 		for(const auto k: bk_keys()) {
 			map<bool, vector<string>> demand;
 			for(const auto &[name, req_ptr]: rules) {
-				const auto &r = (*req_ptr)[k];
-				if(r) demand[*r].push_back(name);
+				if(const auto &r = (*req_ptr)[k]) demand[*r].push_back(name);
 			}
 			for(const auto &[val, actors]: demand) {
 				auto supply = static_cast<size_t>(ranges::count_if(options, [&](const auto &opt) {
@@ -178,7 +161,6 @@ string hw_capabilities::get_heuristic_err_msg(const ActorMap &rules, const vecto
 			for(const auto &[name, req_ptr]: rules)
 				for(size_t i = 0; i < options.size(); i++)
 					if(req_ptr->matches(*options[i])) actor_matches[name].push_back(i);
-
 			// for each singly-matched actor, record which key makes its match unique
 			auto exclusive_reason = [&](const string &name, const size_t opt_idx) -> string {
 				const Actor_config &req = *rules.at(name);
@@ -205,12 +187,10 @@ string hw_capabilities::get_heuristic_err_msg(const ActorMap &rules, const vecto
 				}
 				return "?";
 			};
-
 			unordered_map<size_t, string> claimed; // option index -> "actor(reason)"
 			for(const auto &[name, idxs]: actor_matches)
 				if(idxs.size() == 1)
 					claimed[idxs[0]] = format("{}[{}]", name, exclusive_reason(name, idxs[0]));
-
 			for(const auto &[name, idxs]: actor_matches) {
 				if(idxs.size() == 1) continue;
 				vector<string> blockers;

@@ -2,14 +2,11 @@
 #include <string>
 #include "net_parser/eap_defs.h"
 #include "net_parser/radiotap_defs.h"
-
 namespace wpa3_tester::components {
-
 bool radiotap_bad_fcs(const frame_raw_t &p, const uint16_t rt_len) {
 	const auto field_off = radiotap::field_offset(p, rt_len, radiotap::FLAGS);
-	return field_off && (p[*field_off] & radiotap::F_BADFCS);
+	return field_off && p[*field_off] & radiotap::F_BADFCS;
 }
-
 std::string eap_description_raw(const frame_raw_t &raw) {
 	using namespace eap;
 	static constexpr uint8_t snap_eapol[] = { ETHERTYPE_EAPOL_HI, ETHERTYPE_EAPOL_LO };
@@ -32,5 +29,4 @@ std::string eap_description_raw(const frame_raw_t &raw) {
 	}
 	return "EAP-" + std::string(to_string(code));
 }
-
 }

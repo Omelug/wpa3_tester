@@ -70,7 +70,7 @@ void CsaTestEntry::render_table(overview::HtmlGuard &f, const string &title,
 	helper::div_card<CsaTestEntry>(f, title, suite_data_dir, [&](overview::HtmlGuard& hg,
 		const std::vector<CsaTestEntry>& entries) {
 		HtmlPathTable t(hg, entries, t_name);
-		#define COL(name, body) col(name, [&]([[maybe_unused]] const auto& e) { f << body; })
+		#define COL(name, body) col((name), [&]([[maybe_unused]] const auto& e) { f << body; }) // NOLINT(bugprone-macro-parentheses)
 		t.build([&](auto col) {
 			COL("Test",                     overview::test_name_cell(e.rel_path, e.name, page_dir));
 			COL("AP MAC (source)",          overview::device(e.ap_mac, page_dir) << " (" << e.ap_source << ")");

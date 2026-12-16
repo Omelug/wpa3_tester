@@ -61,6 +61,7 @@
       <w>autoconnect</w>
       <w>autoprobe</w>
       <w>autosuspend</w>
+      <w>bcast</w>
       <w>bidir</w>
       <w>bigtk</w>
       <w>blackboc</w>
@@ -196,6 +197,8 @@
       <w>kprobes</w>
       <w>krack</w>
       <w>kver</w>
+      <w>lcrypto</w>
+      <w>libdir</w>
       <w>libelf</w>
       <w>libgcc</w>
       <w>libssh</w>
@@ -222,6 +225,7 @@
       <w>mfpr</w>
       <w>millisec</w>
       <w>mipsel</w>
+      <w>mkdef</w>
       <w>mmcnr</w>
       <w>modeswitch</w>
       <w>modinfo</w>

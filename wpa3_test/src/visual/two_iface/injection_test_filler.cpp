@@ -30,7 +30,7 @@ InjectionTestEntry InjectionTestEntry::parse(const path &test_folder) {
 			}
 		}
 	}
-	e.passed = (e.tests_passed == e.tests_total && e.tests_total > 0);
+	e.passed = e.tests_passed == e.tests_total && e.tests_total > 0;
 	return e;
 }
 void generate_report(RunSuiteStatus &rss) {

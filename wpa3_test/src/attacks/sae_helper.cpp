@@ -229,7 +229,7 @@ frame_raw_t make_sae_confirm(const MacAddr &ap_mac, const MacAddr &sta_mac) {
 	const vector<uint8_t> payload(conf_size, 0);
 	return build_auth_frame(ap_mac, sta_mac, sae_defs::SAE_CONFIRM_SEQ, dot11::STATUS_SUCCESS, payload);
 }
-frame_raw_t make_modp_commit(const MacAddr &ap_mac, const MacAddr &sta_mac, sae_defs::SaeGroup group_id) {
+frame_raw_t make_modp_commit(const MacAddr &ap_mac, const MacAddr &sta_mac, const sae_defs::SaeGroup group_id) {
 	SAEPair p;
 	p.group_id = group_id;
 	p.status = dot11::STATUS_SUCCESS;

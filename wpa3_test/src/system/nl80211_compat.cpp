@@ -10,7 +10,6 @@
 #include <netlink/netlink.h>
 #include <nl80211.h>
 #include <string>
-#include <unistd.h>
 namespace wpa3_tester{
 using namespace std;
 void check_iftypes(nlattr **attrs, NlCaps *caps){

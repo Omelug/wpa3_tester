@@ -6,16 +6,13 @@
 #include <mutex>
 #include <optional>
 #include <vector>
-
 namespace wpa3_tester{
 using namespace std;
 using namespace chrono;
 using namespace filesystem;
-
 // global state for log file
 static mutex log_mutex;
 static unique_ptr<ofstream> log_file_ptr;
-
 const char *levelToString(const LogLevel level){
 	switch(level){
 	case LogLevel::DEBUG: return "DEBUG";
@@ -26,18 +23,15 @@ const char *levelToString(const LogLevel level){
 	}
 	return "UNKNOWN";
 }
-
 void set_log_file(const path &log_path){
 	scoped_lock lock(log_mutex);
 	log_file_ptr.reset();
-
 	if(!log_path.empty()){
 		// Create parent directories if needed
 		const path log_dir = log_path.parent_path();
 		if(!log_dir.empty() && !exists(log_dir)){
 			create_public_dirs(log_dir);
 		}
-
 		auto f = make_unique<ofstream>(log_path, ios::app);
 		if(f->is_open()){
 			set_public_perms(log_path);
@@ -45,15 +39,12 @@ void set_log_file(const path &log_path){
 		}
 	}
 }
-
 void close_log_file(){
 	scoped_lock lock(log_mutex);
 	log_file_ptr.reset();
 }
-
 void write_log_message(const LogLevel level, const string &msg){
 	const string formatted = string(levelToString(level)) + ": " + msg;
-
 	scoped_lock lock(log_mutex);
 	cerr << formatted << endl;
 	// write to log file if enabled
@@ -61,18 +52,15 @@ void write_log_message(const LogLevel level, const string &msg){
 		*log_file_ptr << current_timestamp() << " " << formatted << endl;
 	}
 }
-
 void log(const LogLevel level, const string &msg){
 	write_log_message(level, msg);
 }
-
 void log_actor_map(const string &name, const ActorMap &m){
 	auto keys_view = m | views::keys;
 	const vector keys(keys_view.begin(), keys_view.end());
 	const string keys_str = keys.empty() ? "<empty>" : join(keys, ", ");
 	log(LogLevel::DEBUG, "{}:{}", name, keys_str);
 }
-
 // return a nanosecond-precision time_point (epoch == error sentinel)
 LogTimePoint log_time_to_epoch_ns(const string &time_str){
 	tm t = {};
@@ -80,7 +68,6 @@ LogTimePoint log_time_to_epoch_ns(const string &time_str){
 	if(p == nullptr) p = strptime(time_str.c_str(), "%Y-%m-%d %H:%M:%S", &t);
 	if(p == nullptr) p = strptime(time_str.c_str(), "%a %b %d %H:%M:%S %Y", &t); // OpenWrt syslog
 	if(p == nullptr) return LogTimePoint{};
-
 	// parse fractional seconds ".310201504" -> nanoseconds
 	int64_t frac_ns = 0;
 	if(*p == '.'){
@@ -93,23 +80,20 @@ LogTimePoint log_time_to_epoch_ns(const string &time_str){
 		}
 		while(isdigit(*p)) ++p;
 	}
-
 	// parse timezone offset "+0100" / "-0500"
 	int tz_offset_sec = 0;
 	if(*p == '+' || *p == '-'){
-		const int sign = (*p == '+') ? 1 : -1;
+		const int sign = *p == '+' ? 1 : -1;
 		++p;
 		int hhmm = 0;
 		for(int i = 0; i < 4 && isdigit(*p); ++i, ++p) hhmm = hhmm * 10 + (*p - '0');
 		tz_offset_sec = sign * (hhmm / 100 * 3600 + hhmm % 100 * 60);
 	}
-
 	t.tm_isdst = 0;
 	const time_t epoch_sec = timegm(&t) - tz_offset_sec;
 	const auto total_ns = static_cast<int64_t>(epoch_sec) * 1'000'000'000LL + frac_ns;
 	return LogTimePoint{nanoseconds{total_ns}};
 }
-
 vector<LogTimePoint> get_time_logs(const RunStatus &rs, const string &process_name, const string &pattern,
 									optional<TimeWindow> window){
 	const path actor_log = rs.run_folder() / "logger" / (process_name + ".log");
@@ -128,7 +112,6 @@ vector<LogTimePoint> get_time_logs(const RunStatus &rs, const string &process_na
 	}
 	return timestamps;
 }
-
 LogTimePoint get_tag_time(const path &log_path, const string &tag){
 	if(!exists(log_path)) return LogTimePoint{};
 	ifstream file(log_path);
@@ -137,7 +120,6 @@ LogTimePoint get_tag_time(const path &log_path, const string &tag){
 			return log_time_to_epoch_ns(line);
 	return LogTimePoint{};
 }
-
 string escape_tex(string text){
 	size_t pos = 0;
 	while((pos = text.find('_', pos)) != string::npos){

@@ -33,45 +33,40 @@ vector<string> find_switchable_hubs() {
 	return locs;
 }
 }
-void usb_bus_reset(const vector<UsbResetInfo> &devs) {
-	for(const auto &dev: devs) {
-		ofstream f(dev.dev_path / "reset");
-		if(f) f << "1";
-		log(LogLevel::DEBUG, "reset_usb_ifaces: USB reset {}", dev.iface_id);
-	}
-}
 vector<UsbResetInfo> collect_all_usb_devices() {
 	vector<UsbResetInfo> result;
 	const path usb_devs = "/sys/bus/usb/devices";
-	if(!exists(usb_devs)) return result;
+	if(!exists(usb_devs)) { return result; }
 	for(const auto &entry: directory_iterator(usb_devs)) {
 		const path &dev_path = entry.path();
 		const string name = dev_path.filename().string();
-		if(name.find(':') != string::npos) continue;
-		if(name.rfind("usb", 0) == 0) continue;
+		if(name.find(':') != string::npos) { continue; }
+		if(name.rfind("usb", 0) == 0) { continue; }
 		bool is_device = false;
 		string driver_name = "unknown";
 		string module_name = "unknown";
 		std::error_code ec;
 		directory_iterator sub_it(dev_path, ec);
-		if(ec) continue; // sysfs entry vanished between outer and inner iteration
+		if(ec) {
+			continue; // sysfs entry vanished between outer and inner iteration
+		}
 		for(const auto &sub_e: sub_it) {
-			if(sub_e.path().filename().string().find(':') == string::npos) continue;
+			if(sub_e.path().filename().string().find(':') == string::npos) { continue; }
 			path drv_link = sub_e.path() / "driver";
-			if(!is_symlink(drv_link)) continue;
+			if(!is_symlink(drv_link)) { continue; }
 			auto drv_path = canonical(drv_link);
 			driver_name = drv_path.filename().string();
-			if(driver_name == "hub") continue;
+			if(driver_name == "hub") { continue; }
 			is_device = true;
 			// driver/module symlink -> /sys/module/<ko_name>; may differ from driver name
 			path mod_link = drv_path / "module";
 			module_name = is_symlink(mod_link) ? canonical(mod_link).filename().string() : driver_name;
 		}
-		if(!is_device) continue;
+		if(!is_device) { continue; }
 		auto read_line = [](const path &p) {
 			ifstream f(p);
 			string s;
-			if(f) getline(f, s);
+			if(f) { getline(f, s); }
 			return s;
 		};
 		result.push_back({ dev_path,
@@ -82,6 +77,13 @@ vector<UsbResetInfo> collect_all_usb_devices() {
 			read_line(dev_path / "idProduct") });
 	}
 	return result;
+}
+void usb_bus_reset(const vector<UsbResetInfo> &devs) {
+	for(const auto &dev: devs) {
+		ofstream f(dev.dev_path / "reset");
+		if(f) { f << "1"; }
+		log(LogLevel::DEBUG, "reset_usb_ifaces: USB reset {}", dev.iface_id);
+	}
 }
 void reset_usb_ifaces() {
 	{
@@ -112,7 +114,7 @@ void reset_usb_ifaces() {
 	}
 	set<string> drivers;
 	for(const auto &iface: wifi_ifaces) {
-		if(iface.module_name != "unknown") drivers.insert(iface.module_name);
+		if(iface.module_name != "unknown") { drivers.insert(iface.module_name); }
 	}
 	const size_t expected_with_driver = wifi_ifaces.size();
 	/*TODO needed in same edge cases?
@@ -148,9 +150,9 @@ void reset_usb_ifaces() {
 		for(const auto &dev: wifi_ifaces) {
 			bool covered =
 				ranges::any_of(hubs, [&](const string &loc) { return dev.iface_id.rfind(loc + ".", 0) == 0; });
-			if(!covered) non_hub.push_back(dev);
+			if(!covered) { non_hub.push_back(dev); }
 		}
-		if(!non_hub.empty()) usb_bus_reset(non_hub);
+		if(!non_hub.empty()) { usb_bus_reset(non_hub); }
 		// split off/on into two invocations - uhubctl -a cycle hangs on power-on
 		// because the libusb handle opened before the delay goes stale.
 		for(const auto &loc: hubs) {
@@ -164,18 +166,16 @@ void reset_usb_ifaces() {
 		}
 	}
 	// modprobe is a no-op if already loaded; ensures non-hub adapters get driver bound
-	for(const auto &drv: drivers) hw_capabilities::run_cmd({ "modprobe", drv }, nullopt, RunPrint::NO_PRINT);
+	for(const auto &drv: drivers) { hw_capabilities::run_cmd({ "modprobe", drv }, nullopt, RunPrint::NO_PRINT); }
 	// wait until all adapters have drivers bound AND net interface exists in sysfs
 	// Driver bind happens before firmware upload (ath9k_htc)
 	// - checking net/ subdir is driver-agnostic and catches the firmware-upload gap
 	auto has_netdev = [](const UsbResetInfo &d) {
-      for(const auto &sub: directory_iterator(d.dev_path)) {
-          if(sub.path().filename().string().find(':') == string::npos) continue;
-          const auto net = sub.path() / "net";
-          if(!exists(net)) continue;
-          if(directory_iterator(net) != directory_iterator{}) return true;
-      }
-      return false;
+		return ranges::any_of(directory_iterator(d.dev_path), [](const auto &sub) {
+			if(sub.path().filename().string().find(':') == string::npos) return false;
+			const auto net = sub.path() / "net";
+			return exists(net) && directory_iterator(net) != directory_iterator{};
+		});
 	};
 	if(expected_with_driver > 0) {
 		const auto deadline = chrono::steady_clock::now() + chrono::seconds(60);
@@ -183,7 +183,7 @@ void reset_usb_ifaces() {
 			const auto current = collect_all_usb_devices();
 			const size_t net_ready =
 				ranges::count_if(current, [&](const auto &i) { return i.driver_name != "unknown" && has_netdev(i); });
-			if(net_ready >= expected_with_driver) break;
+			if(net_ready >= expected_with_driver) { break; }
 			log(LogLevel::DEBUG,
 				"reset_usb_ifaces: {}/{} adapters net-ready, waiting...",
 				net_ready,

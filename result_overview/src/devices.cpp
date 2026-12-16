@@ -345,7 +345,7 @@ static void emit_section(HtmlGuard &f, const vector<DeviceInfo> &devices,
 		return;
 	}
 	f << "<div class=\"table-scroll\">";
-	#define COL(h, expr) col(h, [&]([[maybe_unused]] const DeviceInfo &d){ f << (expr); })
+	#define COL(h, expr) col((h), [&]([[maybe_unused]] const DeviceInfo &d){ f << expr; }) // NOLINT(bugprone-macro-parentheses)
 	HtmlPathTable(f, rows, t_name).build([&](auto col){
 		col("MAC", [&](const DeviceInfo &d){
 			const string label = d.name.empty() ? d.mac : d.name;

@@ -9,7 +9,7 @@ using namespace std;
 void McMitm::display_traffic(const frame_raw_t &raw, const string &prefix, const string &suffix) {
 	const uint16_t rt_len = radiotap::get_rt_len(raw);
 	const size_t hdr =
-		(rt_len >= radiotap::RT_HDR_SIZE && raw.size() >= rt_len && raw[0] == radiotap::VERSION) ? rt_len : 0;
+		rt_len >= radiotap::RT_HDR_SIZE && raw.size() >= rt_len && raw[0] == radiotap::VERSION ? rt_len : 0;
 	if(hdr + sizeof(dot11::MgmtHdr) > raw.size()) return;
 	const auto *h = reinterpret_cast<const dot11::MgmtHdr *>(raw.data() + hdr);
 	const uint8_t type = h->type();

@@ -1,29 +1,22 @@
 #include "system/driver_diagnostics.h"
-
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <system_error>
 #include "system/hw_capabilities.h"
-
 #include <nlohmann/json_fwd.hpp>
-
 namespace wpa3_tester::driver_diag {
 using namespace std;
 using namespace filesystem;
 using json = nlohmann::json;
-
 namespace {
-
 // debugfs stat dumps are small, limit for errors
 constexpr size_t MAX_TEXT_FILE_BYTES = 8192;
-
 bool dir_exists(const path &p) {
 	error_code ec;
 	return exists(p, ec) && !ec;
 }
-
 // reads a text debugfs file
 // returns nullopt if missing/unreadable
 // (wrong permissions, file doesn't exist on this kernel/driver version, etc).
@@ -31,13 +24,11 @@ optional<string> read_file(const path &p) {
 	if(!dir_exists(p)) return nullopt;
 	ifstream f(p, ios::binary);
 	if(!f.is_open()) return nullopt;
-
 	string data(MAX_TEXT_FILE_BYTES, '\0');
 	f.read(data.data(), static_cast<streamsize>(data.size()));
 	data.resize(static_cast<size_t>(f.gcount()));
 	return data;
 }
-
 // lists filenames (not full paths)
 // empty on error
 vector<string> list_dir(const path &dir) {
@@ -50,7 +41,6 @@ vector<string> list_dir(const path &dir) {
 	}
 	return out;
 }
-
 // locates <debugfs>/ieee80211/phyN/<subdir>
 // `phy` may come back from hw_capabilities::get_phy() as "phy1" or just "1"
 path phy_debugfs_dir(const string &phy, const string &subdir) {
@@ -58,18 +48,14 @@ path phy_debugfs_dir(const string &phy, const string &subdir) {
 	if(phy_name.rfind("phy", 0) != 0) phy_name = "phy" + phy_name;
 	return path("/sys/kernel/debug/ieee80211") / phy_name / subdir;
 }
-
 string to_lower(string s) {
 	ranges::transform(s, s.begin(), [](const unsigned char c) { return static_cast<char>(tolower(c)); });
 	return s;
 }
-
 // mt76 family (mt76x0/mt76x2/mt7615/mt7915/..
-
 // mt76 core - queues, rx-queues, regidx/regval, napi_threaded, eeprom
 // from mt76_register_debugfs_fops();
 // https://github.com/openwrt/mt76/blob/master/debugfs.c
-
 // mt76x02/mt76x2e lib - ampdu_stat/dfs_stats/txpower/temperature/tpc
 // https://github.com/openwrt/mt76/blob/master/mt76x02_debugfs.c
 // https://github.com/openwrt/mt76/blob/master/mt76x2/debugfs.c
@@ -100,12 +86,10 @@ json collect_mt76(const string &phy) {
 	j["available_files"] = list_dir(dir);
 	return j;
 }
-
 // ath9k_htc
 // much smaller file set than plain PCIe ath9k ( .../phyX/ath9k/)
 // USB target runs its own firmware ->  firmaware uploaded as is during init
 // CONFIG_ATH9K_HTC_DEBUGFS
-
 // https://wireless.docs.kernel.org/en/latest/en/users/drivers/ath9k/debug.html
 // https://github.com/torvalds/linux/blob/master/drivers/net/wireless/ath/ath9k/htc_drv_debug.c
 // (debugfs dir is created as KBUILD_MODNAME, i.e. "ath9k_htc", under wiphy->debugfsdir)
@@ -116,7 +100,6 @@ json collect_ath9k_htc(const string &phy) {
 	j["debugfs_dir"] = dir.string();
 	j["present"] = present;
 	if(!present) return j;
-
 	if(auto v = read_file(dir / "tgt_tx_stats")) j["target_tx_stats"] = *v;
 	if(auto v = read_file(dir / "tgt_rx_stats")) j["target_rx_stats"] = *v;
 	if(auto v = read_file(dir / "tgt_int_stats")) j["target_interrupt_stats"] = *v;
@@ -128,11 +111,9 @@ json collect_ath9k_htc(const string &phy) {
 	j["available_files"] = list_dir(dir);
 	return j;
 }
-
 // rtw88 family
 // Covers rtl8821cu
 // USB support (rtw_8821cu + rtw_usb glue) from kernel 6.2
-
 // Requires kernel config CONFIG_RTW88_DEBUGFS
 // https://patchwork.kernel.org/project/linux-wireless/patch/1542094341-8060-9-git-send-email-yhchuang@realtek.com/
 // https://lore.kernel.org/linux-wireless/20210802063140.25670-4-pkshih@realtek.com/
@@ -163,13 +144,11 @@ json collect_rtw88(const string &phy) {
 	j["available_files"] = list_dir(dir);
 	return j;
 }
-
 // rtw89 family
 // NOTE: mainline USB support (CONFIG_RTW89_8852AU) only appears in very recent kernel series
 // (including Kali) rtl8852au most likely still runs the out-of-tree
 // morrownr/rtw89 (or lwfinger/rtw89) DKMS driver instead of the in-tree one
 // That out-of-tree driver tracks the same upstream debug.c fairly closely
-
 // debugfs root: /sys/kernel/debug/ieee80211/phyX/rtw89/
 // CONFIG_RTW89_8852AU
 // https://cateee.net/lkddb/web-lkddb/RTW89_8852AU.html
@@ -182,7 +161,6 @@ json collect_rtw89(const string &phy) {
 	j["debugfs_dir"] = dir.string();
 	j["present"] = present;
 	if(!present) return j;
-
 	if(auto v = read_file(dir / "phy_info")) j["phy_info"] = *v;
 	if(auto v = read_file(dir / "btc_info")) j["bt_coex_info"] = *v;
 	if(auto v = read_file(dir / "stations")) j["stations"] = *v;
@@ -192,11 +170,8 @@ json collect_rtw89(const string &phy) {
 	j["available_files"] = list_dir(dir);
 	return j;
 }
-
 // rtl8xxxu
-
 // debugfs is genuinely minimal-only registers a single "efuse" blob (raw NVM/calibration dump)
-
 // https://wireless.docs.kernel.org/en/latest/en/users/drivers/rtl819x.html
 // https://github.com/torvalds/linux/blob/master/drivers/net/wireless/realtek/rtl8xxxu/core.c
 json collect_rtl8xxxu(const string &phy) {
@@ -206,29 +181,23 @@ json collect_rtl8xxxu(const string &phy) {
 	j["debugfs_dir"] = dir.string();
 	j["present"] = present;
 	if(!present) return j;
-
 	j["efuse_blob_available"] = dir_exists(dir / "efuse"); // raw binary NVM dump, deliberately not read as text
 	j["available_files"] = list_dir(dir);
 	j["note"] = "rtl8xxxu debugfs is minimal upstream (efuse dump only); "
 				"most useful diagnostics for this chip come from ethtool -S / dmesg instead.";
 	return j;
 }
-
 }
-
 json collect_driver_specific(const string &driver_name, const string &phy) {
 	json j;
 	j["driver_name"] = driver_name;
 	j["phy"] = phy;
-
 	try {
 		if(phy.empty()) {
 			j["error"] = "phy unknown, cannot locate debugfs directory";
 			return j;
 		}
-
 		const string d = to_lower(driver_name);
-
 		if(d.find("mt76") != string::npos) {
 			j["family"] = "mt76";
 			j["mt76"] = collect_mt76(phy);
@@ -254,10 +223,8 @@ json collect_driver_specific(const string &driver_name, const string &phy) {
 			j["available_subdirs"] = list_dir(phy_root);
 		}
 	} catch(const exception &e) { j["error"] = string("driver_specific collection failed: ") + e.what(); }
-
 	return j;
 }
-
 json collect_regulatory(const string &phy, const optional<string> &netns) {
 	json j;
 	try {
@@ -272,14 +239,11 @@ json collect_regulatory(const string &phy, const optional<string> &netns) {
 	}
 	return j;
 }
-
 //  --------- USB device info
-
 static string trim_ws(const string &s) {
 	const auto last = s.find_last_not_of(" \t\n\r\f\v");
 	return last == string::npos ? "" : s.substr(0, last + 1);
 }
-
 json collect_usb_info(const string &iface) {
 	json j;
 	const path net_dev = path("/sys/class/net") / iface / "device";
@@ -287,7 +251,6 @@ json collect_usb_info(const string &iface) {
 		j["is_usb"] = false;
 		return j;
 	}
-
 	// walk up sysfs to find USB device dir (has idVendor)
 	error_code ec;
 	const path real = canonical(net_dev, ec);
@@ -295,7 +258,6 @@ json collect_usb_info(const string &iface) {
 		j["is_usb"] = false;
 		return j;
 	}
-
 	for(path p = real; p != p.root_path(); p = p.parent_path()) {
 		if(!dir_exists(p / "idVendor")) continue;
 		j["is_usb"] = true;
@@ -313,37 +275,28 @@ json collect_usb_info(const string &iface) {
 	j["is_usb"] = false;
 	return j;
 }
-
 bool is_meta_key(const string &key) {
 	return key == "debugfs_dir" || key == "present" || key == "available_files" || key == "note" ||
 		key.ends_with("_available");
 }
-
-string summarize_driver_specific(const json &ds) {
-	if(ds.is_null() || ds.empty()) return "n/a";
-	if(ds.contains("error")) return "error: " + ds.value("error", "");
-
-	const string family = ds.value("family", "unknown");
-	const string driver_name = ds.value("driver_name", "?");
-
+string summarize_driver_specific(const json &driver_specific) {
+	if(driver_specific.is_null() || driver_specific.empty()) return "n/a";
+	if(driver_specific.contains("error")) return "error: " + driver_specific.value("error", "");
+	const string family = driver_specific.value("family", "unknown");
+	const string driver_name = driver_specific.value("driver_name", "?");
 	if(family == "unknown") {
-		const size_t n = ds.value("available_subdirs", json::array()).size();
+		const size_t n = driver_specific.value("available_subdirs", json::array()).size();
 		return driver_name + " (unrecognised driver, " + to_string(n) + " debugfs subdir(s) seen)";
 	}
-
-	if(!ds.contains(family)) return family + " (no data)";
-	const json &fam = ds.at(family);
-
+	if(!driver_specific.contains(family)) return family + " (no data)";
+	const json &fam = driver_specific.at(family);
 	if(!fam.value("present", false)) return family + " (debugfs not found - need root / CONFIG_*_DEBUGFS?)";
-
 	vector<string> fields;
 	for(const auto &[key, value]: fam.items()) {
 		if(is_meta_key(key)) continue;
 		fields.push_back(key);
 	}
-
 	if(fields.empty()) return family + " (present, no readable fields)";
-
 	string out = family + ": ";
 	for(size_t i = 0; i < fields.size(); ++i) {
 		if(i) out += ", ";
@@ -351,5 +304,4 @@ string summarize_driver_specific(const json &ds) {
 	}
 	return out;
 }
-
 }

@@ -300,7 +300,7 @@ void generate_time_series_retry_graph(const RunStatus &rs, const string &actor_n
 	while(fgets(buffer, sizeof(buffer), pipe)) {
 		if(sscanf(buffer, "%63s %63s", ts_buf, retry_buf) == 2) {
 			const double timestamp = strtod(ts_buf, nullptr);
-			const int is_retry = (strcmp(retry_buf, "True") == 0) ? 1 : 0;
+			const int is_retry = strcmp(retry_buf, "True") == 0 ? 1 : 0;
 			double bin = floor(timestamp * 10.0) / 10.0;
 			stats_map[bin].first++;
 			if(is_retry) stats_map[bin].second++;
@@ -450,68 +450,71 @@ static optional<bool> pbac_from_pcap(const path &pcap_path, const string &frame_
 	}
 	return found ? optional(false) : nullopt;
 }
-described_bool pbac_from_pcap_ap(const path &pcap_path, const string &ap_mac) {
-	string filter = "wlan.fc.type_subtype == 0x0008 || wlan.fc.type_subtype == 0x0005";
-	if(!ap_mac.empty()) filter = "(" + filter + ") && wlan.sa == " + ap_mac;
-	described_bool result;
-	result += { pbac_from_pcap(pcap_path, filter), "client_pcap" };
-	return result;
-}
-described_bool pbac_from_pcap_client(const path &pcap_path, const string &client_mac) {
-	string filter = "wlan.fc.type_subtype == 0x0000 || wlan.fc.type_subtype == 0x0004";
-	if(!client_mac.empty()) filter = "(" + filter + ") && wlan.sa == " + client_mac;
-	described_bool result;
-	result += { pbac_from_pcap(pcap_path, filter), "client_pcap" };
-	return result;
-}
-// RSN Capabilities: RSN_CAP_MFPR (bit 6), RSN_CAP_MFPC (bit 7), 802.11-2024 Table 9-264
-string client_mfp_from_pcap(const path &pcap_path, const string &client_mac) {
-	if(!exists(pcap_path)) return {};
-	string filter = "wlan.fc.type_subtype == 0x0004 || wlan.fc.type_subtype == 0x0000";
-	if(!client_mac.empty()) filter = "(" + filter + ") && wlan.sa == " + client_mac;
-	const string caps_raw = hw_capabilities::run_cmd_output({ "tshark",
-																"-r",
-																pcap_path.string(),
-																"-Y",
-																filter + " && wlan.rsn.capabilities",
-																"-T",
-																"fields",
-																"-e",
-																"wlan.rsn.capabilities" },
-		nullopt);
-	string result;
-	stringstream ss(caps_raw);
-	string line;
-	while(getline(ss, line)) {
-		stringstream ls(line);
-		string token;
-		while(getline(ls, token, ',')) {
-			token = trim(token);
-			if(token.empty()) continue;
-			try {
-				const auto caps = stoul(token, nullptr, 0);
-				if(caps & RSN_CAP_MFPR) return "REQUIRED";
-				if(caps & RSN_CAP_MFPC) result = "OPTIONAL";
-				else if(result.empty()) result = "OFF";
-			} catch(const std::exception &e) {
-				log(LogLevel::WARNING, "Invalid RSN capabilities token '{}': {}", token, e.what());
-			}
-		}
-	}
-	return result;
-}
-// ----- Transition Disable -----
-string ap_trans_disable_from_beacon_pcap(const path &pcap_path, const string &ap_mac, const TimeWindow window) {
-	if(!exists(pcap_path)) return {};
-	// Beacon (0x0008) or Probe Response (0x0005): Transition Disable is extended element (IE 255), extension tag 35
-	string filter = "(wlan.fc.type_subtype == 0x0008 || wlan.fc.type_subtype == 0x0005) && wlan.ext_tag.number == 35";
-	if(!ap_mac.empty()) filter += " && wlan.sa == " + ap_mac;
+// ----- scanning -----
+string client_scanning_from_pcap(const path &pcap_path, const string &client_mac, TimeWindow window) {
+	if(!exists(pcap_path)) { return {}; }
 	auto epoch_str = [](const LogTimePoint tp) -> string {
 		const auto ns = chrono::duration_cast<chrono::nanoseconds>(tp.time_since_epoch()).count();
 		return format("{:.6f}", static_cast<double>(ns) / 1e9);
 	};
-	if(window.start_tp.time_since_epoch().count() != 0) filter += " && frame.time_epoch >= " + epoch_str(window.start_tp);
-	if(window.end_tp.time_since_epoch().count() != 0)   filter += " && frame.time_epoch <= " + epoch_str(window.end_tp);
+	string filter = "wlan.fc.type_subtype == 0x0004"; //probe request
+	if(!client_mac.empty()) { filter += " && wlan.sa == " + client_mac; }
+	if(window.start_tp.time_since_epoch().count() != 0) {
+		filter += " && frame.time_epoch >= " + epoch_str(window.start_tp);
+	}
+	if(window.end_tp.time_since_epoch().count() != 0) {
+		filter += " && frame.time_epoch <= " + epoch_str(window.end_tp);
+	}
+	const string output = hw_capabilities::run_cmd_output({ "tshark",
+															  "-r",
+															  pcap_path.string(),
+															  "-Y",
+															  filter,
+															  "-T",
+															  "fields",
+															  "-e",
+															  "wlan_radio.channel",
+															  "-e",
+															  "wlan.ds.current_channel" },
+		nullopt);
+	if(trim(output).empty()) { return {}; }
+	set<int> channels;
+	istringstream stream(output);
+	string line;
+	while(getline(stream, line)) {
+		if(line.empty()) { continue; }
+		istringstream ls(line);
+		string ds_ch, rt_ch;
+		getline(ls, ds_ch, '\t');
+		getline(ls, rt_ch);
+		ds_ch = trim(ds_ch);
+		rt_ch = trim(rt_ch);
+		try {
+			if(!ds_ch.empty()) { channels.insert(stoi(ds_ch)); }
+		} catch(const std::exception &e) { log(LogLevel::WARNING, "Invalid channel string '{}': {}", ds_ch, e.what()); }
+		try {
+			if(!rt_ch.empty()) { channels.insert(stoi(rt_ch)); }
+		} catch(const std::exception &e) { log(LogLevel::WARNING, "Invalid channel string '{}': {}", rt_ch, e.what()); }
+	}
+	if(channels.empty()) { return "yes"; }
+	return "ch: " + join(channels, " ", [](const int ch) { return to_string(ch); });
+}
+// ----- Transition Disable -----
+string ap_trans_disable_from_beacon_pcap(const path &pcap_path, const string &ap_mac, const TimeWindow window) {
+	if(!exists(pcap_path)) { return {}; }
+	// Beacon (0x0008) or Probe Response (0x0005): Transition Disable is extended element (IE 255), extension tag 35
+	string filter = "(wlan.fc.type_subtype == 0x0008 || wlan.fc.type_subtype == 0x0005) && wlan.ext_tag.number == 35";
+	if(!ap_mac.empty()) { filter += " && wlan.sa == " + ap_mac; }
+	auto epoch_str = [](const LogTimePoint tp) -> string {
+		const auto ns = chrono::duration_cast<chrono::nanoseconds>(tp.time_since_epoch()).count();
+		return format("{:.6f}", static_cast<double>(ns) / 1e9);
+	};
+	if(window.start_tp.time_since_epoch().count() != 0) {
+		filter += " && frame.time_epoch >= " + epoch_str(window.start_tp);
+	}
+	if(window.end_tp.time_since_epoch().count() != 0) {
+		filter += " && frame.time_epoch <= " + epoch_str(window.end_tp);
+	}
 	return trim(hw_capabilities::run_cmd_output({ "tshark",
 													"-r",
 													pcap_path.string(),
@@ -527,16 +530,20 @@ string ap_trans_disable_from_beacon_pcap(const path &pcap_path, const string &ap
 }
 string ap_trans_disable_from_eapol_pcap(
 	const path &pcap_path, const string &ssid, const string &password, const string &ap_mac, const TimeWindow window) {
-	if(!exists(pcap_path) || ssid.empty() || password.empty()) return {};
+	if(!exists(pcap_path) || ssid.empty() || password.empty()) { return {}; }
 	// EAPOL M3: keyinfo.install=1 && keyinfo.key_ack=1 (sent AP->STA); key data encrypted with PTK
 	string filter = "wlan_rsna_eapol.keydes.keyinfo.install == 1 && wlan_rsna_eapol.keydes.keyinfo.key_ack == 1";
-	if(!ap_mac.empty()) filter += " && wlan.sa == " + ap_mac;
+	if(!ap_mac.empty()) { filter += " && wlan.sa == " + ap_mac; }
 	auto epoch_str = [](const LogTimePoint tp) -> string {
 		const auto ns = chrono::duration_cast<chrono::nanoseconds>(tp.time_since_epoch()).count();
 		return format("{:.6f}", static_cast<double>(ns) / 1e9);
 	};
-	if(window.start_tp.time_since_epoch().count() != 0) filter += " && frame.time_epoch >= " + epoch_str(window.start_tp);
-	if(window.end_tp.time_since_epoch().count() != 0)   filter += " && frame.time_epoch <= " + epoch_str(window.end_tp);
+	if(window.start_tp.time_since_epoch().count() != 0) {
+		filter += " && frame.time_epoch >= " + epoch_str(window.start_tp);
+	}
+	if(window.end_tp.time_since_epoch().count() != 0) {
+		filter += " && frame.time_epoch <= " + epoch_str(window.end_tp);
+	}
 	// uat:80211_keys format requires literal double-quotes around each field
 	const string key_arg = R"(uat:80211_keys:"wpa-pwd",")" + password + ":" + ssid + "\"";
 	const string raw = trim(hw_capabilities::run_cmd_output({ "tshark",
@@ -555,7 +562,7 @@ string ap_trans_disable_from_eapol_pcap(
 																"-c",
 																"1" },
 		nullopt));
-	if(raw.empty()) return {};
+	if(raw.empty()) { return {}; }
 	// Transition Disable KDE wire format (Wi-Fi Alliance, Wi-Fi Specification 3.5, chapter 8):
 	//   dd       = Vendor Specific KDE type
 	//   05       = length (5 bytes follow)
@@ -564,59 +571,62 @@ string ap_trans_disable_from_eapol_pcap(
 	//   XX       = bitmap (1 byte): bit0=disable WPA2-Personal, bit1=disable SAE w/o PK,
 	//                               bit2=disable WPA2-Enterprise, bit3=disable OWE transition
 	const auto pos = raw.find("dd05506f9a20");
-	if(pos == string::npos) return {};
+	if(pos == string::npos) { return {}; }
 	const string bitmap = raw.substr(pos + 12, 2);
-	if(bitmap.size() < 2) return {};
+	if(bitmap.size() < 2) { return {}; }
 	return "0x" + bitmap;
 }
-// ----- scanning -----
-string client_scanning_from_pcap(const path &pcap_path, const string &client_mac, TimeWindow window) {
-	if(!exists(pcap_path)) return {};
-	auto epoch_str = [](const LogTimePoint tp) -> string {
-		const auto ns = chrono::duration_cast<chrono::nanoseconds>(tp.time_since_epoch()).count();
-		return format("{:.6f}", static_cast<double>(ns) / 1e9);
-	};
-	string filter = "wlan.fc.type_subtype == 0x0004"; //probe request
-	if(!client_mac.empty()) filter += " && wlan.sa == " + client_mac;
-	if(window.start_tp.time_since_epoch().count() != 0)
-		filter += " && frame.time_epoch >= " + epoch_str(window.start_tp);
-	if(window.end_tp.time_since_epoch().count() != 0) filter += " && frame.time_epoch <= " + epoch_str(window.end_tp);
-	const string output = hw_capabilities::run_cmd_output({ "tshark",
-															  "-r",
-															  pcap_path.string(),
-															  "-Y",
-															  filter,
-															  "-T",
-															  "fields",
-															  "-e",
-															  "wlan_radio.channel",
-															  "-e",
-															  "wlan.ds.current_channel" },
+described_bool pbac_from_pcap_ap(const path &pcap_path, const string &ap_mac) {
+	string filter = "wlan.fc.type_subtype == 0x0008 || wlan.fc.type_subtype == 0x0005";
+	if(!ap_mac.empty()) { filter = "(" + filter + ") && wlan.sa == " + ap_mac; }
+	described_bool result;
+	result += { pbac_from_pcap(pcap_path, filter), "client_pcap" };
+	return result;
+}
+described_bool pbac_from_pcap_client(const path &pcap_path, const string &client_mac) {
+	string filter = "wlan.fc.type_subtype == 0x0000 || wlan.fc.type_subtype == 0x0004";
+	if(!client_mac.empty()) { filter = "(" + filter + ") && wlan.sa == " + client_mac; }
+	described_bool result;
+	result += { pbac_from_pcap(pcap_path, filter), "client_pcap" };
+	return result;
+}
+// RSN Capabilities: RSN_CAP_MFPR (bit 6), RSN_CAP_MFPC (bit 7), 802.11-2024 Table 9-264
+string client_mfp_from_pcap(const path &pcap_path, const string &client_mac) {
+	if(!exists(pcap_path)) { return {}; }
+	string filter = "wlan.fc.type_subtype == 0x0004 || wlan.fc.type_subtype == 0x0000";
+	if(!client_mac.empty()) { filter = "(" + filter + ") && wlan.sa == " + client_mac; }
+	const string caps_raw = hw_capabilities::run_cmd_output({ "tshark",
+																"-r",
+																pcap_path.string(),
+																"-Y",
+																filter + " && wlan.rsn.capabilities",
+																"-T",
+																"fields",
+																"-e",
+																"wlan.rsn.capabilities" },
 		nullopt);
-	if(trim(output).empty()) return {};
-	set<int> channels;
-	istringstream stream(output);
+	string result;
+	stringstream ss(caps_raw);
 	string line;
-	while(getline(stream, line)) {
-		if(line.empty()) continue;
-		istringstream ls(line);
-		string ds_ch, rt_ch;
-		getline(ls, ds_ch, '\t');
-		getline(ls, rt_ch);
-		ds_ch = trim(ds_ch);
-		rt_ch = trim(rt_ch);
-		try {
-			if(!ds_ch.empty()) channels.insert(stoi(ds_ch));
-		} catch(const std::exception &e) {
-			log(LogLevel::WARNING, "Invalid channel string '{}': {}", ds_ch, e.what());
-		}
-		try {
-			if(!rt_ch.empty()) channels.insert(stoi(rt_ch));
-		} catch(const std::exception &e) {
-			log(LogLevel::WARNING, "Invalid channel string '{}': {}", rt_ch, e.what());
+	while(getline(ss, line)) {
+		stringstream ls(line);
+		string token;
+		while(getline(ls, token, ',')) {
+			token = trim(token);
+			if(token.empty()) { continue; }
+			try {
+				const auto caps = stoul(token, nullptr, 0);
+				if(caps & RSN_CAP_MFPR) { return "REQUIRED"; }
+				if(caps & RSN_CAP_MFPC) {
+					result = "OPTIONAL";
+				} else if(result.empty()) {
+					result = "OFF";
+				}
+			} catch(const std::exception &e) {
+				log(LogLevel::WARNING, "Invalid RSN capabilities token '{}': {}", token, e.what());
+			}
 		}
 	}
-	if(channels.empty()) return "yes";
-	return "ch: " + join(channels, " ", [](const int ch) { return to_string(ch); });
+	return result;
 }
 }

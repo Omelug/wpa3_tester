@@ -29,10 +29,10 @@ void OweTransTestEntry::render_table(
 	helper::div_card<OweTransTestEntry>(
 		f, title, suite_data_dir, [&](overview::HtmlGuard &hg, const std::vector<OweTransTestEntry> &entries) {
 			HtmlPathTable t(f, entries, t_name);
-#define COL(name, body) col(name, [&]([[maybe_unused]] const auto &e) { hg << body; })
+#define COL(name, body) col((name), [&]([[maybe_unused]] const auto &e) { hg << body; }) // NOLINT(bugprone-macro-parentheses)
 			t.build([&](auto col) {
 				 COL("Test", e.test_name);
-				 COL("AP Driver", overview::device(e.ap_mac, page_dir) << " (" << e.ap_driver << ")");;
+				 COL("AP Driver", overview::device(e.ap_mac, page_dir) << " (" << e.ap_driver << ")");
 				 col("Client Driver", &OweTransTestEntry::client_driver);
 				 COL("Attacker (driver)", overview::device(e.attacker_mac, page_dir) << "(" << e.attacker_driver << ")");
 				 col("BC probes", &OweTransTestEntry::broadcast_probe_count);

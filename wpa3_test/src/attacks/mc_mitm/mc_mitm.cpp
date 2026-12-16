@@ -16,9 +16,7 @@
 namespace wpa3_tester {
 using namespace std;
 using namespace chrono;
-
 namespace {
-
 void patch_tim_bitmap(frame_raw_t &frame) {
 	if(frame.size() < sizeof(dot11::MgmtHdr) + sizeof(dot11::BeaconFixed)) return;
 	for(size_t i = sizeof(dot11::MgmtHdr) + sizeof(dot11::BeaconFixed);
@@ -34,12 +32,11 @@ void patch_tim_bitmap(frame_raw_t &frame) {
 		i += dot11::IE_HDR_SIZE + len;
 	}
 }
-
 // Clear APSD/U-APSD bits on a raw 802.11 beacon frame.
 void patch_apsd(frame_raw_t &frame) {
 	if(frame.size() < sizeof(dot11::MgmtHdr) + sizeof(dot11::BeaconFixed)) return;
-	const size_t caps_off = sizeof(dot11::MgmtHdr) + offsetof(dot11::BeaconFixed, capabilities);
-	const uint16_t caps = byte_order::load_le<uint16_t>(frame, caps_off);
+	constexpr size_t caps_off = sizeof(dot11::MgmtHdr) + offsetof(dot11::BeaconFixed, capabilities);
+	const auto caps = byte_order::load_le<uint16_t>(frame, caps_off);
 	byte_order::store_le<uint16_t>(frame, caps_off,
 		static_cast<uint16_t>(caps & ~static_cast<uint16_t>(dot11::CAP_APSD)));
 	for(size_t i = sizeof(dot11::MgmtHdr) + sizeof(dot11::BeaconFixed);
@@ -60,9 +57,7 @@ void patch_apsd(frame_raw_t &frame) {
 		i += dot11::IE_HDR_SIZE + len;
 	}
 }
-
 }
-
 McMitm::McMitm(ActorPtr rogue_sta, ActorPtr rogue_ap, const ActorPtr &sta, ActorPtr ap,
 	const optional<filesystem::path> &run_folder, const bool only_to_mitm):
 	rogue_sta(std::move(rogue_sta)),

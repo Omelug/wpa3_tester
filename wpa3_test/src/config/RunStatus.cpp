@@ -260,16 +260,18 @@ void write_actors_csv(const ActorMap &actors, ofstream &ofs) {
 	}
 }
 bool RunStatus::should_skip(const path &p) {
-	if(p.string().ends_with(".schema.yaml")) return true;
+	if(p.string().ends_with(".schema.yaml")) { return true; }
 	// components
-	if(p.string().ends_with(".comp.yaml")) return true; //TODO add to documentation
+	if(p.string().ends_with(".comp.yaml")) {
+		return true; //TODO add to documentation
+	}
 	const auto rel = relative(p, ATTACK_CONFIG());
 	const auto first = *rel.begin();
-	if(first == "validator") return true;
-	if(rel == "global_config.yaml") return true;
-	if(p.extension() != ".yaml") return true;
-	if(rel.string().contains("/validator/")) return true;
-	if(rel.string().contains("/target/")) return true;
+	if(first == "validator") { return true; }
+	if(rel == "global_config.yaml") { return true; }
+	if(p.extension() != ".yaml") { return true; }
+	if(rel.string().contains("/validator/")) { return true; }
+	if(rel.string().contains("/target/")) { return true; }
 	return false;
 }
 unordered_map<string, string> RunStatus::scan_attack_configs(const CONFIG_TYPE ct) {
@@ -279,7 +281,7 @@ unordered_map<string, string> RunStatus::scan_attack_configs(const CONFIG_TYPE c
 	for(const auto &entry: recursive_directory_iterator(attack_config_dir)) {
 		const auto &path = entry.path();
 		string filename = path.filename().string();
-		if(should_skip(entry.path())) continue;
+		if(should_skip(entry.path())) { continue; }
 		try {
 			YAML::Node config = YAML::LoadFile(path.string());
 			nlohmann::json config_json = yaml_to_json(config);
@@ -337,7 +339,7 @@ void RunStatus::start_observers(const ObserverRunPolicy policy) {
 		try {
 			observer->start(*this);
 		} catch(const run_err &) {
-			if(policy == ObserverRunPolicy::THROW) throw;
+			if(policy == ObserverRunPolicy::THROW) { throw; }
 		}
 	}
 }
@@ -388,6 +390,15 @@ void RunStatus::log_events(vector<unique_ptr<GraphElements>> &elements, const se
 			});
 	}
 }
+void RunStatus::save_result(const nlohmann::json &j) const {
+	const path p = run_folder() / RESULT_NAME;
+	ofstream f(p);
+	if(!f.is_open()) { throw stats_err("Cannot write {}", RESULT_NAME); }
+	f << j.dump(2) << "\n";
+	f.close();
+	if(!f.good()) { throw stats_err("Failed to write {}: {}", RESULT_NAME, strerror(errno)); }
+	set_public_perms(p);
+}
 void RunStatus::save_actor_interface_mapping() const {
 	if(_run_folder.empty()) {
 		log(LogLevel::WARNING, "save_actor_interface_mapping: run_folder not set");
@@ -414,14 +425,14 @@ void RunStatus::load_actor_interface_mapping() {
 	string line;
 	getline(ifs, line); // skip header: source,actor_name,iface,mac,driver,channel,json_obj
 	while(getline(ifs, line)) {
-		if(line.empty()) continue;
+		if(line.empty()) { continue; }
 		// json_obj (field 7) may contain commas - locate only the first 6
 		auto npos = string::npos;
 		auto next = [&](const size_t from) { return line.find(',', from); };
 		size_t c1 = next(0);
 		size_t c2 = c1 != npos ? next(c1 + 1) : npos;
 		size_t c6 = c2;
-		for(int i = 0; i < 4 && c6 != npos; ++i) c6 = next(c6 + 1);
+		for(int i = 0; i < 4 && c6 != npos; ++i) { c6 = next(c6 + 1); }
 		if(c2 == npos || c6 == npos) {
 			log(LogLevel::WARNING, "load_actor_interface_mapping: malformed row, skipping");
 			continue;
@@ -431,8 +442,9 @@ void RunStatus::load_actor_interface_mapping() {
 		// Strip CSV quoting and unescape "" -> " //TODO separate function, used in saving function ?
 		if(json_str.size() >= 2 && json_str.front() == '"' && json_str.back() == '"') {
 			json_str = json_str.substr(1, json_str.size() - 2);
-			for(size_t i = 0; i + 1 < json_str.size(); ++i)
-				if(json_str[i] == '"' && json_str[i + 1] == '"') json_str.erase(i + 1, 1);
+			for(size_t i = 0; i + 1 < json_str.size(); ++i) {
+				if(json_str[i] == '"' && json_str[i + 1] == '"') { json_str.erase(i + 1, 1); }
+			}
 		}
 		const auto j = nlohmann::json::parse(json_str, nullptr, false);
 		if(j.is_discarded()) {
@@ -448,22 +460,13 @@ void RunStatus::load_actor_interface_mapping() {
 void RunStatus::write_done() const {
 	const path done_file = run_folder() / DONE_FILE;
 	ofstream done_log(done_file, ios::out | ios::trunc);
-	if(!done_log.is_open()) throw run_err("Cannot write {}: {}", DONE_FILE, strerror(errno));
+	if(!done_log.is_open()) { throw run_err("Cannot write {}: {}", DONE_FILE, strerror(errno)); }
 	done_log << "commit: " << GIT_COMMIT_HASH << "\n";
 	done_log << "date:   " << current_timestamp() << "\n";
 	done_log << "kernel: " << kernel_version() << "\n";
 	done_log.close();
-	if(!done_log.good()) throw run_err("Failed to write {}: {}", DONE_FILE, strerror(errno));
+	if(!done_log.good()) { throw run_err("Failed to write {}: {}", DONE_FILE, strerror(errno)); }
 	set_public_perms(done_file);
-}
-void RunStatus::save_result(const nlohmann::json &j) const {
-	const path p = run_folder() / RESULT_NAME;
-	ofstream f(p);
-	if(!f.is_open()) { throw stats_err("Cannot write {}", RESULT_NAME); }
-	f << j.dump(2) << "\n";
-	f.close();
-	if(!f.good()) throw stats_err("Failed to write {}: {}", RESULT_NAME, strerror(errno));
-	set_public_perms(p);
 }
 nlohmann::json RunStatus::load_result() const {
 	const path p = run_folder() / RESULT_NAME;

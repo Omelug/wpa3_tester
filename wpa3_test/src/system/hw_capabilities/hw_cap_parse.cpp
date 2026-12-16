@@ -1,8 +1,6 @@
-#include "config/RunStatus.h"
-#include "logger/error_log.h"
-#include "system/hw_capabilities.h"
 #include <random>
-
+#include "config/RunStatus.h"
+#include "system/hw_capabilities.h"
 namespace wpa3_tester{
 using namespace std;
 using namespace filesystem;
@@ -13,5 +11,4 @@ MacAddr hw_capabilities::rand_mac(){
 	ranges::generate(bytes, [&]{ return dis(gen); });
 	return MacAddr(bytes.data());
 }
-
 }

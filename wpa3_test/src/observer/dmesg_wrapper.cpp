@@ -4,16 +4,13 @@
 #include "observer/observers.h"
 #include <filesystem>
 #include <fstream>
-
 namespace wpa3_tester::observer::dmesg{
 using namespace std;
 using namespace filesystem;
-
 void start_dmesg(RunStatus &rs, const string &observer_name, const string &level, const string &actor_name){
 	const string obs_folder = get_observer_folder(rs, "dmesg");
-
 	if(!actor_name.empty()){
-		const auto actor = rs.get_actor(actor_name);
+		const auto& actor = rs.get_actor(actor_name);
 		if(actor->conn != nullptr){
 			const string remote_log = "/tmp/dmesg_" + observer_name + ".log";
 			const string pid_file = remote_log + ".pid";
@@ -24,7 +21,7 @@ void start_dmesg(RunStatus &rs, const string &observer_name, const string &level
 			cmd += " >> " + remote_log + " 2>&1 & echo $! > " + pid_file;
 			actor->conn->exec(cmd, false);
 			const path local_log = path(obs_folder) / (observer_name + ".log");
-			actor->conn->on_disconnect([remote_log, local_log, actor, pid_file](){
+			actor->conn->on_disconnect([remote_log, local_log, actor, pid_file] {
 				actor->conn->exec("kill $(cat " + pid_file + ") 2>/dev/null; rm -f " + pid_file);
 				actor->conn->download_file(remote_log, local_log);
 				actor->conn->exec("rm -f " + remote_log);
@@ -32,12 +29,10 @@ void start_dmesg(RunStatus &rs, const string &observer_name, const string &level
 			return;
 		}
 	}
-
 	vector<string> args = {"dmesg", "-W"};
 	if(!level.empty()) args.push_back("--level=" + level);
 	rs.process_manager.run(observer_name, args, {}, obs_folder);
 }
-
 vector<string> grep_log(const path &log_file, const string &pattern) {
 	vector<string> matches;
 	ifstream f(log_file);
@@ -46,7 +41,6 @@ vector<string> grep_log(const path &log_file, const string &pattern) {
 		if (line.find(pattern) != string::npos) matches.push_back(line);
 	return matches;
 }
-
 vector<string> grep_log(const path &log_file, const string &pattern, TimeWindow window) {
 	vector<string> matches;
 	ifstream f(log_file);

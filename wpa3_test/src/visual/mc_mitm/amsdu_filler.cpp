@@ -53,7 +53,7 @@ void AmsduEntry::render_table(
 	helper::div_card<AmsduEntry>(
 		f, title, suite_data_dir, [&](overview::HtmlGuard &hg, const vector<AmsduEntry> &entries) {
 			HtmlPathTable t(hg, entries, t_name);
-#define COL(name, body) col(name, [&]([[maybe_unused]] const auto &e) { hg << body; })
+#define COL(name, body) col((name), [&]([[maybe_unused]] const auto &e) { hg << body; }) // NOLINT(bugprone-macro-parentheses)
 			t.build([&](auto col) {
 				col("AP MAC",              &AmsduEntry::ap_mac);
 				col("Client MAC",          &AmsduEntry::client_mac);

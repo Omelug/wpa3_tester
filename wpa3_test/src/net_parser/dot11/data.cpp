@@ -36,31 +36,34 @@ static std::vector<uint8_t> build_data_hdr(
 	memcpy(f.data(), &hdr, sizeof(hdr));
 	return f;
 }
-std::vector<uint8_t> make_data_frame(
-	const MacAddr &a1, const MacAddr &a2, const MacAddr &a3,
-	const uint16_t seq_num, const uint8_t frag_num,
-	const bool to_ds, const bool from_ds, const bool more_frag,
+std::vector<uint8_t> make_null_data_to_ap(const MacAddr &ap, const MacAddr &sta, const bool power_save) {
+	const auto fc1 = static_cast<uint8_t>(FC1_TO_DS | (power_save ? FC1_PWR_MGMT : 0));
+	MgmtHdr hdr{};
+	hdr.fc = { make_fc0(TYPE_DATA, DATA_NULL), fc1 };
+	hdr.addr1 = ap;	 // RA = AP
+	hdr.addr2 = sta; // TA = STA
+	hdr.addr3 = ap;	 // BSSID
+	std::vector<uint8_t> frame(sizeof(hdr));
+	memcpy(frame.data(), &hdr, sizeof(hdr));
+	return frame;
+}
+std::vector<uint8_t> make_data_frame(const MacAddr &a1, const MacAddr &a2, const MacAddr &a3, const uint16_t seq_num,
+	const uint8_t frag_num, const bool to_ds, const bool from_ds, const bool more_frag,
 	const std::span<const uint8_t> payload) {
 	constexpr uint8_t fc0 = make_fc0(TYPE_DATA, DATA);
-	const auto fc1 = static_cast<uint8_t>(
-		(to_ds    ? FC1_TO_DS    : 0) |
-		(from_ds  ? FC1_FROM_DS  : 0) |
-		(more_frag ? FC1_MORE_FRAG : 0));
+	const auto fc1 =
+		static_cast<uint8_t>((to_ds ? FC1_TO_DS : 0) | (from_ds ? FC1_FROM_DS : 0) | (more_frag ? FC1_MORE_FRAG : 0));
 	const auto seq_ctl = make_seq_ctl(seq_num, frag_num);
 	auto f = build_data_hdr(fc0, fc1, a1, a2, a3, seq_ctl);
 	f.insert(f.end(), payload.begin(), payload.end());
 	return f;
 }
-std::vector<uint8_t> make_qos_data_frame(
-	const MacAddr &a1, const MacAddr &a2, const MacAddr &a3,
-	const uint16_t seq_num, const uint16_t qos_ctl,
-	const bool to_ds, const bool from_ds, const bool more_frag,
+std::vector<uint8_t> make_qos_data_frame(const MacAddr &a1, const MacAddr &a2, const MacAddr &a3,
+	const uint16_t seq_num, const uint16_t qos_ctl, const bool to_ds, const bool from_ds, const bool more_frag,
 	const std::span<const uint8_t> payload) {
 	constexpr uint8_t fc0 = make_fc0(TYPE_DATA, QOS_DATA);
-	const auto fc1 = static_cast<uint8_t>(
-		(to_ds    ? FC1_TO_DS    : 0) |
-		(from_ds  ? FC1_FROM_DS  : 0) |
-		(more_frag ? FC1_MORE_FRAG : 0));
+	const auto fc1 =
+		static_cast<uint8_t>((to_ds ? FC1_TO_DS : 0) | (from_ds ? FC1_FROM_DS : 0) | (more_frag ? FC1_MORE_FRAG : 0));
 	const auto seq_ctl = make_seq_ctl(seq_num);
 	auto f = build_data_hdr(fc0, fc1, a1, a2, a3, seq_ctl);
 	f.push_back(static_cast<uint8_t>(qos_ctl));
@@ -68,27 +71,14 @@ std::vector<uint8_t> make_qos_data_frame(
 	f.insert(f.end(), payload.begin(), payload.end());
 	return f;
 }
-std::vector<uint8_t> make_probe_request(
-	const MacAddr &dst, const MacAddr &src, const uint16_t seq_num,
-	const std::span<const uint8_t> ssid, const std::span<const uint8_t> rates,
-	const std::optional<MacAddr> bssid) {
+std::vector<uint8_t> make_probe_request(const MacAddr &dst, const MacAddr &src, const uint16_t seq_num,
+	const std::span<const uint8_t> ssid, const std::span<const uint8_t> rates, const std::optional<MacAddr> bssid) {
 	constexpr uint8_t fc0 = make_fc0(TYPE_MGMT, MGMT_PROBE_REQ);
 	const auto seq_ctl = make_seq_ctl(seq_num);
 	auto f = build_data_hdr(fc0, 0, dst, src, bssid.value_or(dst), seq_ctl);
 	push_ie(f, IE_SSID, ssid);
-	if(!rates.empty()) push_ie(f, IE_RATES, rates);
+	if(!rates.empty()) { push_ie(f, IE_RATES, rates); }
 	return f;
-}
-std::vector<uint8_t> make_null_data_to_ap(const MacAddr &ap, const MacAddr &sta, const bool power_save) {
-	const auto fc1 = static_cast<uint8_t>(FC1_TO_DS | (power_save ? FC1_PWR_MGMT : 0));
-	MgmtHdr hdr{};
-	hdr.fc = {make_fc0(TYPE_DATA, DATA_NULL), fc1};
-	hdr.addr1 = ap;   // RA = AP
-	hdr.addr2 = sta;  // TA = STA
-	hdr.addr3 = ap;   // BSSID
-	std::vector<uint8_t> frame(sizeof(hdr));
-	memcpy(frame.data(), &hdr, sizeof(hdr));
-	return frame;
 }
 static std::vector<uint8_t> wrap_llc_snap_eapol(const std::span<const uint8_t> eapol_payload) {
 	// LLC/SNAP header for EAPOL: AA-AA-03-00-00-00-88-8E

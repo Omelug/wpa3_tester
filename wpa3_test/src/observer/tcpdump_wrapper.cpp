@@ -26,7 +26,7 @@ void start_tcpdump_remote(RunStatus &rs, const string &actor_name, const string 
 		tcpdump_cmd };
 	const string local_pcap = get_observer_folder(rs, program_name) / (actor_name + "_capture.pcap");
 	rs.process_manager.run(actor_name + "_cap", command, get_observer_folder(rs, program_name));
-	rs.process_manager.after_stop(actor_name + "_cap", [remote_pcap, local_pcap, actor]() {
+	rs.process_manager.after_stop(actor_name + "_cap", [remote_pcap, local_pcap, actor] {
 		const vector<string> scp_cmd = { "sshpass",
 			"-p",
 			actor.get(SK::ssh_password),
@@ -37,7 +37,7 @@ void start_tcpdump_remote(RunStatus &rs, const string &actor_name, const string 
 		hw_capabilities::run_cmd(scp_cmd);
 		if(exists(local_pcap)) set_public_perms(local_pcap);
 	});
-	actor->conn->on_disconnect([remote_pcap, actor]() {
+	actor->conn->on_disconnect([remote_pcap, actor] {
 		try { actor->conn->exec("rm " + remote_pcap); } catch(const exception &e) {
 			log(LogLevel::WARNING, "tcpdump_wrapper: failed to remove remote pcap {}: {}", remote_pcap, e.what());
 		}
@@ -59,7 +59,7 @@ void start_tcpdump(RunStatus &rs, const string &actor_name, const string &filter
 	std::ofstream(pcap_path).close(); // pre-create so tcpdump preserves perms on O_TRUNC
 	set_public_perms(pcap_path);
 	rs.process_manager.run(actor_name + "_cap", command, obs_folder);
-	rs.process_manager.after_stop(actor_name + "_cap", [pcap_path]() {
+	rs.process_manager.after_stop(actor_name + "_cap", [pcap_path] {
 		if(exists(pcap_path)) set_public_perms(pcap_path);
 	});
 }

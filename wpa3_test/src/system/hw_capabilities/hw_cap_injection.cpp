@@ -33,7 +33,7 @@ vector<frame_raw_t> hw_capabilities::inject_and_capture(const MonitorSocket &sou
 	const auto label = make_label();
 	frame_raw_t frame = frame_base;
 	frame.insert(frame.end(), label.begin(), label.end());
-	const bool has_mf = frame.size() >= 2 && (frame[1] & static_cast<uint8_t>(dot11::FC1_MORE_FRAG));
+	const bool has_mf = frame.size() >= 2 && frame[1] & static_cast<uint8_t>(dot11::FC1_MORE_FRAG);
 	vector<frame_raw_t> captured;
 	int attempt = 0;
 	while(true) {

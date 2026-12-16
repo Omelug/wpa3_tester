@@ -94,7 +94,7 @@ string ExternalConn::exec(const string &cmd, const bool kill_on_exit, int *ret_e
 	if(!session) throw ex_conn_err("Cannot exec: not connected");
 	const struct ChannelGuard{
 		ssh_channel ch;
-		explicit ChannelGuard(ssh_session s): ch(ssh_channel_new(s)){}
+		explicit ChannelGuard(const ssh_session s): ch(ssh_channel_new(s)){}
 		~ChannelGuard(){
 			if(ch){
 				ssh_channel_send_eof(ch);

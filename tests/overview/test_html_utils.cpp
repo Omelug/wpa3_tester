@@ -80,13 +80,13 @@ TEST_CASE("HtmlPathTable with member access") {
 	oss << file.rdbuf();
 	string result = oss.str();
 
-	CHECK(result.contains("<table"));
-	CHECK(result.contains("<th>ID</th>"));
-	CHECK(result.contains("<th>Name</th>"));
-	CHECK(result.contains("<th>Score</th>"));
-	CHECK(result.contains("<td>1</td>"));
-	CHECK(result.contains("<td>Alice</td>"));
-	CHECK(result.contains("<td>95.5</td>"));
+	CHECK(result.contains("<<table"));
+	CHECK(result.contains("<<th>ID</th>"));
+	CHECK(result.contains("<<th>Name</th>"));
+	CHECK(result.contains("<<th>Score</th>"));
+	CHECK(result.contains("<<td>1</td>"));
+	CHECK(result.contains("<<td>Alice</td>"));
+	CHECK(result.contains("<<td>95.5</td>"));
 
 	remove_all(test_dir);
 }
@@ -123,13 +123,13 @@ TEST_CASE("HtmlPathTable with builder pattern") {
 	oss << file.rdbuf();
 	string result = oss.str();
 
-	CHECK(result.contains("<table"));
-	CHECK(result.contains("<th>ID</th>"));
-	CHECK(result.contains("<th>Name</th>"));
-	CHECK(result.contains("<th>Score</th>"));
-	CHECK(result.contains("<td>1</td>"));
-	CHECK(result.contains("<td>Alice</td>"));
-	CHECK(result.contains("<td>95.5</td>"));
+	CHECK(result.contains("<<table"));
+	CHECK(result.contains("<<th>ID</th>"));
+	CHECK(result.contains("<<th>Name</th>"));
+	CHECK(result.contains("<<th>Score</th>"));
+	CHECK(result.contains("<<td>1</td>"));
+	CHECK(result.contains("<<td>Alice</td>"));
+	CHECK(result.contains("<<td>95.5</td>"));
 	remove_all(test_dir);
 }
 
@@ -152,10 +152,10 @@ TEST_CASE("HtmlPathTable add_rotated_column renders th.rotated") {
 	ostringstream oss;
 	oss << file.rdbuf();
 	const string result = oss.str();
-	CHECK(result.contains("<th>Name</th>"));
-	CHECK(result.contains("<th class=\"rotated\">Val</th>"));
-	CHECK(result.contains("<td>A</td>"));
-	CHECK(result.contains("<td>x</td>"));
+	CHECK(result.contains("<<th>Name</th>"));
+	CHECK(result.contains("<<th class=\"rotated\">Val</th>"));
+	CHECK(result.contains("<<td>A</td>"));
+	CHECK(result.contains("<<td>x</td>"));
 	remove_all(test_dir);
 }
 
@@ -176,9 +176,9 @@ TEST_CASE("HtmlPathTable t_name footer on non-empty entries") {
 	ostringstream oss;
 	oss << file.rdbuf();
 	const string result = oss.str();
-	CHECK(result.contains("<table"));
+	CHECK(result.contains("<<table"));
 	CHECK(result.contains("data from my_suite"));
-	CHECK(result.contains("<small>"));
+	CHECK(result.contains("<<small>"));
 	remove_all(test_dir);
 }
 
@@ -238,7 +238,7 @@ TEST_CASE("HtmlPathTable prefix grouping functionality") {
 	oss << file.rdbuf();
 	string result = oss.str();
 
-	CHECK(result.contains("<table"));
+	CHECK(result.contains("<<table"));
 	CHECK(result.contains("channel_switch_rogueAP_*"));
 	CHECK(result.contains("internal_34e1cfeb"));
 	CHECK(result.contains("internal_MFP_req_34e1cfeb"));
@@ -266,8 +266,8 @@ TEST_CASE("HtmlPathTable prefix grouping skipped for single entry") {
 	ostringstream oss;
 	oss << file.rdbuf();
 	const string result = oss.str();
-	CHECK(result.contains("<th>Test Name</th>"));
-	CHECK(result.contains("<td>channel_switch_rogueAP_internal_34e1cfeb</td>"));
+	CHECK(result.contains("<<th>Test Name</th>"));
+	CHECK(result.contains("<<td>channel_switch_rogueAP_internal_34e1cfeb</td>"));
 	CHECK_FALSE(result.contains("*"));
 	remove_all(test_dir);
 }

@@ -14,10 +14,8 @@
 #include "observer/resource_checker.h"
 #include "observer/station_counter.h"
 #include "system/firmware/ath9k_htc.h"
-
 using namespace std;
 using namespace chrono;
-
 namespace wpa3_tester::double_decker {
 static vector<MacAddr> build_pre_acm_pool(RunStatus &rs, const int pool_size, const bool use_connected_stas) {
 	vector<MacAddr> pool;

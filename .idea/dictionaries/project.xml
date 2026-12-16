@@ -69,6 +69,7 @@
       <w>bmargin</w>
       <w>bootsrap</w>
       <w>bprot</w>
+      <w>brainpool</w>
       <w>brcmfmac</w>
       <w>capab</w>
       <w>capabilies</w>
@@ -138,6 +139,7 @@
       <w>fcommon</w>
       <w>fcsfail</w>
       <w>fetchcontent</w>
+      <w>ffff</w>
       <w>fflush</w>
       <w>fhdr</w>
       <w>fhss</w>
@@ -253,6 +255,7 @@
       <w>ninstall</w>
       <w>nixos</w>
       <w>njobs</w>
+      <w>nlmsg</w>
       <w>nmcli</w>
       <w>nmconnection</w>
       <w>nmethod</w>
@@ -353,6 +356,7 @@
       <w>rtnetlink</w>
       <w>rwxrwxrwx</w>
       <w>seqctl</w>
+      <w>seqnum</w>
       <w>setcap</w>
       <w>setfilter</w>
       <w>setnonblock</w>

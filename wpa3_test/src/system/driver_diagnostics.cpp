@@ -10,7 +10,6 @@ namespace wpa3_tester::driver_diag {
 using namespace std;
 using namespace filesystem;
 using json = nlohmann::json;
-namespace {
 // debugfs stat dumps are small, limit for errors
 constexpr size_t MAX_TEXT_FILE_BYTES = 8192;
 bool dir_exists(const path &p) {
@@ -186,7 +185,6 @@ json collect_rtl8xxxu(const string &phy) {
 	j["note"] = "rtl8xxxu debugfs is minimal upstream (efuse dump only); "
 				"most useful diagnostics for this chip come from ethtool -S / dmesg instead.";
 	return j;
-}
 }
 json collect_driver_specific(const string &driver_name, const string &phy) {
 	json j;

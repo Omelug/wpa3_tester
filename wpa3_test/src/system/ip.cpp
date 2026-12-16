@@ -10,8 +10,8 @@
 #include "logger/log.h"
 #include "observer/observers.h"
 #include "system/hw_capabilities.h"
-using namespace std;
 namespace wpa3_tester::ip{
+using namespace std;
 void set_ip(RunStatus &rs, const string &actor_name){
 	const auto ip_addr = rs.config().at("actors").at(actor_name).at("ip_addr").get<string>();
 	const auto actor = rs.get_actor(actor_name);
@@ -54,7 +54,7 @@ string get_ip(const string &iface){
 	}
 	throw run_err("No IP address found for interface: " + iface);
 }
-bool ping(const string &ip, const int timeout_sec){
+bool ping(const string &ip, const int timeout_sec){ //TODO move to ip_wrapper
 	return hw_capabilities::run_cmd({"ping", "-c", "1", "-n", "-W", to_string(timeout_sec), ip}, nullopt) == 0;
 }
 // derive a stable /30 subnet for a netns: 10.200.<N*4>.0/30

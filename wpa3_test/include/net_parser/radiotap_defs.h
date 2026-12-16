@@ -7,7 +7,6 @@
 #include <string_view>
 #include <vector>
 #include "net_parser/byte_order.h"
-
 // Radiotap header definitions and helpers.
 // Source: https://www.radiotap.org/fields/defined
 namespace wpa3_tester::radiotap {

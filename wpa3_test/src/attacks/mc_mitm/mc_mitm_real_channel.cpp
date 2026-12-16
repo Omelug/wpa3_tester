@@ -1,4 +1,3 @@
-#include "net_parser/dot11/dot11_defs.h"
 #include "net_parser/dot11/data.h"
 #include "net_parser/dot11/mgmt.h"
 #include "attacks/DoS_soft/channel_switch/channel_switch.h"

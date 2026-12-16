@@ -6,7 +6,6 @@
 namespace wpa3_tester::openwrt{
 using namespace std;
 using namespace filesystem;
-namespace{
 struct AssociatedSta{
 	MacAddr mac;
 	string auth_alg;
@@ -35,7 +34,6 @@ string auth_alg_name(const string &alg){
 	if(alg == "ft-sae")  return "FT-SAE";
 	if(alg == "fils-sk") return "FILS SK";
 	return alg;
-}
 }
 string uci_get_option(const path &uci_file, string_view block_type, string_view block_name, string_view key) {
 	ifstream f(uci_file);

@@ -1,15 +1,13 @@
+#include "attacks/DoS_soft/deauth/deauth.h"
 #include <chrono>
 #include <nlohmann/json.hpp>
-#include "net_parser/dot11/dot11_defs.h"
-#include "net_parser/dot11/mgmt.h"
-#include "attacks/DoS_soft/deauth/deauth.h"
 #include "attacks/components/setup_connections.h"
 #include "attacks/mc_mitm/MonitorSocket.h"
-#include "attacks/mc_mitm/wifi_util.h"
 #include "ex_program/hostapd/hostapd_helper.h"
 #include "interrupt.h"
 #include "logger/log_util.h"
 #include "logger/report.h"
+#include "net_parser/dot11/mgmt.h"
 #include "observer/tshark_wrapper.h"
 #include "visual/result_helper.h"
 namespace wpa3_tester::deauth_attack {

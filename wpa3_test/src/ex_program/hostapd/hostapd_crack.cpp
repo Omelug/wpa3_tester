@@ -10,13 +10,10 @@
 #endif
 #include "ex_program/hostapd/hostapd_helper.h"
 #include "logger/log.h"
-
 namespace wpa3_tester::hostapd {
 using namespace std;
 using namespace filesystem;
-
 namespace {
-
 //TODO source (hostapd? -o r just test it more or standard )
 vector<uint8_t> hex2bytes(const string &hex) {
 	vector<uint8_t> r;
@@ -25,8 +22,7 @@ vector<uint8_t> hex2bytes(const string &hex) {
 		r.push_back(static_cast<uint8_t>(stoul(hex.substr(i, 2), nullptr, 16)));
 	return r;
 }
-
-struct WpaHashEntry {
+struct WpaHashEntry { //TODO use MAcAddr ? (ash needds to be same)
 	vector<uint8_t> mic; // 16 bytes
 	vector<uint8_t> ap_mac;
 	vector<uint8_t> sta_mac;
@@ -37,7 +33,6 @@ struct WpaHashEntry {
 	uint8_t ver{};          // key_info bits 0-2
 	string raw; // original WPA*02*... line
 };
-
 // WPA*02*MIC*AP_MAC*STA_MAC*SSID_hex*ANonce*EAPOL_hex*msgpair
 optional<WpaHashEntry> parse_wpa_hash(const string &line) {
 	vector<string> f;
@@ -48,7 +43,6 @@ optional<WpaHashEntry> parse_wpa_hash(const string &line) {
 		pos = sep + 1;
 	} while(sep != string::npos);
 	if(f.size() < 9 || f[0] != "WPA" || f[1] != "02") return nullopt;
-
 	WpaHashEntry h;
 	h.mic = hex2bytes(f[2]);
 	h.ap_mac = hex2bytes(f[3]);
@@ -57,11 +51,9 @@ optional<WpaHashEntry> parse_wpa_hash(const string &line) {
 	h.anonce = hex2bytes(f[6]);
 	h.eapol = hex2bytes(f[7]);
 	h.raw = line;
-
 	if(h.mic.size() != 16 || h.ap_mac.size() != 6 || h.sta_mac.size() != 6 || h.anonce.size() != 32 ||
 		h.eapol.size() < 99)
 		return nullopt;
-
 	// EAPOL[5:6] = key_info (big-endian); bits 0-2 = key descriptor version
 	// ver 0: modern wpa_supplicant (>=2.10) for AKM 5/6 - MIC = HMAC-SHA256
 	// ver 3: older wpa_supplicant (<2.10) for AKM 5/6 with CCMP - MIC = AES-128-CMAC
@@ -71,9 +63,7 @@ optional<WpaHashEntry> parse_wpa_hash(const string &line) {
 	h.is_sha256 = h.ver == 0 || h.ver == 3;
 	return h;
 }
-
 struct PtkCtx { array<uint8_t, 32> pmk{}; vector<uint8_t> ctx; vector<uint8_t> snonce; };
-
 PtkCtx make_ptk_ctx(const WpaHashEntry &h, const string &psk) {
 	PtkCtx r;
 	PKCS5_PBKDF2_HMAC(psk.data(), static_cast<int>(psk.size()),
@@ -89,9 +79,7 @@ PtkCtx make_ptk_ctx(const WpaHashEntry &h, const string &psk) {
 	r.ctx.insert(r.ctx.end(), hi_n.begin(), hi_n.end());
 	return r;
 }
-
 //TODO sources from IEEE
-
 // WPA2-PSK (AKM 2): WPA-PRF-384 (HMAC-SHA1), MIC = HMAC-SHA1(KCK, eapol)[0:16]
 // PRF iter: HMAC-SHA1(pmk, label || 0x00 || ctx || i8), i=0,1,2 -> 60 bytes, take 48
 bool verify_sha1_mic(const WpaHashEntry &h, const string &psk) {
@@ -115,7 +103,6 @@ bool verify_sha1_mic(const WpaHashEntry &h, const string &psk) {
 	HMAC(EVP_sha1(), ptk.data(), 16, h.eapol.data(), h.eapol.size(), computed.data(), &len);
 	return memcmp(computed.data(), h.mic.data(), 16) == 0;
 }
-
 // WPA-PSK-SHA256 (AKM 6): PTK via SHA256-PRF-384, MIC = HMAC-SHA256(KCK, eapol)[0:16]
 // PRF iter: HMAC-SHA256(pmk, LE16(i) || label || ctx || LE16(384)), i=1,2 -> 64 bytes, take 48
 // matches wpa_supplicant sha256_prf_bits: no 0x00 separator between label and context
@@ -144,15 +131,12 @@ bool verify_sha256_mic(const WpaHashEntry &h, const string &psk) {
 	HMAC(EVP_sha256(), ptk.data(), 16, h.eapol.data(), h.eapol.size(), tmp.data(), &len);
 	return memcmp(tmp.data(), h.mic.data(), 16) == 0;
 }
-
 }
-
 CrackResult crack_pmk_hashes(const path &creds_file, const string &psk) {
 	if(!exists(creds_file)) {
 		log(LogLevel::WARNING, "wpa.creds not found: {}", creds_file);
 		return { 0, 0 };
 	}
-
 	vector<WpaHashEntry> sha1_hashes, sha256_hashes;
 	{
 		ifstream f(creds_file);
@@ -172,22 +156,17 @@ CrackResult crack_pmk_hashes(const path &creds_file, const string &psk) {
 			}
 		}
 	}
-
 	const int total = static_cast<int>(sha1_hashes.size() + sha256_hashes.size());
 	if(total == 0) return { 0, 0 };
-
 	int cracked = 0;
-
 	for(const auto &h: sha256_hashes)
 		if(verify_sha256_mic(h, psk)) ++cracked;
 	for(const auto &h: sha1_hashes)
 		if(verify_sha1_mic(h, psk)) ++cracked;
-
 	log(LogLevel::INFO,
 		"cracked: {}/{} hashes ({} SHA256, {} SHA1) with password \"{}\"",
 		cracked, total,
 		sha256_hashes.size(), sha1_hashes.size(), psk);
 	return { total, cracked };
 }
-
 }

@@ -6,9 +6,9 @@
 #include <string_view>
 #include <vector>
 #include "attacks/components/sniffer_helper.h"
-#include "net_parser/mac_addr.h"
-#include "attacks/enterprise/eap_defs.h"
 #include "attacks/mc_mitm/MonitorSocket.h"
+#include "net_parser/eap_defs.h"
+#include "net_parser/mac_addr.h"
 #include "system/wifi_channel.h"
 namespace wpa3_tester::eap_helper {
 struct EAP_Info {
@@ -38,7 +38,7 @@ struct EAP_Att {
 		timeout = elapsed >= timeout ? std::chrono::milliseconds{ 0 } : timeout - elapsed;
 	}
 };
-// ---------- parse helpers ----------
+// ---------- parse helpers ---------- //FIXME change to  net_parser
 std::optional<EapPwdFrame> parse_eap_pwd(const frame_raw_t &eapol);
 bool is_identity_request(const frame_raw_t &eapol, uint8_t &out_eap_id);
 bool is_eap_success(const frame_raw_t &eapol);
@@ -49,7 +49,7 @@ frame_raw_t reflect_commit(const EapPwdFrame &request);
 frame_raw_t reflect_confirm(const EapPwdFrame &request);
 // ---------  EAP-pwd connect ---------
 // handle and send another phase packet
-// return if continue
+// return if parsing should continue
 bool send_eap_normal_EAP(EAP_Att &eap_att);
 bool send_eap_normal_EAP_pwd_ID(EAP_Att &eap_att);
 // connected (only EAP, not fully connected)

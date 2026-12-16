@@ -12,7 +12,7 @@ using json = nlohmann::json;
 TEST_CASE("Actor_config - json constructor with selection") {
 	json j = {
 		{ "selection",
-			{ { "iface", "wlan0" }, { "driver", "ath9k" }, { "condition", { "monitor", "injection_selftest" } } } },
+			{ { "iface", "wlan0" }, { "driver", "ath9k" }, { "condition", { "monitor"} } } },
 		{ "netns", "sta" },
 	};
 	Actor_Config_sim actor(j);
@@ -22,7 +22,6 @@ TEST_CASE("Actor_config - json constructor with selection") {
 	CHECK_EQ(actor[SK::driver_name].value(), "ath9k");
 	CHECK_EQ(actor[SK::netns].value(), "sta");
 	CHECK(actor[BK::monitor].value_or(false));
-	CHECK(actor[BK::injection_selftest].value_or(false));
 	CHECK_FALSE(actor[BK::AP].has_value());
 }
 TEST_CASE("Actor_config - json constructor without selection") {
@@ -47,7 +46,6 @@ TEST_CASE("Actor_config - matches method") {
 		offer.set(SK::iface, "wlan0");
 		offer.set(SK::driver_name, "ath9k");
 		offer.set(BK::monitor, true);
-		offer.set(BK::injection_selftest, true);
 		CHECK(required.matches(offer));
 	}
 	SUBCASE("String mismatch") {
@@ -119,12 +117,10 @@ TEST_CASE("Actor_config - operator+= merge") {
 		base.set(BK::monitor, true);
 		Actor_config other;
 		other.set(SK::driver_name, "ath9k");
-		other.set(BK::injection_selftest, true);
 		base += other;
 		CHECK_EQ(base.get(SK::iface), "wlan0");
 		CHECK_EQ(base.get(SK::driver_name), "ath9k");
 		CHECK(base.get(BK::monitor));
-		CHECK(base.get(BK::injection_selftest));
 	}
 	SUBCASE("Merge with same values") {
 		Actor_config base;
@@ -267,11 +263,9 @@ TEST_CASE("Actor_config::to_str - string keys only") {
 TEST_CASE("Actor_config::to_str - bool keys true and false") {
 	Actor_config actor;
 	actor.set(BK::AP, true);
-	actor.set(BK::injection_selftest, false);
 	const auto s = actor.to_str();
 	CHECK(s.contains('['));
 	CHECK(s.contains("AP"));
-	CHECK(s.contains("!injection_selftest"));
 }
 TEST_CASE("Actor_config::to_str - mixed string and bool keys") {
 	Actor_config actor;
@@ -302,12 +296,10 @@ TEST_CASE("Actor_config::to_json - string keys in selection") {
 TEST_CASE("Actor_config::to_json - bool conditions") {
 	Actor_config actor;
 	actor.set(BK::monitor, true);
-	actor.set(BK::injection_selftest, false);
 	const auto j = actor.to_json();
 	REQUIRE(j["selection"].contains("condition"));
 	const auto &cond = j["selection"]["condition"];
 	CHECK_NE(cond.end(), ranges::find(cond, "monitor"));
-	CHECK_NE(cond.end(), ranges::find(cond, "!injection_selftest"));
 	MESSAGE(cond.dump());
 }
 TEST_CASE("Actor_config::to_json - netns and source are top-level, not in selection") {
@@ -346,8 +338,8 @@ TEST_CASE("ActorPtr - basic accessors") {
 	SUBCASE("shared()") { CHECK_EQ(ap.shared(), cfg.shared()); }
 	SUBCASE("operator[](string)") { CHECK_EQ(ap.get(SK::iface), "wlan2"); }
 	SUBCASE("operator[](BK) mutable") {
-		ap->set(BK::injection_selftest, true);
-		CHECK(ap[BK::injection_selftest].value());
+		ap->set(BK::active_monitor, true);
+		CHECK(ap[BK::active_monitor].value());
 	}
 }
 TEST_CASE("ActorPtr - equality and ordering") {
@@ -375,12 +367,10 @@ TEST_CASE("ActorPtr::to_str - filter restricts BK output") {
 	ActorPtr ap(make_shared<Actor_Config_sim>());
 	ap->set(BK::monitor, true);
 	ap->set(BK::AP, false);
-	ap->set(BK::injection_selftest, true);
 	ParamFilter filter{ {}, { BK::monitor } };
 	const auto s = ap->to_str(&filter);
 	CHECK_NE(s.find("monitor"), string::npos);
 	CHECK_EQ(s.find("AP"), string::npos);
-	CHECK_EQ(s.find("injection_selftest"), string::npos);
 }
 TEST_CASE("ActorPtr::to_str - filter with mixed SK and BK") {
 	ActorPtr ap(make_shared<Actor_Config_sim>());
@@ -418,14 +408,12 @@ TEST_CASE("ActorPtr::to_json - filter restricts SK fields in selection") {
 TEST_CASE("ActorPtr::to_json - filter restricts BK conditions") {
 	ActorPtr ap(make_shared<Actor_Config_sim>());
 	ap->set(BK::monitor, true);
-	ap->set(BK::injection_selftest, false);
 	ap->set(BK::AP, true);
 	ParamFilter filter{ {}, { BK::monitor } };
 	const auto j = ap->to_json(&filter);
 	REQUIRE(j["selection"].contains("condition"));
 	const auto &cond = j["selection"]["condition"];
 	CHECK_NE(cond.end(), ranges::find(cond, "monitor"));
-	CHECK_EQ(cond.end(), ranges::find(cond, "!injection_selftest"));
 	CHECK_EQ(cond.end(), ranges::find(cond, "AP"));
 }
 TEST_CASE("ActorPtr::to_json - filter with mixed SK and BK") {

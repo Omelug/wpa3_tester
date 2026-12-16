@@ -23,7 +23,6 @@ namespace wpa3_tester{
 using namespace std;
 using namespace filesystem;
 using namespace chrono;
-namespace {
 bool read_proc_stat(const pid_t pid, char &state, long &pgrp){
 	ifstream stat_file("/proc/" + to_string(pid) + "/stat");
 	string stat_line;
@@ -58,10 +57,7 @@ bool pgrp_has_live_members(const pid_t pgid){
 	closedir(dir);
 	return found;
 }
-// reproc starts the external setsid wrapper and returns once it has exec'd it,
-// before setsid has actually created the new session/process group. Wait until
-// the child's process group id matches its pid so stop() cannot signal a group
-// that does not exist yet.
+// wait until the child's process group id matches its pid so stop() cannot signal a group that does not exist yet
 void wait_for_pgrp_established(const pid_t pid, const milliseconds timeout){
 	const auto deadline = steady_clock::now() + timeout;
 	while(steady_clock::now() < deadline){
@@ -70,7 +66,7 @@ void wait_for_pgrp_established(const pid_t pid, const milliseconds timeout){
 		if(!read_proc_stat(pid, state, pgrp)) return;
 		if(state == 'Z' || state == 'X' || state == 'x') return;
 		if(pgrp == pid) return;
-		this_thread::sleep_for(milliseconds(1));
+		this_thread::sleep_for(milliseconds(1)); //FIXME hardcoded
 	}
 }
 void wait_for_pgrp_grace(const pid_t pgid, const pid_t leader_pid, const milliseconds timeout){
@@ -97,7 +93,6 @@ void wait_for_pgrp_grace(const pid_t pgid, const pid_t leader_pid, const millise
 		}
 	}
 	if(pidfd >= 0) close(pidfd);
-}
 }
 void ProcessManager::start_drain_for(const string &process_name, const shared_ptr<ManagedProcess> &mp){
 	if(!mp) return;

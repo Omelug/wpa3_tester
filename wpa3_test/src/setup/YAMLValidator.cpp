@@ -57,7 +57,7 @@ string DetailedSchemaErrorHandler::extract_custom_error(const json::json_pointer
 				return "Description: " + target_node["description"].get<string>();
 			}
 		}
-	} catch(...) {}
+	} catch(...) {} // TODO log
 	return "";
 }
 vector<string> DetailedSchemaErrorHandler::extract_deep_errors(

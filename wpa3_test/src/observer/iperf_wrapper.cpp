@@ -19,6 +19,7 @@
 namespace wpa3_tester::observer {
 using namespace std;
 using namespace filesystem;
+constexpr string program_name = "iperf3";
 IperfData parse_iperf_log(const path &log_path, const string &actor_tag) {
 	IperfData data;
 	ifstream ifs(log_path);
@@ -49,7 +50,7 @@ IperfData parse_iperf_log(const path &log_path, const string &actor_tag) {
 		double bw = 0.0;
 		try {
 			bw = stod(line.substr(start, end - start));
-		} catch(...) {
+		} catch(...) { //FIXME log errro
 			log(LogLevel::ERROR, "iperf parsing error");
 			continue;
 		}
@@ -119,7 +120,6 @@ void iperf3_graph(const path &log_path, const string &actor_tag, const string &o
 		log(LogLevel::INFO, "Graph saved via {}", full_output_path.string());
 	} catch(const exception &e) { log(LogLevel::ERROR, "Rendering failed: {}", e.what()); }
 }
-constexpr string program_name = "iperf3";
 optional<GraphXYPoints> iperf_log_to_xy(const path &log_path, const string &label, const string &color) {
 	if(!exists(log_path)) return nullopt;
 	ifstream f(log_path);
@@ -340,7 +340,7 @@ described_str iperf_log_has_zero_plain(const path &log_path, const TimeWindow &w
 	string line;
 	int streak = 0, max_streak = 0;
 	bool any_zero = false;
-	float last_iv = -999.0f;
+	float last_iv = -999.0f; //TODO what is this number ?
 	bool cur_iv_has_data = false;
 	bool cur_iv_has_zero = false;
 	// commit the accumulated zero-status of the previous interval and reset

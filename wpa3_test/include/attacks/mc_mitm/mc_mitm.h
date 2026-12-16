@@ -56,7 +56,7 @@ public:
 	virtual FrameProcess handle_probe(MacAddr addr2, const frame_raw_t &raw);
 	virtual FrameProcess handle_open_auth(const MacAddr &addr2, const frame_raw_t &raw);
 	void send_synth_assoc_resp(const MacAddr &sta_mac) const;
-	FrameProcess handle_assoc_request(const MacAddr &addr2, const frame_raw_t &raw);
+	virtual FrameProcess handle_assoc_request(const MacAddr &addr2, const frame_raw_t &raw);
 	FrameProcess handle_eapol_rogue(MacAddr addr1, MacAddr addr2, const frame_raw_t &raw);
 	FrameProcess handle_auth_from_client_real(MacAddr addr1, const frame_raw_t &raw);
 	FrameProcess handle_eapol_real(MacAddr addr1, MacAddr addr2, const frame_raw_t &raw) const;

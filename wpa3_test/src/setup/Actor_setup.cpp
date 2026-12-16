@@ -3,7 +3,7 @@
 #include "net_parser/channel_defs.h"
 #include "system/hw_capabilities.h"
 namespace wpa3_tester {
-Channel Actor_config::get_channel() const {
+Channel Actor_config::get_channel() const { //FIME not exact, meaby change channel_defs.h - aadd valid_2_4() etc ?
 	if(!(*this)[SK::channel].has_value()) throw config_err("Actor_config: channel not set");
 	const int ch_num = stoi(get(SK::channel));
 	const bool is_valid_2_4 = ch_num >= dot11::CH_2_4_MIN && ch_num <= dot11::CH_2_4_MAX;
@@ -85,12 +85,6 @@ void Actor_config::setup_actor(const nlohmann::json & /*config*/, const ActorPtr
 	if(base_mon_iface) set_monitor_mode();
 	if(get_or(BK::AP, false)) set_ap_mode(); //FIXME not implemented yet
 	if(get_or(BK::managed, false)) set_managed_mode();
-	/* FIXME this will broke -> cant be set iun requirements like other injection tests? Or needed injection_selftest at all?
-	if(get_or(BK::injection_selftest, false)) {
-		const ActorPtr self(shared_from_this());
-		const auto cb = get_global_config().value("use_two_iface_cache", true) ? run_on_miss : force_run;
-		if(!TwoIfaceInject::run_check(self, self, cb, "injection")) log(LogLevel::INFO, "Get from cache");
-	}*/
 	set_iface_up();
 	if((*this)[SK::channel].has_value() && base_mon_iface) {
 		set_channel(get_channel());

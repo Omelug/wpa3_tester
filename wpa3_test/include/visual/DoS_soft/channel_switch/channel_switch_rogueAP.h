@@ -5,9 +5,7 @@
 #include <vector>
 #include "config/RunSuiteStatus.h"
 #include "overview/described.h"
-namespace wpa3_tester::overview {
-struct HtmlGuard;
-}
+#include "overview/html_guard.h"
 namespace wpa3_tester::visual::channel_switch_rogueAP {
 struct CsaTestEntry {
 	std::string name;

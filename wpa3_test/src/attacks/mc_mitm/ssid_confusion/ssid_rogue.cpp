@@ -1,4 +1,3 @@
-#include "net_parser/dot11/dot11_defs.h"
 #include "net_parser/dot11/mgmt.h"
 #include "attacks/components/sniffer_helper.h"
 #include "attacks/mc_mitm/mc_mitm.h"
@@ -42,10 +41,11 @@ FrameProcess SsidConfusion::handle_open_auth(const MacAddr &addr2, const frame_r
 	if(h->type() != dot11::TYPE_MGMT || h->subtype() != dot11::MGMT_AUTH) { return CONTINUE; }
 	if(client_state.get_state() >= ClientState::GotMitm) { return STOP; }
 	const uint8_t *p = raw.data() + rt_len + sizeof(dot11::MgmtHdr);
+	//TODO create Auth in net_parser to simplify
 	const auto alg = static_cast<dot11::AuthAlg>(p[0] | (uint16_t{ p[1] } << 8));
 	const auto seq = static_cast<dot11::AuthSeq>(p[2] | (uint16_t{ p[3] } << 8));
 	if(alg == dot11::AUTH_ALG_OPEN && seq == dot11::AUTH_SEQ_REQ) {
-		auto resp = dot11::make_auth(addr2,
+		const auto resp = dot11::make_auth(addr2,
 			rogue_ap->get(SK::mac),
 			rogue_ap->get(SK::mac),
 			dot11::AUTH_ALG_OPEN,

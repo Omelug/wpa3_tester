@@ -1,9 +1,7 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest/doctest.h>
 #include "system/hw_info.h"
-
 using namespace wpa3_tester;
-
 TEST_CASE("HwInfo::is_hw_info(BK) - hardware capability keys") {
 	CHECK(HwInfo::is_hw_info(BK::AP));
 	CHECK(HwInfo::is_hw_info(BK::STA));
@@ -16,18 +14,15 @@ TEST_CASE("HwInfo::is_hw_info(BK) - hardware capability keys") {
 	CHECK(HwInfo::is_hw_info(BK::w80211ax));
 	CHECK(HwInfo::is_hw_info(BK::beacon_prot));
 }
-
 TEST_CASE("HwInfo::is_hw_info(BK) - non-hardware keys return false") {
-	CHECK_FALSE(HwInfo::is_hw_info(BK::injection_selftest));
+	CHECK_FALSE(HwInfo::is_hw_info(BK::sniff_iface));
 }
-
 TEST_CASE("HwInfo::is_hw_info(SK) - hardware string keys") {
 	CHECK(HwInfo::is_hw_info(SK::permanent_mac));
 	CHECK(HwInfo::is_hw_info(SK::driver_name));
 	CHECK(HwInfo::is_hw_info(SK::driver_hash));
 	CHECK(HwInfo::is_hw_info(SK::module_hash));
 }
-
 TEST_CASE("HwInfo::is_hw_info(SK) - non-hardware string keys return false") {
 	CHECK_FALSE(HwInfo::is_hw_info(SK::iface));
 	CHECK_FALSE(HwInfo::is_hw_info(SK::netns));

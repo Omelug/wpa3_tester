@@ -4,9 +4,7 @@
 #include <string>
 #include <vector>
 #include "config/RunSuiteStatus.h"
-namespace wpa3_tester::overview {
-struct HtmlGuard;
-}
+#include "overview/html_guard.h"
 namespace wpa3_tester::visual::mc_mitm_filler {
 std::optional<bool> read_mitm_achieved(const std::filesystem::path &test_folder, const std::string &client_mac);
 struct McMitmEntry {

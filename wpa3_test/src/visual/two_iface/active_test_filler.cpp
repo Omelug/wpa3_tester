@@ -42,12 +42,5 @@ void generate_report(RunSuiteStatus &rss) {
 		report << "| " << path(e.test_name) / REPORT_NAME << " | " << e.tx_driver << " | " << e.rx_driver << " | "
 			   << e.acked << " | " << e.not_acked << " | " << result_link << " |\n";
 	}
-	report << "\n## Summary\n\n";
-	const size_t passed_count = ranges::count_if(entries, [](const auto &e) { return e.success; });
-	report << "- Total Tests: " << entries.size() << "\n";
-	report << "- Passed: " << passed_count << "\n";
-	report << "- Failed: " << (entries.size() - passed_count) << "\n";
-	report << "- Success Rate: " << fixed << setprecision(1)
-		   << (100.0 * static_cast<double>(passed_count) / static_cast<double>(entries.size())) << "%\n";
 }
 }

@@ -3,17 +3,13 @@
 #include <cstdint>
 #include <format>
 #include <map>
-
 // IEEE 802.11-2024, SAE (Simultaneous Authentication of Equals) constants
-
 namespace wpa3_tester::sae_defs {
-
 // Sequence numbers -- IEEE 802.11-2024, Section 12.4.4
 enum SaeSeq : uint16_t {
 	SAE_COMMIT_SEQ  = 1,
 	SAE_CONFIRM_SEQ = 2,
 };
-
 // SAE-related status codes - IEEE 802.11-2024, Table 9-50
 // SAE-specific status codes - IEEE 802.11-2024, Table 9-50
 // (STATUS_SUCCESS = 0 is in dot11_defs.h)
@@ -36,7 +32,6 @@ struct GroupParams {
 	size_t scalar_len;
 	size_t element_len; // uncompressed point = 2 * prime length
 };
-
 // prime field groups (ECC): scalar = prime length, element = 2 * prime length
 // MODP groups (RFC 5114): scalar = element = prime length in bytes
 inline const std::map<SaeGroup, GroupParams> group_params = {
@@ -47,7 +42,6 @@ inline const std::map<SaeGroup, GroupParams> group_params = {
 	{MODP_2048,     {256, 256}},
 	{MODP_2048_256, {256, 256}},
 };
-
 }
 template<>
 struct std::formatter<wpa3_tester::sae_defs::SaeGroup> : std::formatter<uint16_t> {

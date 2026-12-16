@@ -94,7 +94,9 @@ void Actor_config::set_ap_mode() const {
 	set_iface_down();
 	set_wifi_type(NL80211_IFTYPE_AP, {});
 }
-void Actor_config::set_iface_down() const { hw_capabilities::set_iface_down(get(SK::iface), (*this)[SK::netns]); }
+void Actor_config::set_iface_down() const {
+	hw_capabilities::set_iface_down(get(SK::iface), (*this)[SK::netns]);
+}
 void Actor_config::set_iface_up() const {
 	if(conn != nullptr) {
 		conn->set_iface_up(get(SK::iface));
@@ -102,7 +104,9 @@ void Actor_config::set_iface_up() const {
 	}
 	hw_capabilities::set_iface_up(get(SK::iface), (*this)[SK::netns]);
 }
-void Actor_config::up_sniff_iface() const { hw_capabilities::set_iface_up(get_mon_iface(), (*this)[SK::netns]); }
+void Actor_config::up_sniff_iface() const {
+	hw_capabilities::set_iface_up(get_mon_iface(), (*this)[SK::netns]);
+}
 void Actor_config::set_managed_mode() const {
 	const string &iface = get(SK::iface);
 	if(conn != nullptr) {

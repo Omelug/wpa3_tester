@@ -10,6 +10,7 @@ using namespace std;
 using namespace filesystem;
 
 namespace wpa3_tester::invalid_curve_dragonslayer {
+
 void start_dragonslayer(RunStatus &rs, const string &actor_name, const string &iface, const string &target_type) {
 	assert(target_type == "ap" || target_type == "sta");
 	vector<string> command = {};
@@ -50,15 +51,12 @@ void setup_attack(RunStatus &rs) {
 		copy_f(
 			rs.config_path().parent_path() / "config/dragonslayer-hostapd.conf", rs.run_folder() / "dragonslayer.conf");
 	}
-
 	copy_f(rs.config_path().parent_path() / "config/hostapd.eap_user", rs.run_folder() / "hostapd.eap_user");
-
 	// -------- AP
 	program::start(rs, "ap");
 	rs.process_manager.wait_for("ap", "AP-ENABLED", chrono::seconds(40));
 	log(LogLevel::INFO, "ap is running");
 	ip::set_ip(rs, "ap");
-
 	// ---- attacker
 	const auto attacker = rs.get_actor("attacker");
 }
@@ -67,7 +65,6 @@ void run_attack(RunStatus &rs) {
 	const auto &att_cfg = rs.config().at("attack_config");
 	const auto target_type = att_cfg.at("target_type").get<string>();
 	const auto &attacker = rs.get_actor("attacker");
-
 	if(target_type == "ap") {
 		start_dragonslayer(rs, attacker.get(SK::actor_name), attacker.get(SK::iface), target_type);
 		rs.process_manager.wait_for("attacker", "Server is vulnerable to invalid curve attack", chrono::seconds(60));
@@ -75,7 +72,6 @@ void run_attack(RunStatus &rs) {
 	if(target_type == "sta") {
 		start_dragonslayer(rs, attacker.get(SK::actor_name), attacker.get(SK::iface), target_type);
 		program::start(rs, "client");
-
 		constexpr size_t replay = 5;
 		//TODO run multiple times (33% of fail)
 		for(size_t i = 0; i < replay; i++) {
@@ -87,4 +83,5 @@ void run_attack(RunStatus &rs) {
 		}
 	}
 }
+
 }

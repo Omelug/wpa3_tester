@@ -1,13 +1,10 @@
-/*
- * Remote frame injector for OpenWrt.
- * Reads frames from stdin as: [2-byte BE length][frame bytes] and injects them
- * via a PF_PACKET raw socket on a monitor-mode interface.
- *
- * Cross-compile for OpenWrt target arch:
- *   mipsel:   mipsel-linux-musl-gcc -O2 -static -o remote_injector main.c
- *   arm:      arm-linux-musleabi-gcc -O2 -static -o remote_injector main.c
- *   aarch64:  aarch64-linux-musl-gcc -O2 -static -o remote_injector main.c
- */
+// remote frame injector for OpenWrt.
+// reads frames from stdin as: [2-byte BE length][frame bytes] and injects them via a PF_PACKET raw socket on a monitor-mode interface.
+// Cross-compile for OpenWrt target arch:
+//		mipsel:   mipsel-linux-musl-gcc -O2 -static -o remote_injector main.c
+//		arm:      arm-linux-musleabi-gcc -O2 -static -o remote_injector main.c
+//		aarch64:  aarch64-linux-musl-gcc -O2 -static -o remote_injector main.c
+//FIXME
 #include <arpa/inet.h>
 #include <linux/if_ether.h>
 #include <linux/if_packet.h>
@@ -17,7 +14,6 @@
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <unistd.h>
-
 static int read_exact(const int fd, void *buf, const size_t n) {
 	size_t got = 0;
 	while(got < n) {
@@ -27,27 +23,23 @@ static int read_exact(const int fd, void *buf, const size_t n) {
 	}
 	return 0;
 }
-
 int main(const int argc, char *argv[]) {
 	if(argc < 2) {
 		fprintf(stderr, "Usage: %s <monitor-iface>\n", argv[0]);
 		return 1;
 	}
 	const char *iface = argv[1];
-
 	const int sock = socket(PF_PACKET, SOCK_RAW, htons(ETH_P_ALL));
 	if(sock < 0) {
 		perror("socket");
 		return 1;
 	}
-
 	struct ifreq ifr = { 0 };
 	strncpy(ifr.ifr_name, iface, IFNAMSIZ - 1);
 	if(ioctl(sock, SIOCGIFINDEX, &ifr) < 0) {
 		perror("SIOCGIFINDEX");
 		return 1;
 	}
-
 	struct sockaddr_ll sll = { 0 };
 	sll.sll_family = AF_PACKET;
 	sll.sll_ifindex = ifr.ifr_ifindex;
@@ -56,7 +48,6 @@ int main(const int argc, char *argv[]) {
 		perror("bind");
 		return 1;
 	}
-
 	static unsigned char buf[65536];
 	while(1) {
 		uint16_t len_be;

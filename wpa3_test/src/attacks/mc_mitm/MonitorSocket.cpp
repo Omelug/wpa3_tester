@@ -66,7 +66,7 @@ frame_raw_t MonitorSocket::build_inject_frame(const frame_raw_t &frame_raw, cons
 	if(!rt_len || rt_len >= with_rt.size()) return {};
 	// strip RX RT metadata, inject with fresh TX RT (NOACK|ORDER)
 	const auto hdr = radiotap::make_tx_inject_hdr(tx_flags);
-	frame_raw_t out(radiotap::TX_HDR_LEN + with_rt.size() - rt_len);
+	frame_raw_t out(radiotap::TX_HDR_LEN + with_rt.size() - rt_len); // FIXME simplify with radiotap_defs.h ?
 	memcpy(out.data(), hdr.data(), radiotap::TX_HDR_LEN);
 	memcpy(out.data() + radiotap::TX_HDR_LEN, with_rt.data() + rt_len, with_rt.size() - rt_len);
 	return out;
@@ -186,7 +186,7 @@ MonitorSocket::RecvResult MonitorSocket::parse_remote_recv() {
 	auto r = parse_frame(frame_raw_t(buf + PCAP_PKT_HDR, buf + PCAP_PKT_HDR + caplen));
 	rx_head_ += 16 + caplen; //FIXME hardcoded
 	// compact once head grows large - one memcpy beats per-packet erase
-	if(rx_head_ > 65536) {
+	if(rx_head_ > 65536) { //FIXME 65536 is limit, chcek all other places where it is
 		rx_buf_.erase(rx_buf_.begin(), rx_buf_.begin() + static_cast<ptrdiff_t>(rx_head_));
 		rx_head_ = 0;
 	}

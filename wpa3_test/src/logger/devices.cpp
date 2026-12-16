@@ -5,25 +5,20 @@
 #include "default.h"
 #include "logger/error_log.h"
 #include "system/utils.h"
-
 namespace wpa3_tester::report {
 using namespace std;
 using namespace filesystem;
 using namespace nlohmann;
-
 // devices/<perm_mac>/last.json symlink to last
 path device_path() { return root_dir().parent_path() / DATA_DIR / DEVICES_DIR; }
-
 bool add_device(const ActorPtr &actor) {
 	const auto &perm_mac_opt = (*actor)[SK::permanent_mac];
 	if(!perm_mac_opt.has_value()) throw config_err("add_device: actor has no permanent_mac");
 	path dev_dir = device_path() / *perm_mac_opt;
 	create_public_dirs(dev_dir);
-
 	const json caps = actor->hw_info_caps_to_flat_json();
 	const string caps_dump = caps.dump();
 	const path symlink_path = dev_dir / "last.json";
-
 	for(const auto &entry: directory_iterator(dev_dir)) {
 		if(entry.is_symlink()) continue; // is_symlink() uses symlink_status - does not follow
 		if(!entry.is_regular_file()) continue;
@@ -39,9 +34,8 @@ bool add_device(const ActorPtr &actor) {
 				set_public_perms(symlink_path);
 				return false;
 			}
-		} catch(const exception &) {}
+		} catch(const exception &) {} //FIXME
 	}
-
 	const auto ts = chrono::duration_cast<chrono::milliseconds>(chrono::system_clock::now().time_since_epoch()).count();
 	const path new_file = dev_dir / (to_string(ts) + ".json");
 	{
@@ -51,7 +45,6 @@ bool add_device(const ActorPtr &actor) {
 		ofstream f(new_file);
 		f << record.dump(2) << '\n';
 	}
-
 	if(is_symlink(symlink_path) || exists(symlink_path)) remove(symlink_path);
 	create_symlink(new_file.filename(), symlink_path);
 	set_public_perms(new_file);

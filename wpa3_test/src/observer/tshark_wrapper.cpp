@@ -570,7 +570,7 @@ string ap_trans_disable_from_eapol_pcap(
 	//   20       = data type (Transition Disable KDE)
 	//   XX       = bitmap (1 byte): bit0=disable WPA2-Personal, bit1=disable SAE w/o PK,
 	//                               bit2=disable WPA2-Enterprise, bit3=disable OWE transition
-	const auto pos = raw.find("dd05506f9a20");
+	const auto pos = raw.find("dd05506f9a20"); //TODO add net_parser
 	if(pos == string::npos) { return {}; }
 	const string bitmap = raw.substr(pos + 12, 2);
 	if(bitmap.size() < 2) { return {}; }

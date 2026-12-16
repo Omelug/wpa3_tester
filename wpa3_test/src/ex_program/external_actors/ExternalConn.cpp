@@ -140,12 +140,12 @@ bool ExternalConn::set_channel(const string &iface, const Channel &ch) const{
 	exec(cmd, false, &ret);
 	return ret;
 }
-void ExternalConn::set_monitor_mode(const string &iface) const{
+void ExternalConn::set_monitor_mode(const string &iface) const{ //TODO dont use external program?
 	exec("ip link set " + iface + " down");
 	exec("iw dev " + iface + " set type monitor");
 	exec("ip link set " + iface + " up");
 }
-void ExternalConn::set_managed_mode(const string &iface) const{
+void ExternalConn::set_managed_mode(const string &iface) const{ //TODO dont use external program?
 	exec("ip link set " + iface + " down");
 	exec("iw dev " + iface + " set type managed");
 	exec("ip link set " + iface + " up");
@@ -215,7 +215,7 @@ void ExternalConn::download_file(const path &remote_path, const path &local_path
 		throw ex_conn_err("Error opening local file for writing: {}", local_path);
 	}
 	ssh_scp_accept_request(scp);
-	char buffer[4096];
+	char buffer[4096]; //FIMXe hardcoded
 	size_t downloaded = 0;
 	while(downloaded < size){
 		int to_read = static_cast<int>(size - downloaded > sizeof(buffer) ? sizeof(buffer) : size - downloaded);
@@ -261,8 +261,8 @@ static const map<string, string> ARCH_TO_TRIPLE = {
 	{"armv6l",  "arm-linux-musleabi"},
 };
 static path injector_source_path(){
-	return read_symlink("/proc/self/exe").parent_path().parent_path().parent_path()
-		   / DATA_TEST / "remote_injector" / "main.c";
+	return read_symlink("/proc/self/exe").parent_path().parent_path().parent_path()/
+		DATA_TEST/"remote_injector"/"main.c";
 }
 static void build_inject_binary(const string &arch, const path &out_path){
 	const auto it = ARCH_TO_TRIPLE.find(arch);
@@ -353,7 +353,7 @@ ssh_channel ExternalConn::open_inject_channel(const string &iface) const{
 	// give the process ~50 ms to start; if it exits immediately, read stderr for diagnosis.
 	interruptible_sleep(chrono::milliseconds(50)); //TODO hardcoded timeout
 	if(ssh_channel_is_eof(ch)){
-		char errbuf[512] = {};
+		char errbuf[512] = {}; //FICME hardcoded
 		ssh_channel_read_nonblocking(ch, errbuf, sizeof(errbuf) - 1, 1 /* stderr */);
 		ssh_channel_send_eof(ch);
 		ssh_channel_close(ch);

@@ -50,7 +50,7 @@ FrameProcess McMitm::handle_open_auth(const MacAddr &addr2, const frame_raw_t &r
 	}
 	return CONTINUE;
 }
-void McMitm::send_synth_assoc_resp(const MacAddr &sta_mac) const {
+void McMitm::send_synth_assoc_resp(const MacAddr &sta_mac) const { //TODO cant be simplified with ie.h ?
 	const MacAddr rogue_mac = ap.get(SK::mac);
 	const uint16_t rt_len = radiotap::get_rt_len(beacon_raw_);
 	const size_t fixed_off = rt_len + sizeof(dot11::MgmtHdr);

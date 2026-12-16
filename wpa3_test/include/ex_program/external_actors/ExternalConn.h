@@ -4,9 +4,7 @@
 #include "config/Actor_Config/ActorPtr.h"
 #include "logger/error_log.h"
 #include "system/wifi_channel.h"
-
 namespace wpa3_tester {
-
 class RunStatus;
 class Actor_config;
 class ExternalConn {

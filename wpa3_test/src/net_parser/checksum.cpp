@@ -1,15 +1,10 @@
 #include "net_parser/checksum.h"
 #include <limits>
-
 namespace wpa3_tester::checksum {
-
-namespace {
 constexpr unsigned OCTET_BITS = 8;
 constexpr unsigned WORD_BITS = OCTET_BITS * sizeof(uint16_t);
 constexpr uint32_t WORD_MASK = std::numeric_limits<uint16_t>::max();
-}
-
-uint16_t internet_checksum(const std::span<const uint8_t> data) {
+uint16_t internet_checksum(const std::span<const uint8_t> data) { //TODO citation
 	uint32_t sum = 0;
 	size_t i = 0;
 	for(; i + 1 < data.size(); i += sizeof(uint16_t)) {
@@ -23,5 +18,4 @@ uint16_t internet_checksum(const std::span<const uint8_t> data) {
 	}
 	return static_cast<uint16_t>(~sum);
 }
-
 }

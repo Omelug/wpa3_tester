@@ -7,7 +7,9 @@
 #include "scan/active/scan_STA.h"
 using namespace std;
 namespace wpa3_tester::sta_info {
-void setup_attack(RunStatus &rs) { components::setup_AP(rs, "scanner"); }
+void setup_attack(RunStatus &rs) {
+	components::setup_AP(rs, "scanner");
+}
 void run_attack(RunStatus &rs) {
 	rs.start_observers();
 	const string ssid = hostapd::get_ssid(rs, "scanner");

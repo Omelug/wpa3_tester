@@ -70,7 +70,7 @@ ProbeCapture hw_capabilities::capture_probe_response_ack(
 	const MacAddr src = phdr.addr2; // TA (us)
 	ProbeCapture result;
 	int attempt = 0;
-	while(true) {
+	while(true) { //TODO al least Ctrl+C should g_interrupted
 		ProbeCapture cur;
 		flush_socket(sin);
 		sout.send(probe_req, ch);
@@ -203,6 +203,7 @@ InjectionTestResult hw_capabilities::test_injection_order(const MonitorSocket &s
 	if(tids != sorted_tids) return { test_name, FAIL, "reordered tids=[" + tid_str + "]" };
 	return { test_name, PASSED, "tids=[" + tid_str + "]" };
 }
+
 InjectionTestResult hw_capabilities::test_injection_retrans(const MonitorSocket &sout, MonitorSocket &sin,
 	const MacAddr &addr1, const MacAddr &addr2, const Channel &ch) {
 	auto make_frame = [&](const MacAddr &a1, const MacAddr &a2) -> frame_raw_t {
@@ -233,6 +234,7 @@ InjectionTestResult hw_capabilities::test_injection_retrans(const MonitorSocket 
 	detail += "dummy=" + to_string(n_dummy) + " spoofed=" + to_string(n_spoofed) + " real=" + to_string(n_real);
 	return { "injection_fields_retrans", result, detail };
 }
+
 InjectionTestResult hw_capabilities::test_injection_noack(
 	const MonitorSocket &sout, MonitorSocket &sin, const Channel &ch) {
 	// send unicast to a non-existent MAC -> no ACK
@@ -245,6 +247,7 @@ InjectionTestResult hw_capabilities::test_injection_noack(
 		return { "injection_noack", FAIL, "retransmitted " + to_string(frames.size()) + "x (NOACK ignored by driver)" };
 	return { "injection_noack", PASSED };
 }
+
 InjectionTestResult hw_capabilities::test_injection_txack(const MonitorSocket &sout, MonitorSocket &sin,
 	const MacAddr &dest_mac, const MacAddr &own_mac, const Channel &ch) {
 	const auto probe = dot11::make_probe_request(dest_mac, own_mac, it_seq::TXACK,
@@ -254,4 +257,5 @@ InjectionTestResult hw_capabilities::test_injection_txack(const MonitorSocket &s
 	if(rx_probes.empty()) return { "test_injection_txack", NOCAPTURE, "no probe response" };
 	return { "test_injection_txack", PASSED };
 }
+
 }

@@ -3,6 +3,7 @@
 #include "net_parser/eap_defs.h"
 #include "net_parser/radiotap_defs.h"
 namespace wpa3_tester::components {
+// TODO multuple *_fcs on multiple files, need to be in radio_def.cpp
 bool radiotap_bad_fcs(const frame_raw_t &p, const uint16_t rt_len) {
 	const auto field_off = radiotap::field_offset(p, rt_len, radiotap::FLAGS);
 	return field_off && p[*field_off] & radiotap::F_BADFCS;

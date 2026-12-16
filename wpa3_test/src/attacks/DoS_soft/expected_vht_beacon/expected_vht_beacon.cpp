@@ -37,7 +37,7 @@ frame_raw_t build_legacy_beacon(const frame_raw_t &src) {
 	dst[caps_off]     = 0x11;
 	dst[caps_off + 1] = 0x00;
 	// copy only allowed IEs
-	static constexpr array<dot11::IE, 6> allowed = {
+	static constexpr array allowed = {
 		dot11::IE_SSID, dot11::IE_RATES, dot11::IE_DS_PARAM_SET, dot11::IE_TIM,
 		dot11::IE_RSN, dot11::IE_SUPPORTED_OP_CLASSES,
 	};

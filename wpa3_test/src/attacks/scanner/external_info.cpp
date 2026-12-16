@@ -1,12 +1,11 @@
 #include "attacks/scanner/external_info.h"
 #include <map>
 #include <variant>
-#include "net_parser/dot11/dot11_defs.h"
 #include "attacks/components/sniffer_helper.h"
 #include "config/RunStatus.h"
 #include "logger/devices.h"
 #include "logger/report.h"
-#include "net_parser/channel_defs.h"
+#include "net_parser/dot11/dot11_defs.h"
 #include "net_parser/radiotap_defs.h"
 #include "scan/active/scan_STA.h"
 #include "scan/active/scan_active.h"
@@ -86,10 +85,11 @@ static bool parse_frame(const frame_raw_t &frame, ApInfoMap &ap_map, StaInfoMap 
 	if(hdr->type() == dot11::TYPE_DATA) {
 		const MacAddr a1(hdr->addr1);
 		const MacAddr a2(hdr->addr2);
-		if(ap_map.contains(a2))
+		if(ap_map.contains(a2)) {
 			try_add_sta(ap_map, sta_map, a2, a1);
-		else if(ap_map.contains(a1))
+		}else if(ap_map.contains(a1)) {
 			try_add_sta(ap_map, sta_map, a1, a2);
+		}
 	}
 	return false;
 }
@@ -139,10 +139,7 @@ void run_attack(RunStatus &rs) {
 	};
 	for(const auto &entry: ap_map | views::values) save_external(entry.cfg);
 	for(const auto &cfg: sta_map | views::values) save_external(cfg);
-	rs.save_result({
-		{ "aps", aps },
-		{ "stations", stas },
-	});
+	rs.save_result({{ "aps", aps },{ "stations", stas },});
 }
 static MacAddr hw_from_json(const nlohmann::json &j) {
 	if(j.is_string()) return j.get<string>();

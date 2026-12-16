@@ -4,6 +4,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <fstream>
+#include <linux/if_ether.h>
 #include <linux/if_packet.h>
 #include <memory>
 #include <net/if.h>
@@ -13,9 +14,6 @@
 #include <sys/socket.h>
 #include <thread>
 #include <unistd.h>
-#include "net_parser/dot11/dot11_defs.h"
-#include "net_parser/radiotap_defs.h"
-#include "attacks//mc_mitm/MonitorSocket.h"
 #include "attacks/components/setup_connections.h"
 #include "attacks/components/sniffer_helper.h"
 #include "config/RunStatus.h"
@@ -24,6 +22,8 @@
 #include "ex_program/hostapd/hostapd_helper.h"
 #include "logger/error_log.h"
 #include "logger/log_util.h"
+#include "net_parser/dot11/dot11_defs.h"
+#include "net_parser/radiotap_defs.h"
 #include "observer/iperf_wrapper.h"
 #include "observer/observers.h"
 #include "observer/trace_cmd_wrapper.h"
@@ -31,7 +31,6 @@
 #include "system/hw_capabilities.h"
 #include "system/ip.h"
 #include "visual/result_helper.h"
-#include <linux/if_ether.h>
 // rewrite from python
 // https://github.com/efchatz/Bl0ck/tree/main?tab=readme-ov-file
 namespace wpa3_tester::bl0ck_attack {
@@ -51,7 +50,7 @@ static frame_raw_t make_bar_or_ba_frame(
 	raw.push_back(0x00); raw.push_back(0x00); // duration
 	raw.insert(raw.end(), ap_mac.bytes.begin(), ap_mac.bytes.end());  // RA = AP
 	raw.insert(raw.end(), sta_mac.bytes.begin(), sta_mac.bytes.end()); // TA = STA
-	raw.push_back(0x04); raw.push_back(0x00); // BAR/BA Control = 0x0004 (compressed, TID=0)
+	raw.push_back(0x04); raw.push_back(0x00); // BAR/BA Control = 0x0004 (compressed, TID=0) //TODO remove hardcoded magic numbers, add to ctrl.h
 	raw.push_back(static_cast<uint8_t>(ssc)); raw.push_back(static_cast<uint8_t>(ssc >> 8));
 	return raw;
 }

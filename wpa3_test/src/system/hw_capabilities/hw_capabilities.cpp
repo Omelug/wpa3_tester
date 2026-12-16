@@ -25,7 +25,6 @@
 namespace wpa3_tester{
 using namespace std;
 using namespace filesystem;
-namespace {
 mutex hash_cache_mutex;
 unordered_map<string, optional<string>> driver_hash_cache;
 unordered_map<string, optional<string>> module_hash_cache;
@@ -69,7 +68,6 @@ string md5_hex(const string &input){
 		out.push_back(hex[digest[i] & 0x0f]);
 	}
 	return out;
-}
 }
 string hw_capabilities::read_sysfs(const string &iface, const string &file){
 	const string path = "/sys/class/net/" + iface + "/" + file;

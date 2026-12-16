@@ -16,7 +16,6 @@ namespace wpa3_tester::hostapd{
 using namespace std;
 using namespace filesystem;
 using namespace wpa3_tester;
-namespace{
 struct RepoConfig{
 	string repo_name;       // "hostapd", "hostapd-mana"
 	string git_url;         // https://git.w1.fi/hostap.git, etc.
@@ -26,7 +25,6 @@ struct RepoConfig{
 	string pinned_commit;   // if set, always checkout this commit (ignores version)
 	string no_version_name; // "hostapd"/"hostapd-mana" installed
 };
-}
 static const RepoConfig HOSTAPD_CONFIG = {
 	"hostapd", "https://git.w1.fi/hostap.git", "hostapd", true, "hostap_", "", "hostapd",
 };
@@ -173,7 +171,7 @@ static void build_wpa_supplicant_version(const string &version, const path &buil
 	if(!exists(config_path)){
 		copy(wpa_supp_dir / "defconfig", config_path);
 	}
-	ofstream conf(config_path, ios::app);
+	ofstream conf(config_path, ios::app); //TODO modve to external file ?
 	conf << "\n# --- Configuration changes for the Wi-Fi Framework ---" "\nCONFIG_SAE=y" "\nCONFIG_TESTING_OPTIONS=y"
 			"\nCONFIG_FRAMEWORK_EXTENSIONS=y" "\nCONFIG_IEEE80211W=y" "\nCONFIG_WNM=y" "\nCONFIG_OCV=y"
 			"\nCONFIG_OWE=y"
@@ -193,41 +191,73 @@ static constexpr string OPENSSL_REPO_NAME = "openssl";
 static path get_openssl_build_folder(){
 	return get_global_config().at("paths").at("openssl").at("openssl_vuln_build_folder").get<string>();
 }
-OpenSSLPaths get_openssl_paths(const string &tag){
+// --------- PUBLIC API ---------
+string get_wpa_supplicant(const string &version) {
+	if(version.empty()) {
+		log(LogLevel::WARNING, "wpa_supplicant version not defined, using system default");
+		return "wpa_supplicant";
+	}
+	const string hostapd_folder_str = get_global_config().at("paths").at("hostapd").at("hostapd_build_folder");
+	const path hostapd_folder(hostapd_folder_str);
+	string bin_name = "wpa_supplicant_" + version;
+	ranges::replace(bin_name, '.', '_');
+	const path wpa_supp_bin = hostapd_folder / bin_name;
+	if(exists(wpa_supp_bin)) {
+		log(LogLevel::INFO, "Using existing wpa_supplicant binary: {}", wpa_supp_bin);
+		return wpa_supp_bin.string();
+	}
+	ensure_git_repo_cloned(hostapd_folder, HOSTAPD_CONFIG);
+	const path repo_path = hostapd_folder / "hostapd";
+	const string tag = find_matching_tag(repo_path, version, HOSTAPD_CONFIG);
+	try {
+		hw_capabilities::run_in("git fetch --tags", repo_path);
+	} catch(const run_err &) { log(LogLevel::WARNING, "git fetch --tags failed (offline?), using local tags"); }
+	//cleanup
+	hw_capabilities::run_in("git reset --hard HEAD", repo_path);
+	hw_capabilities::run_in("git clean -fd", repo_path);
+	hw_capabilities::run_in("git checkout " + tag, repo_path);
+	build_wpa_supplicant_version(version, hostapd_folder, wpa_supp_bin);
+	copy_f(repo_path / "wpa_supplicant" / "wpa_supplicant", wpa_supp_bin);
+	return wpa_supp_bin;
+}
+string get_hostapd(const string &version) { return get_binary("hostapd_", version, HOSTAPD_CONFIG); }
+string get_hostapd_mana(const string &version) { return get_binary("hostapd-mana_", version, HOSTAPD_MANA_CONFIG); }
+OpenSSLPaths get_openssl_paths(const string &tag) {
 	const path build_folder = get_openssl_build_folder();
 	const path install_dir = build_folder / tag;
 	const path lib_dir = install_dir / "lib";
 	const path libcrypto = lib_dir / "libcrypto.a";
 	const path include_dir = install_dir / "include";
 	const string prefix = install_dir.string();
-	auto ensure_pc = [&](){
+	auto ensure_pc = [&]() {
 		hw_capabilities::run_in("mkdir -p " + prefix + "/lib/pkgconfig", install_dir);
-		hw_capabilities::run_in(
-			"printf 'prefix=" + prefix + "\\nexec_prefix=${prefix}\\nlibdir=${exec_prefix}/lib\\n"
-			"includedir=${prefix}/include\\n\\nName: OpenSSL\\nVersion: 1.1.1w\\n"
-			"Libs: -L${libdir} -lssl -lcrypto\\nCflags: -I${includedir}\\n' "
-			"> " + prefix + "/lib/pkgconfig/openssl.pc",
+		hw_capabilities::run_in("printf 'prefix=" + prefix +
+				"\\nexec_prefix=${prefix}\\nlibdir=${exec_prefix}/lib\\n"
+				"includedir=${prefix}/include\\n\\nName: OpenSSL\\nVersion: 1.1.1w\\n"
+				"Libs: -L${libdir} -lssl -lcrypto\\nCflags: -I${includedir}\\n' "
+				"> " +
+				prefix + "/lib/pkgconfig/openssl.pc",
 			install_dir);
 	};
-	if(exists(libcrypto)){
+	if(exists(libcrypto)) {
 		log(LogLevel::INFO, "Using existing OpenSSL {} (static): {}", tag, lib_dir);
 		ensure_pc();
-		return {lib_dir, libcrypto, include_dir};
+		return { lib_dir, libcrypto, include_dir };
 	}
 	const path repo_path = build_folder / OPENSSL_REPO_NAME;
-	if(!exists(repo_path)){
+	if(!exists(repo_path)) {
 		log(LogLevel::INFO, "Cloning OpenSSL repository into {}...", repo_path);
 		error_code ec;
 		create_public_dirs(build_folder, ec);
-		if(ec){ throw run_err("Failed to create directory: {}", build_folder); }
-		hw_capabilities::run_in("GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git clone " + OPENSSL_GIT_URL + " " + OPENSSL_REPO_NAME, build_folder);
+		if(ec) { throw run_err("Failed to create directory: {}", build_folder); }
+		hw_capabilities::run_in(
+			"GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git clone " + OPENSSL_GIT_URL + " " + OPENSSL_REPO_NAME,
+			build_folder);
 		log(LogLevel::INFO, "OpenSSL repository cloned successfully");
 	}
 	try {
 		hw_capabilities::run_in("git fetch --tags", repo_path);
-	} catch(const run_err &){
-		log(LogLevel::WARNING, "git fetch --tags failed (offline?), using local tags");
-	}
+	} catch(const run_err &) { log(LogLevel::WARNING, "git fetch --tags failed (offline?), using local tags"); }
 	hw_capabilities::run_in("git reset --hard HEAD", repo_path);
 	hw_capabilities::run_in("git clean -fd", repo_path);
 	hw_capabilities::run_in("git checkout " + tag, repo_path);
@@ -241,48 +271,9 @@ OpenSSLPaths get_openssl_paths(const string &tag){
 	hw_capabilities::run_in("cp libcrypto.a libssl.a " + prefix + "/lib/", repo_path);
 	hw_capabilities::run_in("cp -r include/openssl " + prefix + "/include/", repo_path);
 	ensure_pc();
-	if(!exists(libcrypto)){
-		throw run_err("OpenSSL build succeeded but libcrypto.a not found at: {}", libcrypto);
-	}
+	if(!exists(libcrypto)) { throw run_err("OpenSSL build succeeded but libcrypto.a not found at: {}", libcrypto); }
 	log(LogLevel::INFO, "OpenSSL {} built and installed to {}", tag, install_dir);
-	return {lib_dir, libcrypto, include_dir};
-}
-// --------- PUBLIC API ---------
-string get_wpa_supplicant(const string &version){
-	if(version.empty()){
-		log(LogLevel::WARNING, "wpa_supplicant version not defined, using system default");
-		return "wpa_supplicant";
-	}
-	const string hostapd_folder_str = get_global_config().at("paths").at("hostapd").at("hostapd_build_folder");
-	const path hostapd_folder(hostapd_folder_str);
-	string bin_name = "wpa_supplicant_" + version;
-	ranges::replace(bin_name, '.', '_');
-	const path wpa_supp_bin = hostapd_folder / bin_name;
-	if(exists(wpa_supp_bin)){
-		log(LogLevel::INFO, "Using existing wpa_supplicant binary: {}", wpa_supp_bin);
-		return wpa_supp_bin.string();
-	}
-	ensure_git_repo_cloned(hostapd_folder, HOSTAPD_CONFIG);
-	const path repo_path = hostapd_folder / "hostapd";
-	const string tag = find_matching_tag(repo_path, version, HOSTAPD_CONFIG);
-	try {
-		hw_capabilities::run_in("git fetch --tags", repo_path);
-	} catch(const run_err &){
-		log(LogLevel::WARNING, "git fetch --tags failed (offline?), using local tags");
-	}
-	//cleanup
-	hw_capabilities::run_in("git reset --hard HEAD", repo_path);
-	hw_capabilities::run_in("git clean -fd", repo_path);
-	hw_capabilities::run_in("git checkout " + tag, repo_path);
-	build_wpa_supplicant_version(version, hostapd_folder, wpa_supp_bin);
-	copy_f(repo_path / "wpa_supplicant" / "wpa_supplicant", wpa_supp_bin);
-	return wpa_supp_bin;
-}
-string get_hostapd(const string &version){
-	return get_binary("hostapd_", version, HOSTAPD_CONFIG);
-}
-string get_hostapd_mana(const string &version){
-	return get_binary("hostapd-mana_", version, HOSTAPD_MANA_CONFIG);
+	return { lib_dir, libcrypto, include_dir };
 }
 static path actor_conf_path(const RunStatus &rs, const string &actor_name){
 	const auto &actor = rs.config().at("actors").at(actor_name);
@@ -356,10 +347,9 @@ static optional<MacAddr> nearest_associated_mac(const vector<string> &lines, con
 	}
 	return nullopt;
 }
-namespace{
 // RSN IE layout: tag(1) len(1) version(2) group_cipher(4)
 //   pw_count(2) pw_suites(pw_count*4) akm_count(2) akm_suites(akm_count*4) rsn_caps(2) ...
-struct RsnIe {
+struct RsnIe { //TODo can be simplified with net_parser?
 	vector<uint8_t> raw;
 	uint16_t pw_count  = 0;
 	size_t   akm_off   = 0; // offset of akm_count field
@@ -372,7 +362,6 @@ struct RsnIe {
 		return array{raw[off], raw[off + 1], raw[off + 2], raw[off + 3]};
 	}
 };
-}
 static optional<RsnIe> parse_rsn_ie_line(const string &line){
 	const auto colon = line.rfind("): ");
 	if(colon == string::npos) return nullopt;

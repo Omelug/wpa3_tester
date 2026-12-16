@@ -1,5 +1,6 @@
 #include "logger/error_log.h"
 #include "net_parser/channel_defs.h"
+#include "net_parser/dot11/ie.h"
 #include "system/hw_capabilities.h"
 #include <fcntl.h>
 #include <fstream>
@@ -62,7 +63,7 @@ void check_MFP(nlattr **attrs, NlCaps *caps){
 	const auto *ciphers = static_cast<uint32_t *>(nla_data(attrs[NL80211_ATTR_CIPHER_SUITES]));
 	const ulong num = nla_len(attrs[NL80211_ATTR_CIPHER_SUITES]) / sizeof(uint32_t);
 	for(ulong i = 0; i < num; i++){
-		if(ciphers[i] == 0x000FAC06){ // BIP-CMAC-128 - hardware IGTK/BIGTK support
+		if(ciphers[i] == static_cast<uint32_t>(dot11::Cipher::BIP_CMAC_128)){ // hardware IGTK/BIGTK support
 			caps->mfp = true;
 			return;
 		}
@@ -73,7 +74,7 @@ void check_WPA2_PSK(nlattr **attrs, NlCaps *caps){
 		const auto *ciphers = static_cast<uint32_t *>(nla_data(attrs[NL80211_ATTR_CIPHER_SUITES]));
 		const ulong num = nla_len(attrs[NL80211_ATTR_CIPHER_SUITES]) / sizeof(uint32_t);
 		for(ulong i = 0; i < num; i++){
-			if(ciphers[i] == 0x000FAC04) caps->wpa2_psk = true; // 00-0F-AC:4 - CCMP
+			if(ciphers[i] == static_cast<uint32_t>(dot11::Cipher::CCMP)) caps->wpa2_psk = true;
 		}
 	}
 }
@@ -94,7 +95,7 @@ void check_OWE(nlattr **attrs, NlCaps *caps){
 			static_cast<uint32_t>(NL80211_EXT_FEATURE_OWE_OFFLOAD),
 			static_cast<uint32_t>(NL80211_EXT_FEATURE_OWE_OFFLOAD_AP)
 		}){
-			const uint32_t byte_idx = feat / 8;
+			const uint32_t byte_idx = feat / 8; // TODO simplify near functions
 			const uint8_t  bit_mask = 1u << (feat % 8);
 			if(ext_len > byte_idx && (ext[byte_idx] & bit_mask)){ caps->owe = true; return; }
 		}

@@ -20,7 +20,6 @@
 #include <unistd.h>
 #include <utility>
 #include <vector>
-
 #include "config/Actor_Config/ActorPtr.h"
 #include "config/Actor_Config/Actor_Config_internal.h"
 #include "interrupt.h"
@@ -30,15 +29,12 @@
 #include "system/hw_capabilities.h"
 #include "system/netlink_guards.h"
 #include "wizard/rssi_condition.h"
-
 using namespace std;
 using namespace wpa3_tester;
-
 // ---- globals ----
 static FILE *g_gnuplot_pipe = nullptr;
 static atomic g_running{ true };
 static atomic g_paused{ false };
-
 void signal_handler(const int signum) {
 	if(!g_running) {
 		log(LogLevel::CRITICAL, "Force exiting...");
@@ -46,51 +42,41 @@ void signal_handler(const int signum) {
 	}
 	g_running = false;
 }
-
 static void pause_handler(int) { g_paused = !g_paused; }
-
 // ---- basic types ----
 struct Node2D {
 	double x{ 0.0 }, y{ 0.0 };
 };
-
 struct WifiSender {
 	string iface_name;
 	string netns_;
 	int sock_fd{ -1 };
-
 	explicit WifiSender(string name, string netns = ""):
 		iface_name(std::move(name)),
 		netns_(std::move(netns)) {
 		netlink_helper::NetNSContext ns(netns_.empty() ? nullopt : optional{ netns_ });
 		sock_fd = socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL));
 		if(sock_fd < 0) return;
-
 		sockaddr_ll sa{};
 		sa.sll_family = AF_PACKET;
 		sa.sll_ifindex = static_cast<int>(if_nametoindex(iface_name.c_str()));
 		sa.sll_protocol = htons(ETH_P_ALL);
-
 		if(bind(sock_fd, reinterpret_cast<sockaddr *>(&sa), sizeof(sa)) < 0) {
 			close(sock_fd);
 			sock_fd = -1;
 		}
 	}
-
 	~WifiSender() {
 		if(sock_fd >= 0) close(sock_fd);
 	}
-
 	WifiSender(const WifiSender &) = delete;
 	WifiSender &operator=(const WifiSender &) = delete;
-
 	WifiSender(WifiSender &&o) noexcept:
 		iface_name(std::move(o.iface_name)),
 		netns_(std::move(o.netns_)),
 		sock_fd(o.sock_fd) {
 		o.sock_fd = -1;
 	}
-
 	WifiSender &operator=(WifiSender &&o) noexcept {
 		if(this != &o) {
 			if(sock_fd >= 0) close(sock_fd);
@@ -101,13 +87,11 @@ struct WifiSender {
 		}
 		return *this;
 	}
-
 	bool send_frame(const uint8_t *frame, const size_t len) const {
 		if(sock_fd < 0) return false;
 		return send(sock_fd, frame, len, 0) == static_cast<ssize_t>(len);
 	}
 };
-
 static void transmit_probe(const WifiSender &sender, const string &mac_str, bool is_5ghz = false) {
 	uint8_t mac[6]{};
 	const char *p = mac_str.c_str();
@@ -116,12 +100,10 @@ static void transmit_probe(const WifiSender &sender, const string &mac_str, bool
 		i = static_cast<uint8_t>(strtoul(p, &end, 16));
 		p = end + 1;
 	}
-
 	// Pro 5 GHz: 6 Mbps OFDM (0x0c)
 	// Pro 2.4 GHz: 1 Mbps CCK (0x02)
 	const uint8_t rate = is_5ghz ? 0x0c : 0x02;
-
-	const uint8_t frame[] = {
+	const uint8_t frame[] = { //TODO use net_parser  where neede
 		// Radiotap header (10 bytes)
 		0x00,
 		0x00,
@@ -133,7 +115,6 @@ static void transmit_probe(const WifiSender &sender, const string &mac_str, bool
 		0x00, // Present flags: IEEE80211_RADIOTAP_RATE
 		rate,
 		0x00, // valid rate
-
 		// 802.11 MAC Header (Probe Request)
 		0x40,
 		0x00,
@@ -164,15 +145,12 @@ static void transmit_probe(const WifiSender &sender, const string &mac_str, bool
 	};
 	sender.send_frame(frame, sizeof(frame));
 }
-
 // ---- RSSI extraction ----
-
 static optional<int8_t> extract_rssi(const frame_raw_t &frame) {
 	const auto field_off = radiotap::field_offset(frame, radiotap::get_rt_len(frame), radiotap::DBM_ANTSIGNAL);
 	if(!field_off || *field_off >= frame.size()) return nullopt;
 	return static_cast<int8_t>(frame[*field_off]);
 }
-
 // ---- RSSI cache ----
 class RssiCache {
 	mutable mutex mtx_;
@@ -188,9 +166,7 @@ public:
 		return it != data_.end() ? it->second : RSSI_NO_DATA;
 	}
 };
-
 // ---- PcapSniffer ----
-
 class PcapSniffer {
 	string rx_iface_;
 	string netns_;
@@ -198,13 +174,11 @@ class PcapSniffer {
 	atomic<bool> running_{ false };
 	thread worker_;
 	pcap_t *handle_{ nullptr };
-
 	static string format_mac(const uint8_t *m) {
 		char buf[18];
 		snprintf(buf, sizeof(buf), "%02x:%02x:%02x:%02x:%02x:%02x", m[0], m[1], m[2], m[3], m[4], m[5]);
 		return buf;
 	}
-
 	void loop() {
 		netlink_helper::NetNSContext ns(netns_.empty() ? nullopt : optional{ netns_ });
 		char errbuf[PCAP_ERRBUF_SIZE];
@@ -219,7 +193,6 @@ class PcapSniffer {
 			handle_ = nullptr;
 			return;
 		}
-
 		while(running_.load(memory_order_relaxed)) {
 			pcap_pkthdr *hdr;
 			const uint8_t *frame;
@@ -244,7 +217,6 @@ public:
 		netns_(std::move(netns)),
 		cache_(std::move(c)) {}
 	~PcapSniffer() { stop(); }
-
 	void start() {
 		running_ = true;
 		worker_ = thread(&PcapSniffer::loop, this);
@@ -256,15 +228,12 @@ public:
 		}
 	}
 };
-
 // ---- Dynamic network setup ----
-
 struct AdapterInfo {
 	ActorPtr actor;
 	WifiSender sender;
 	unique_ptr<PcapSniffer> sniffer;
 };
-
 struct NetworkSetup {
 	mutex mtx;
 	vector<AdapterInfo> adapters;
@@ -273,16 +242,13 @@ struct NetworkSetup {
 	bool default_netns_used = false;
 	Channel channel = { 6, WifiBand::BAND_2_4, nullopt };
 };
-
 // Caller must hold NetworkSetup .mtx (or call before threads start).
 static void add_adapter(NetworkSetup &setup, const string &iface_name) {
 	try {
 		string mac_str = hw_capabilities::get_mac_address(iface_name, nullopt).to_string();
-
 		string mac_clean = mac_str;
 		mac_clean.erase(ranges::remove(mac_clean, ':').begin(), mac_clean.end());
 		string netns_name;
-
 		const auto cfg = make_shared<Actor_Config_internal>();
 		cfg->set(SK::iface, iface_name);
 		cfg->set(SK::mac, mac_str);
@@ -297,28 +263,24 @@ static void add_adapter(NetworkSetup &setup, const string &iface_name) {
 		}
 		cfg->cleanup();
 		interruptible_sleep(chrono::milliseconds(1000));
-
 		// netns move resets interface state - re-apply inside the new ns
 		//TODO there needs not adding flags (like active), but why when it say supported?
 		cfg->set_monitor_mode(false);
 		cfg->set_iface_up();
 		cfg->set_channel(setup.channel);
 		ActorPtr actor{ cfg };
-
 		const MacAddr mac(actor.get(SK::mac));
 		if(!setup.nodes.contains(mac)) {
 			const size_t idx = setup.adapters.size();
 			const double angle = 2.0 * M_PI * static_cast<double>(idx) / static_cast<double>(max(idx + 1, size_t{ 1 }));
 			setup.nodes[mac] = { 5.0 * cos(angle), 5.0 * sin(angle) };
 		}
-
 		WifiSender sender(iface_name, netns_name);
 		auto sniffer = make_unique<PcapSniffer>(iface_name, setup.rssi_cache, netns_name);
 		sniffer->start();
 		setup.adapters.push_back({ std::move(actor), std::move(sender), std::move(sniffer) });
 	} catch(const exception &e) { log(LogLevel::ERROR, "[!] Failed to add adapter {}: {}", iface_name, e.what()); }
 }
-
 static unique_ptr<NetworkSetup> initialize_network(const Channel &ch) {
 	auto setup = make_unique<NetworkSetup>();
 	setup->channel = ch;
@@ -328,24 +290,20 @@ static unique_ptr<NetworkSetup> initialize_network(const Channel &ch) {
 	}
 	return setup;
 }
-
 // Background watcher execution function (prevents GCC 15 consteval escalation)
 static void watcher_loop(NetworkSetup &setup) {
 	while(g_running) {
 		interruptible_sleep(chrono::seconds(3), false);
 		lock_guard lock(setup.mtx);
-
 		for(auto it = setup.adapters.begin(); it != setup.adapters.end();) {
 			const string iface = it->actor.get(SK::iface);
 			const optional<string> netns = it->actor[SK::netns];
 			const bool alive =
 				hw_capabilities::run_cmd({ "ip", "link", "show", iface }, netns, RunPrint::NO_PRINT) == 0;
-
 			if(!alive) {
 				log(LogLevel::INFO, "[*] Adapter removed: {} (netns: {})", iface, netns.value_or("-"));
 				it->sniffer->stop();
 				setup.nodes.erase(MacAddr(it->actor.get(SK::mac)));
-
 				if(netns.has_value()) {
 					hw_capabilities::run_cmd({ "ip", "netns", "del", *netns }, nullopt, RunPrint::NO_PRINT);
 				}
@@ -354,12 +312,9 @@ static void watcher_loop(NetworkSetup &setup) {
 				++it;
 			}
 		}
-
 		const auto ifaces = hw_capabilities::list_interfaces(InterfaceType::Wifi, nullopt);
-
 		set<MacAddr> present_macs;
 		for(const auto &a: setup.adapters) { present_macs.insert(MacAddr(a.actor.get(SK::mac))); }
-
 		for(const auto &iface: ifaces) {
 			MacAddr mac(hw_capabilities::get_mac_address(iface.name, nullopt).to_string());
 			if(!present_macs.contains(mac)) {
@@ -370,12 +325,9 @@ static void watcher_loop(NetworkSetup &setup) {
 		}
 	}
 }
-
 // Background thread: detects plug/unplug every 3 s.
 static thread start_watcher(NetworkSetup &setup) { return thread(watcher_loop, ref(setup)); }
-
 // ---- Measurement ----
-
 // Caller must hold NetworkSetup .mtx
 static RssiMatrix collect_rssi(const NetworkSetup &setup) {
 	log(LogLevel::INFO, "[~] Scanning {} adapter(s) on ch {}...", setup.adapters.size(), setup.channel.ch_num);
@@ -383,9 +335,7 @@ static RssiMatrix collect_rssi(const NetworkSetup &setup) {
 		transmit_probe(a.sender, a.actor.get(SK::mac), setup.channel.band == WifiBand::BAND_2_4);
 		interruptible_sleep(chrono::milliseconds(30)); //to bypass transmit noise
 	}
-
 	interruptible_sleep(chrono::milliseconds(50)); // Allow time for frame reception
-
 	RssiMatrix m;
 	for(const auto &src: setup.adapters) {
 		for(const auto &rx: setup.adapters) {
@@ -396,7 +346,6 @@ static RssiMatrix collect_rssi(const NetworkSetup &setup) {
 	}
 	return m;
 }
-
 static double rssi_to_target(const double rssi) {
 	if(rssi <= RSSI_NO_DATA || rssi > 0.0) {
 		return 10.0; // Fallback distance value for visualization
@@ -404,7 +353,6 @@ static double rssi_to_target(const double rssi) {
 	const double dist = (abs(rssi) - 20.0) / 10.0;
 	return std::clamp(dist, 0.25, 25.0);
 }
-
 // One Guttman (SMACOF) iteration - monotonically minimises layout stress
 //FIXME source
 static void smacof_step(map<MacAddr, Node2D> &nodes, const vector<MacAddr> &macs, const RssiMatrix &m) {
@@ -437,7 +385,6 @@ static void smacof_step(map<MacAddr, Node2D> &nodes, const vector<MacAddr> &macs
 		nodes[macs[i]].y = next[i].second;
 	}
 }
-
 static void update_positions(
 	map<MacAddr, Node2D> &nodes, const vector<AdapterInfo> &adapters, const RssiMatrix &m) {
 	if(adapters.size() < 2) return;
@@ -445,9 +392,7 @@ static void update_positions(
 	for(size_t i = 0; i < adapters.size(); ++i) macs[i] = MacAddr(adapters[i].actor.get(SK::mac));
 	for(int i = 0; i < 5; ++i) smacof_step(nodes, macs, m);
 }
-
 // ---- Rendering ----
-
 static bool render(FILE *pipe, const map<MacAddr, Node2D> &nodes, const vector<AdapterInfo> &adapters,
 	const RssiMatrix &m, const string &status) {
 	fprintf(pipe, "set title 'Wi-Fi RSSI Wizard - %s'\n", status.c_str());
@@ -456,12 +401,10 @@ static bool render(FILE *pipe, const map<MacAddr, Node2D> &nodes, const vector<A
 		"'-' with labels center tc rgb '#0066cc' font ',8' title '', "
 		"'-' with points pt 7 ps 3 lc rgb '#cc0000' title 'Adapters', "
 		"'-' with labels offset 0,1.5 center font ',9 bold' title ''\n");
-
 	// each ordered pair (i,j) draws one directional arrow, offset perpendicularly
 	// because the perpendicular flips with direction, i->j and j->i land on opposite sides
 	constexpr double OFFSET = 0.05;
 	const size_t n = adapters.size();
-
 	// iterates only directed pairs, where that specific direction has a valid RSSI measurement
 	auto for_pairs = [&](auto fn) {
 		for(size_t i = 0; i < n; ++i) {
@@ -483,7 +426,6 @@ static bool render(FILE *pipe, const map<MacAddr, Node2D> &nodes, const vector<A
 			}
 		}
 	};
-
 	// arrows
 	for_pairs([&](const Node2D &ni,
 				  const Node2D &,
@@ -493,14 +435,12 @@ static bool render(FILE *pipe, const map<MacAddr, Node2D> &nodes, const vector<A
 				  const double py,
 				  double) { fprintf(pipe, "%f %f %f %f\n", ni.x + px, ni.y + py, dx, dy); });
 	fprintf(pipe, "e\n");
-
 	// arrow labels
 	for_pairs(
 		[&](const Node2D &ni, const Node2D &nj, double, double, const double px, const double py, const double rssi) {
 			fprintf(pipe, "%f %f \"%.0f dBm\"\n", (ni.x + nj.x) / 2.0 + px, (ni.y + nj.y) / 2.0 + py, rssi);
 		});
 	fprintf(pipe, "e\n");
-
 	// nodes
 	for(const auto &a: adapters) {
 		if(auto it = nodes.find(MacAddr(a.actor.get(SK::mac))); it != nodes.end()) {
@@ -508,7 +448,6 @@ static bool render(FILE *pipe, const map<MacAddr, Node2D> &nodes, const vector<A
 		}
 	}
 	fprintf(pipe, "e\n");
-
 	// nodes labels
 	for(const auto &a: adapters) {
 		const MacAddr mac(a.actor.get(SK::mac));
@@ -518,17 +457,13 @@ static bool render(FILE *pipe, const map<MacAddr, Node2D> &nodes, const vector<A
 		}
 	}
 	fprintf(pipe, "e\n");
-
 	return fflush(pipe) == 0;
 }
-
 // ---- Text fallback rendering ----
-
 static void render_text(
 	const vector<AdapterInfo> &adapters, const RssiMatrix &m, const ExprPtr &cond, const string &status) {
 	printf("\033[2J\033[H");
 	fflush(stdout);
-
 	printf("Wi-Fi RSSI Wizard - %s\n", status.c_str());
 	printf("---------------------------\n");
 	for(const auto &src: adapters) {
@@ -552,7 +487,6 @@ static void render_text(
 	}
 	fflush(stdout);
 }
-
 // ---- Gnuplot init ----
 // no -persist: window closes when pipe closes
 static FILE *init_gnuplot() {
@@ -565,62 +499,48 @@ static FILE *init_gnuplot() {
 	fprintf(p, "set yrange [-10:10]\n");
 	fprintf(p, "set grid\n");
 	fprintf(p, "set style arrow 1 head filled size graph 0.02,15 lc rgb '#888888' lw 1.5\n");
-
 	// Key bindings: route Ctrl+C and P back to our process via signals
 	const int pid = getpid();
 	fprintf(p, "bind \"ctrl-c\" \"system('kill -INT %d'); exit\"\n", pid);
 	fprintf(p, "bind \"p\" \"system('kill -USR1 %d')\"\n", pid);
-
 	fflush(p);
 	return p;
 }
-
 constexpr int REQUIRED_SUCCESS_STEPS = 5;
-
 bool run_rssi_wizard(const string &condition_str, const Channel &ch) {
 	signal(SIGINT, signal_handler);
 	signal(SIGTERM, signal_handler);
 	signal(SIGPIPE, SIG_IGN);
 	signal(SIGUSR1, pause_handler);
-
 	cleanup_all_namespaces();
 	interruptible_sleep(chrono::milliseconds(500));
-
 	const ExprPtr cond = parse_condition(condition_str);
-
 	const auto setup = initialize_network(ch);
 	if(setup->adapters.empty()) {
 		log(LogLevel::ERROR, "[!] No Wi-Fi adapters found");
 		return false;
 	}
-
 	g_gnuplot_pipe = init_gnuplot();
 	if(!g_gnuplot_pipe) log(LogLevel::WARNING, "[!] gnuplot not available - using text output");
-
 	auto watcher = start_watcher(*setup);
-
 	int success_counter = 0;
 	bool condition_fulfilled = false;
-
 	while(g_running) {
 		{
 			lock_guard lock(setup->mtx);
 			if(!setup->adapters.empty()) {
 				auto m = collect_rssi(*setup);
 				update_positions(setup->nodes, setup->adapters, m);
-
 				if(cond ? cond->eval(m) : false) {
 					++success_counter;
 				} else {
 					success_counter = 0;
 				}
-
 				if(success_counter >= REQUIRED_SUCCESS_STEPS) {
 					condition_fulfilled = true;
 					g_running = false;
 					break;
 				}
-
 				if(!g_paused) {
 					const string status =
 						"running (" + to_string(success_counter) + "/" + to_string(REQUIRED_SUCCESS_STEPS) + " ok)";
@@ -636,7 +556,6 @@ bool run_rssi_wizard(const string &condition_str, const Channel &ch) {
 		}
 		if(g_running) { interruptible_sleep(chrono::milliseconds(1000)); }
 	}
-
 	watcher.join();
 	if(g_gnuplot_pipe) {
 		pclose(g_gnuplot_pipe);
@@ -644,7 +563,6 @@ bool run_rssi_wizard(const string &condition_str, const Channel &ch) {
 	}
 	return condition_fulfilled;
 }
-
 #ifdef MAIN_TARGET_BUILD
 int main() {
 	const string condition = "(00:c0:ca:b5:e1:58 <-> 90:de:80:6c:90:92) > -90 && "

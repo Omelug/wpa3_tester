@@ -1,5 +1,4 @@
 #include "system/hw_info.h"
-
 #include <fstream>
 #include "attacks/mc_mitm/MonitorSocket.h"
 #include "config/Actor_Config/ActorPtr.h"
@@ -7,19 +6,15 @@
 #include "logger/log.h"
 #include "system/hw_capabilities.h"
 #include "system/utils.h"
-
 namespace wpa3_tester {
 using namespace std;
 using namespace filesystem;
-
 // -----------------  HwInfo
-
 nlohmann::json HwInfo::to_json() const {
 	nlohmann::json j;
 	j.update(actor->hw_info_caps_to_flat_json());
 	return j;
 }
-
 void HwInfo::from_json(const nlohmann::json &j) const {
 	for(const auto sk: sk_keys()) {
 		if(!is_hw_info(sk)) continue;
@@ -29,11 +24,9 @@ void HwInfo::from_json(const nlohmann::json &j) const {
 	}
 	actor->caps_from_flat_json(j);
 }
-
 void Actor_config::load_hw_info(const optional<path> &cache) {
 	const string iface = get(SK::iface);
 	const string perm_mac = hw_capabilities::get_permanent_mac(iface, (*this)[SK::netns]);
-
 	// ----- try cache -----
 	if(cache.has_value() && exists(*cache)) {
 		try {
@@ -50,17 +43,14 @@ void Actor_config::load_hw_info(const optional<path> &cache) {
 			log(LogLevel::WARNING, "get_hw_info: cache read failed ({}): {}", cache->string(), e.what());
 		}
 	}
-
 	// ----- collect info -----
 	set(SK::permanent_mac, perm_mac);
 	const auto netns = (*this)[SK::netns];
 	set(SK::driver_name, hw_capabilities::get_driver_name(iface, netns));
 	set(SK::driver_hash, hw_capabilities::get_driver_hash(get(SK::driver_name)));
 	set(SK::module_hash, hw_capabilities::get_module_hash(get(SK::driver_name)));
-
 	ActorPtr self(shared_from_this());
 	hw_capabilities::get_nl80211_caps(self);
-
 	// ----- write cache -----
 	if(cache.has_value()) {
 		try {

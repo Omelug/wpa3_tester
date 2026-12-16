@@ -96,12 +96,5 @@ void generate_report(RunSuiteStatus &rss) {
 		report << "| " << report::link(e.test_name, path(e.test_name) / REPORT_NAME) << " | " << e.ap_driver << " | "
 			   << e.client_driver << " | " << e.downgrade_seen << " |\n";
 	}
-	report << "\n## Summary\n\n";
-	const size_t vuln_count = ranges::count_if(entries, [](const auto &e) { return e.downgrade_seen; });
-	report << "- Total Tests: " << entries.size() << "\n";
-	report << "- Vulnerable: " << vuln_count << "\n";
-	report << "- Not vulnerable: " << (entries.size() - vuln_count) << "\n";
-	report << "- Vulnerability Rate: " << fixed << setprecision(1)
-		   << (100.0 * static_cast<double>(vuln_count) / static_cast<double>(entries.size())) << "%\n";
 }
 }

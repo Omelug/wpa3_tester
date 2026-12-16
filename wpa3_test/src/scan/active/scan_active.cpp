@@ -19,6 +19,7 @@ void set_role_flags(Actor_Config_external &cfg, const bool is_ap) {
 }
 void fill_caps_from_ies(const uint8_t *ies, const size_t ies_len, const int8_t signal, const uint16_t freq,
                         Actor_Config_external &cfg) {
+	//TODO canr be simplified withi wifi_utils ?
 	if(signal != 0) cfg.set(SK::signal, to_string(signal));
 	if(freq != 0) {
 		try { cfg.set(SK::channel, to_string(dot11::freq_to_channel(freq))); } catch(...) {}

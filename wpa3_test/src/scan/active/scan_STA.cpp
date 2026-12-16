@@ -16,12 +16,10 @@ using namespace std;
 using namespace chrono;
 namespace wpa3_tester::scan{
 // --------SCAN stations for AP --------------
-namespace{
 bool add_station(ScanAP &scan_ap, const MacAddr &mac, const char *via){
 	if(!scan_ap.stations.emplace(mac).second) return false;
 	log(LogLevel::DEBUG, "Station found via {}: {}", via, mac);
 	return true;
-}
 }
 bool parse_control_frame(const dot11::CtrlHdr *ctrl, ScanAP &scan_ap){
 	// bug fix: original checked ManagementSubtypes::AUTH (==11) on a ctrl frame; correct enum is CTRL_RTS (==11)
@@ -58,8 +56,8 @@ bool station_frame_parse(const frame_raw_t &frame, ScanAP &scan_ap){
 	if(hdr->type() == dot11::TYPE_DATA) return parse_data_frame(hdr, scan_ap);
 	return false;
 }
-void station_scan(ScanAP &scan_ap, const string &interface, const int timeout_sec, const filesystem::path &stations_pcap
-){
+void station_scan(ScanAP &scan_ap, const string &interface, const int timeout_sec,
+	const filesystem::path &stations_pcap){
 	const string filter = "wlan addr1 " + scan_ap.bssid.to_string() + " or wlan addr2 " + scan_ap.bssid.to_string();
 	pcap_t *dead = pcap_open_dead(DLT_IEEE802_11_RADIO, 2000);
 	if(!dead) throw run_err("pcap_open_dead failed");

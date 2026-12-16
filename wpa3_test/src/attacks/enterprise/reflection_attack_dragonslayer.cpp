@@ -8,8 +8,8 @@
 
 using namespace std;
 using namespace filesystem;
-
 namespace wpa3_tester::reflection_dragonslayer {
+
 void setup_attack(RunStatus &rs) {
 	const auto target_type = rs.config().at("attack_config").at("target_type").get<string>();
 	assert(target_type == "ap" || target_type == "sta");
@@ -31,7 +31,6 @@ void start_dragonslayer(RunStatus &rs, const string &actor_name, const string &i
 	observer::add_nets_header(rs, command, actor_name);
 	const string dragonslayer_folder = get_global_config().at("paths").at("dragonslayer").at("dragonslayer_folder");
 	// TODO compile dragonslayer, if not compiled
-
 	if(target_type == "ap") {
 		command.insert(command.end(),
 			{ dragonslayer_folder + "/wpa_supplicant/wpa_supplicant",
@@ -44,7 +43,7 @@ void start_dragonslayer(RunStatus &rs, const string &actor_name, const string &i
 				"-a",
 				"0" });
 	}
-	if(target_type == "sta") { throw not_implemented_err("adwada"); }
+	if(target_type == "sta") { throw not_implemented_err("sta attack not implemented"); }
 	rs.process_manager.run(actor_name, command, path(dragonslayer_folder) / "dragonslayer");
 }
 
@@ -53,11 +52,11 @@ void run_attack(RunStatus &rs) {
 	const auto attacker = rs.get_actor("attacker");
 	const auto target_type = att_cfg.at("target_type").get<string>();
 	start_dragonslayer(rs, attacker.get(SK::actor_name), attacker.get(SK::iface), target_type);
-
 	ofstream attack_result(rs.run_folder() / "result.txt");
 	attack_result << to_string(
 		rs.process_manager.wait_for("attacker", "server is vulnerable to reflection", chrono::seconds(40), false)); //FIXME hardcoded timeout
 	attack_result.close();
 	set_public_perms(rs.run_folder() / "result.txt");
 }
+
 }

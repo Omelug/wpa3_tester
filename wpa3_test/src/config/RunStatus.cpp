@@ -44,9 +44,8 @@ RunStatus::RunStatus(const path &config_path, string testName, const string &sub
 }
 void RunStatus::clean() {
 	process_manager.stop_all();
-	// Disable every AP radio while the shared whitebox SSH session is still
-	// open.  This covers Ctrl+C / exception paths where the normal
-	// run_test() teardown does not execute.
+	// disable every AP radio while the shared whitebox SSH session is still open
+	// covers Ctrl+C / exception paths where the normal run_test() teardown does not execute
 	disable_external_aps();
 	actors.clear();
 	observers.clear();

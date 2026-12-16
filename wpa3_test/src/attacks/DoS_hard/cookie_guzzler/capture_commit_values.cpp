@@ -14,12 +14,9 @@
 #include "pcap/pcap.h"
 #include "system/hw_capabilities.h"
 #include "system/utils.h"
-
 using namespace std;
 using namespace chrono;
-
 namespace wpa3_tester::cookie_guzzler {
-
 optional<sae_helper::SAEPair> capture_sae_commit(
 	const MacAddr &ap_mac, const int timeout_sec, pcap_t *handle, const string &iface) {
 	char errbuf[PCAP_ERRBUF_SIZE];

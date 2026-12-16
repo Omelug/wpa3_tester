@@ -9,7 +9,6 @@
 #include <openssl/evp.h>
 #include <openssl/hmac.h>
 #include "attacks/components/sniffer_helper.h"
-#include "attacks/enterprise/eap_defs.h"
 #include "attacks/enterprise/eap_helper.h"
 #include "attacks/mc_mitm/MonitorSocket.h"
 #include "config/RunStatus.h"

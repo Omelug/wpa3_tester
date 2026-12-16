@@ -16,7 +16,6 @@ using namespace std;
 using namespace filesystem;
 using nlohmann::json;
 namespace wpa3_tester {
-namespace {
 vector<string> find_switchable_hubs() {
 	const string out = hw_capabilities::run_cmd_output({ "uhubctl" }, nullopt);
 	const string prefix = "Current status for hub ";
@@ -31,7 +30,6 @@ vector<string> find_switchable_hubs() {
 			locs.push_back(loc);
 	}
 	return locs;
-}
 }
 vector<UsbResetInfo> collect_all_usb_devices() {
 	vector<UsbResetInfo> result;

@@ -1,10 +1,8 @@
 #pragma once
 #include <chrono>
-#include <cstdint>
 #include <vector>
 #include "attacks/mc_mitm/mc_mitm.h"
 #include "config/RunStatus.h"
-#include "net_parser/mac_addr.h"
 namespace wpa3_tester::amsdu {
 class AmsduAttack : public McMitm {
 public:
@@ -18,14 +16,14 @@ public:
     // e.g. "::ffff:192.168.1.100" for attacker's IPv4 mapped to IPv6
     std::string attacker_dns_v6 = "::1";
     // CVE-2020-24588: if set, auto-send trigger packet after GotMitm + auto-compute watch_inner_size
-    std::string victim_ip    = "";
+    std::string victim_ip;
     int         trigger_count = 3;
     // Delay (ms) between GotMitm and the injection/trigger. Gives capture
     // observers (tshark) time to start so the flipped frame and the client's
     // reaction can be captured. 0 = fire immediately.
     int hook_delay_ms = 0;
     using McMitm::McMitm;
-    void run(RunStatus &rs, int timeout_sec);
+    void run(RunStatus &rs, int timeout_sec) override;
     void handle_rx_real_chan(const frame_raw_t &raw) override;
     void handle_rx_rogue_chan(const frame_raw_t &raw) override;
     // called by hooks after GotMitm

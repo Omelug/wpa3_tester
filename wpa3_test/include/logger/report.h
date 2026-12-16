@@ -1,24 +1,17 @@
 #pragma once
 #include <iosfwd>
-
 #include <optional>
 #include "config/RunStatus.h"
 #include "overview/described.h"
-
 // functions here don't check if stream is open, have to be checked before
 namespace wpa3_tester::report {
-
 struct Link {
 	std::string text;
 	std::filesystem::path link_path;
 };
-
-// open report.md for write
 std::ofstream open_report(const std::filesystem::path &report_path);
-
-// close report, fix permissions, log "Report written"
+// close report, fix permissions, log
 void finalize_report(std::ofstream &report, const std::filesystem::path &run_dir);
-
 // RAII report guard: opens report.md, exposes operator<<, finalizes on destruction
 struct ReportGuard {
 	explicit ReportGuard(const std::filesystem::path &run_dir):
@@ -29,7 +22,6 @@ struct ReportGuard {
 	}
 	ReportGuard(const ReportGuard &) = delete;
 	ReportGuard &operator=(const ReportGuard &) = delete;
-
 	explicit operator bool() const { return stream_.is_open(); }
 	ReportGuard &operator<<(const std::filesystem::path &p) {
 		const auto rel = p.is_absolute() ? p.lexically_relative(run_dir_) : p;
@@ -46,7 +38,6 @@ struct ReportGuard {
 		}
 		return *this;
 	}
-
 	ReportGuard &operator<<(const bool val) {
 		stream_ << (val ? "yes" : "no");
 		return *this;
@@ -68,7 +59,6 @@ struct ReportGuard {
 		stream_ << (val ? (*val ? "yes" : "no") : "-");
 		return *this;
 	}
-
 	ReportGuard &operator<<(const std::string &val) {
 		if(val.empty())
 			stream_ << '?';
@@ -123,7 +113,6 @@ struct ReportGuard {
 		}
 		return *this;
 	}
-
 	template<typename T>
 		requires(!std::same_as<std::remove_cvref_t<T>, bool> &&
 			!std::same_as<std::remove_cvref_t<T>, std::optional<bool>> &&
@@ -141,12 +130,9 @@ private:
 	std::ofstream stream_;
 	std::filesystem::path run_dir_;
 };
-
-/// ---- heleper functions (not any new unique visual logic)
+// ---- helper functions (not any new unique visual logic)
 void attack_config_table(ReportGuard &report, const RunStatus &rs);
 void attack_mapping_table(ReportGuard &report, const RunStatus &rs);
-
 std::string device(const std::string &mac);
 Link link(std::string text, std::filesystem::path link_path);
-
 }

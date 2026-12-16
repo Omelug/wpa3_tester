@@ -1,7 +1,7 @@
 #pragma once
 #include <format>
 #include <vector>
-#include "../net_parser/dot11/dot11_defs.h"
+#include "net_parser/dot11/dot11_defs.h"
 #include "config/RunStatus.h"
 #include "net_parser/mac_addr.h"
 #include "net_parser/sae_defs.h"

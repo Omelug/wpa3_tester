@@ -1,6 +1,5 @@
 #pragma once
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string_view>
@@ -71,7 +70,7 @@ struct FrameControl {
 };
 static_assert(sizeof(FrameControl) == 2);
 // Generic 3-address frame header
-// Used for management frames and 3-address data/control frames that share
+// used for management frames and 3-address data/control frames that share
 // the same 24-byte layout: FC(2)+Dur(2)+A1(6)+A2(6)+A3(6)+SeqCtl(2).
 // IEEE 802.11-2024, Section 9.3.3.3, Figure 9-128 (management frame)
 //                   Section 9.3.2,   Figure 9-25  (data frame, 3-addr form)
@@ -220,7 +219,7 @@ inline constexpr std::array<std::string_view, 16> data_subtype_names = {
 	"QoS-Data",     "QoS-Data+CF-Ack",       "QoS-Data+CF-Poll",     "QoS-Data+CF-Ack+CF-Poll",
 	"QoS-Null",     "Reserved(13)",          "QoS-CF-Poll",          "QoS-CF-Ack+CF-Poll",
 };
-// to_string helpers
+//--------- to_string helpers
 inline std::string_view to_string(const uint8_t type, const uint8_t subtype) {
 	if(subtype >= 16) return "<invalid subtype>";
 	if(type == TYPE_MGMT) return mgmt_subtype_names[subtype];

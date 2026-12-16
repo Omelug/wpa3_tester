@@ -177,8 +177,8 @@ void start_ap(RunStatus &rs, const string &ap_iface, const ActorPtr &base_actor,
 	// build head: 802.11 frame from start up to (not incl.) TIM IE
 	frame_raw_t head_bytes(beacon_raw.begin() + rt_len, beacon_raw.begin() + static_cast<ptrdiff_t>(ie_start));
 	if(mac.has_value()) {
-		ranges::copy(mac->bytes, head_bytes.begin() + static_cast<ptrdiff_t>(offsetof(dot11::MgmtHdr, addr2)));
-		ranges::copy(mac->bytes, head_bytes.begin() + static_cast<ptrdiff_t>(offsetof(dot11::MgmtHdr, addr3)));
+		ranges::copy(mac->bytes, head_bytes.begin() + offsetof(dot11::MgmtHdr, addr2));
+		ranges::copy(mac->bytes, head_bytes.begin() + offsetof(dot11::MgmtHdr, addr3));
 	}
 	frame_raw_t tail_bytes;
 	bool past_tim = false;

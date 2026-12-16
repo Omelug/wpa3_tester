@@ -16,13 +16,11 @@
 #include "system/hw_capabilities.h"
 using namespace std;
 using namespace chrono;
-
 namespace wpa3_tester::pmk_gobbler {
 namespace {
 constexpr int PCAP_SNAPSHOT_LEN = 2000;
 constexpr int PCAP_READ_TIMEOUT_MS = 100;
 constexpr int PCAP_PROMISC = 1;
-
 class PcapCapture {
 	using PcapPtr = std::unique_ptr<pcap_t, void (*)(pcap_t *)>;
 	PcapPtr handle_{ nullptr, [](pcap_t *h) { if(h) pcap_close(h); } };
@@ -116,7 +114,7 @@ pair<ACMCookie, int> trigger_acm(const string &iface, const string &sniff_iface,
 void burst_with_cookies(const string &iface, const string &sta_mac, const MacAddr &ap_mac, CookieStore &store,
 	const int attack_time_sec, const sae_helper::SAEPair &sae_params, const size_t burst_size,
 	const size_t frames_per_second_limit, const int /*cookie_wait_ms*/) {
-	auto sock = bl0ck_attack::get_unblocking_socket(iface);
+	const auto sock = bl0ck_attack::get_unblocking_socket(iface);
 	const int fd = sock.fd;
 	const sockaddr_ll &addr = sock.addr;
 	log(LogLevel::INFO, "Burst phase started, duration: {}s", attack_time_sec);

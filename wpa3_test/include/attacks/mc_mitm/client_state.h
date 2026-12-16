@@ -69,14 +69,16 @@ public:
 	}
 	[[nodiscard]] bool is_state(const State s) const { return this->state == s; }
 	static std::string state2str(const State state) {
-		static const std::string names[] = { "Unknown",
+		static const std::string names[] = {
+			"Unknown",
 			"Target",
 			"Target_disconnected",
 			"Sent_to_rogue",
 			"Finding",
 			"Authenticated",
 			"Associated",
-			"GotMitm" };
+			"GotMitm"
+		};
 		const int idx = static_cast<int>(state) + 1; // Unknown=-1 maps to index 0
 		if(idx < 0 || idx >= static_cast<int>(std::size(names))) return "Invalid";
 		return names[idx];

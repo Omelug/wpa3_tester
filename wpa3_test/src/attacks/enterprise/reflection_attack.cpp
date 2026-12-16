@@ -1,5 +1,4 @@
 #include <nlohmann/json.hpp>
-#include "attacks/enterprise/eap_defs.h"
 #include "attacks/enterprise/eap_helper.h"
 #include "attacks/mc_mitm/MonitorSocket.h"
 #include "config/RunStatus.h"
@@ -22,7 +21,7 @@ bool run_reflection_exchange(EAP_Att &eap_att) {
 	if(send_eap_normal_EAP(eap_att)) return false;
 	if(send_eap_normal_EAP_pwd_ID(eap_att)) return false;
 	// COMMIT
-	{
+	{ // FIXME why block here?
 		optional<EapPwdFrame> frame;
 		if(!wait_eapol(eap_att, get_frame(frame, PWD_OPCODE_COMMIT))) {
 			log(LogLevel::WARNING, "EAP commit ended without success");
@@ -43,6 +42,7 @@ bool run_reflection_exchange(EAP_Att &eap_att) {
 	}
 	return eap_pwd_wait_for_success(eap_att);
 }
+
 void setup_attack(RunStatus &rs) {
 	copy_f(rs.config_path().parent_path() / "config" / "hostapd.eap_user", rs.run_folder() / "hostapd.eap_user");
 	program::start(rs, "ap");

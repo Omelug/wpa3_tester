@@ -604,7 +604,7 @@ void OpenWrtConn::logger(RunStatus &rs, const string &actor_name) {
 		exec("rm " + remote_log + " 2>/dev/null");
 	});
 }
-void OpenWrtConn::get_hw_capabilities(const ActorPtr &actor) {
+void OpenWrtConn::get_hw_capabilities(const ActorPtr &actor) { //TODOd should not be in OPenWRtConn, should be in iw helper
 	const string phy = "phy" + actor.get(SK::radio).substr(5);
 	int ret = 0;
 	const string output = exec("iw phy " + phy + " info", false, &ret);

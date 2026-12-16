@@ -9,7 +9,7 @@
 #include <cstring>
 namespace wpa3_tester::ssid_confusion {
 using namespace std;
-bool strip_pmkid_kde(frame_raw_t &raw) {
+bool strip_pmkid_kde(frame_raw_t &raw) { //TODO move to helpers in KDE in net_parser
 	using namespace eap;
 	using namespace kde;
 	const auto snap_hdr = llc_snap::to_bytes(llc_snap::HDR_EAPOL);

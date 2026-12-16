@@ -9,7 +9,7 @@ actors:
   attacker:
     source: internal
     selection:
-      condition: [ monitor, injection_selftest ]
+      condition: [ monitor ]
     setup:
       program: wpa_supplicant
 

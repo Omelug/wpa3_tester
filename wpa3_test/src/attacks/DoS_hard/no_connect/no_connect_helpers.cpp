@@ -15,10 +15,8 @@
 #include "observer/graph/graph_elements.h"
 #include "observer/resource_checker.h"
 #include "visual/result_helper.h"
-
 using namespace std;
 using namespace chrono;
-
 namespace wpa3_tester::no_connect {
 void setup_or_prompt_client(RunStatus &rs, const ActorPtr &client, const ActorPtr &ap) {
 	if(client->is(SK::source, "external")) {

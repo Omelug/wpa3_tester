@@ -17,7 +17,6 @@ enum CapInfo : uint16_t {
 	CAP_SHORT_SLOT_TIME = uint16_t{1} << 10, // B10 - Short Slot Time (802.11g)
 	CAP_APSD            = uint16_t{1} << 11, // B11 - Automatic Power Save Delivery
 };
-
 // QoS Info field, non-AP STA format - IEEE 802.11-2024, Section 9.4.1.17, Figure 9-156
 // NOTE: incomplete, only values used in this project
 enum QosInfo : uint8_t {
@@ -33,7 +32,6 @@ constexpr size_t ASSOC_REQ_FIXED   = sizeof(CapInfo) + sizeof(ListenInterval);
 constexpr size_t ASSOC_RESP_FIXED  = sizeof(CapInfo) + sizeof(Status) + sizeof(AID);
 constexpr size_t REASSOC_REQ_FIXED = sizeof(CapInfo) + sizeof(ListenInterval) + MacAddr::len;
 constexpr size_t BEACON_FIXED      = sizeof(Timestamp) + sizeof(BeaconInterval) + sizeof(CapInfo);
-
 // Beacon/Probe Response fixed fields - IEEE 802.11-2024, Section 9.3.3.3
 // NOTE: incomplete, only values used in this project
 struct BeaconFixed {

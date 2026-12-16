@@ -26,7 +26,6 @@
 #include "net_parser/tcp_defs.h"
 namespace wpa3_tester::amsdu {
 using namespace std;
-namespace {
 constexpr string_view DEFAULT_AP_IP = "172.16.100.1";
 constexpr uint16_t TRIGGER_IP_ID = 34; // A-MSDU subframe-1 length field = IP.id
 constexpr uint16_t TRIGGER_SRC_PORT = 12345;
@@ -41,7 +40,6 @@ public:
         attack_->schedule_hooks();
     }
 };
-}
 void AmsduAttack::run(RunStatus &rs, const int timeout_sec) {
 	if(!victim_ip.empty() && watch_inner_size == 0) { watch_inner_size = compute_watch_inner_size(); }
 	set_hooks(make_unique<AmsduHooks>(this));

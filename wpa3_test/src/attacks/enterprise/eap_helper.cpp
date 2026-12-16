@@ -6,16 +6,13 @@
 #include "net_parser/llc_snap_defs.h"
 #include "net_parser/radiotap_defs.h"
 #include "attacks/components/sniffer_helper.h"
-#include "attacks/enterprise/eap_defs.h"
 #include "attacks/mc_mitm/MonitorSocket.h"
 #include "attacks/sae_helper.h"
 #include "logger/log.h"
-
 namespace wpa3_tester::eap_helper {
 using namespace std;
 using namespace chrono;
 using namespace wpa3_tester::eap;
-
 string extract_identity(span<const uint8_t> payload) {
 	// RFC 3748 Sec.5.1: Type-Data starts at EAP_HDR_SIZE+1 (after code+id+len+type)
 	constexpr size_t TYPE_DATA_OFF = EAP_HDR_SIZE + 1;
@@ -201,6 +198,7 @@ bool eap_pwd_wait_for_success(EAP_Att &eap_att) {
 	log(LogLevel::WARNING, "EAP ended without EAP-Success");
 	return false;
 }
+
 bool do_auth(EAP_Att &eap_att) {
 	const auto auth_frame = dot11::make_auth(
 		eap_att.ap_mac, eap_att.att_mac, eap_att.ap_mac,
@@ -296,7 +294,7 @@ vector<uint8_t> extract_eapol(const frame_raw_t &p, const MacAddr &our_mac) {
 	const auto *llc = reinterpret_cast<const llc_snap::Header *>(p.data() + llc_off);
 	if(llc->llc.dsap != llc_snap::LLC_DSAP_SNAP || llc->llc.ssap != llc_snap::LLC_SSAP_SNAP ||
 	   llc->llc.control != llc_snap::LLC_CTRL_UI) return {};
-	if(byte_order::from_be<uint16_t>(llc->snap.ethertype) != llc_snap::ETHERTYPE_EAPOL) return {};
+	if(byte_order::from_be<uint16_t>(llc->snap.ethertype) != ETHERTYPE_EAPOL) return {};
 	// EAPOL: version(1) + type(1) + length(2) + body; use length field to trim
 	const size_t eapol_off = llc_off + sizeof(llc_snap::Header);
 	if(p.size() < eapol_off + EAPOL_HDR_SIZE) return {};

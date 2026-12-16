@@ -1,8 +1,7 @@
 #pragma once
-#include <cstddef>
 #include <cstdint>
-#include "net_parser/mac_addr.h"
 #include "net_parser/dot11/common.h"
+#include "net_parser/mac_addr.h"
 // Control frame structures for IEEE 802.11-2024.
 namespace wpa3_tester::dot11 {
 // 2-address control frame header: FC + Duration + RA + TA.

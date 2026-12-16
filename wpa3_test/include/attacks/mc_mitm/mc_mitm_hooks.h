@@ -1,5 +1,4 @@
 #pragma once
-#include "net_parser/dot11/dot11_defs.h"
 namespace wpa3_tester {
 class McMitm;
 class McMitmHooks {

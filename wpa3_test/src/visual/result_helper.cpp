@@ -110,7 +110,7 @@ described_str get_client_mfp(const RunStatus &rs, const TimeWindow window){
 		client_mfp += {observer::tshark::client_mfp_from_pcap(attacker_pcap, rs.get_actor("client").get(SK::mac)), "probe_req_pcap"};
 	}
 	return client_mfp;
-};
+}
 described_str get_client_WPA_support(const RunStatus &rs, const TimeWindow window){
 	assert(rs.actor("ap") || rs.actor("client"));
 	described_str client_WPA_support{};
@@ -131,7 +131,7 @@ described_str get_client_WPA_support(const RunStatus &rs, const TimeWindow windo
 		}
 	}
 	return client_WPA_support;
-};
+}
 described_str get_ap_WPA_support(const RunStatus &rs){
 	assert(rs.actor("ap"));
 	described_str ap_WPA_support{};
@@ -145,7 +145,7 @@ described_str get_ap_WPA_support(const RunStatus &rs){
 		ap_WPA_support += { openwrt::uci_get_option(uci_conf, "wifi-iface", "device", rs.get_actor("ap").get(SK::radio), "encryption"), "uci_conf"};
 	}
 	return ap_WPA_support;
-};
+}
 described_str get_conn_WPA_version(const RunStatus &rs, const TimeWindow window){
 	assert(rs.actor("ap"));
 	described_str conn_WPA_version{};
@@ -242,6 +242,6 @@ void img_cell(overview::HtmlGuard &hg, const path &png, const path &page_dir) {
 	if(!png.empty() && exists(png))
 		hg << R"(<img src=")" << relative(png, page_dir).string() << R"(" style="max-height:160px;">)";
 	else
-		hg << "-";
+		hg << "<png image"<< png << "not exists>";
 }
 }

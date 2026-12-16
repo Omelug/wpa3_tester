@@ -1,10 +1,9 @@
 #pragma once
-#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <vector>
-#include "../../net_parser/dot11/dot11_defs.h"
 #include "config/RunStatus.h"
+#include "net_parser/dot11/dot11_defs.h"
 #include "net_parser/eap_defs.h"
 #include "net_parser/mac_addr.h"
 #include "system/wifi_channel.h"

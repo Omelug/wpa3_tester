@@ -12,10 +12,8 @@
 #include "net_parser/radiotap_defs.h"
 #include "scan/active/scan_active.h"
 #include "system/hw_capabilities.h"
-
 namespace wpa3_tester{
 using namespace std;
-
 //TODO integration tests?
 void RunStatus::solve_new_pdu(const frame_raw_t &frame, ActorMACMap &seen, AssocMap &assoc){
 	const uint16_t rt_len = radiotap::get_rt_len(frame);
@@ -52,12 +50,12 @@ void RunStatus::solve_new_pdu(const frame_raw_t &frame, ActorMACMap &seen, Assoc
 		if(!actor[BK::STA].has_value()) actor->set(BK::STA, !is_ap);
 		if(freq != 0){
 			switch(dot11::freq_to_band(freq).value_or(WifiBand::BAND_2_4_or_5)) {
-			case WifiBand::BAND_2_4: actor->set(BK::GHz2_4, true); break;
+			case WifiBand::BAND_2_4 : actor->set(BK::GHz2_4, true); break;
 			case WifiBand::BAND_5:   actor->set(BK::GHz5,   true); break;
 			case WifiBand::BAND_6:   actor->set(BK::GHz6,   true); break;
 			default: break;
 			}
-			try { actor->set(SK::channel, to_string(dot11::freq_to_channel(freq))); } catch(...) {}
+			try { actor->set(SK::channel, to_string(dot11::freq_to_channel(freq))); } catch(...) {} //TODO log? Can it be oin valid frame?
 		}
 		if(signal != 0) actor->set(SK::signal, to_string(signal));
 	};
@@ -66,8 +64,8 @@ void RunStatus::solve_new_pdu(const frame_raw_t &frame, ActorMACMap &seen, Assoc
 		return ie.empty() ? "" : string(reinterpret_cast<const char *>(ie.data()), ie.size());
 	};
 	if(hdr->type() == dot11::TYPE_MGMT){
-		if(hdr->subtype() == dot11::MGMT_BEACON || hdr->subtype() == dot11::MGMT_PROBE_RESP){
-			const size_t fixed = dot11::BEACON_FIXED;
+		if(hdr->subtype() == dot11::MGMT_BEACON || hdr->subtype() == dot11::MGMT_PROBE_RESP) {
+			constexpr size_t fixed = dot11::BEACON_FIXED;
 			const string ssid = body_len > fixed ? get_ssid(body + fixed, body_len - fixed) : "";
 			add_entity(addr2, true, ssid);
 		} else if(hdr->subtype() == dot11::MGMT_PROBE_REQ){
@@ -120,8 +118,7 @@ static pcap_t *open_scan_pcap(const string &iface, const ActorPtr &scanner){
 	return handle;
 }
 vector<EntityInfo> RunStatus::list_external_entities(const string &iface, const size_t timeout_sec,
-													const vector<uint8_t> &channels
-){
+													const vector<uint8_t> &channels){ //FIXME Cnannel struct with band
 	if(channels.empty()) throw setup_err("No channels specified for scanning");
 	const ActorPtr scanner(make_shared<Actor_Config_internal>());
 	scanner->set(SK::iface, iface);
@@ -217,7 +214,7 @@ bool RunStatus::process_single_pdu(
 		solve_new_pdu(frame, seen, assoc);
 	} catch(const exception &e) {
 		log(LogLevel::ERROR, "solve_new_pdu failed: {}", e.what());
-	} catch(...) {
+	} catch(...) { //TODO print log
 		log(LogLevel::ERROR, "solve_new_pdu failed: unknown exception");
 	}
 	if (seen.size() > before_seen) {

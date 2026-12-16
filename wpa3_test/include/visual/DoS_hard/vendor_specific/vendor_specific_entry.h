@@ -4,9 +4,7 @@
 #include <string>
 #include <vector>
 #include "overview/described.h"
-namespace wpa3_tester::overview {
-struct HtmlGuard;
-}
+#include "overview/html_guard.h"
 namespace wpa3_tester::visual::vendor_specific {
 struct VendorSpecificEntry {
 	std::string test_name;

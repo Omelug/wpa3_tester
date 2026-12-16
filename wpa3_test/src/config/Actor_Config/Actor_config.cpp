@@ -204,20 +204,22 @@ string Actor_config::to_str(const ParamFilter *filter) const {
 		result += string(sk_name(k)) + "=" + *v;
 		first = false;
 	};
-	if(filter)
+	if(filter) {
 		for(const SK k: filter->first) visit_sk(k);
-	else
+	}else {
 		for(const SK k: sk_keys()) visit_sk(k);
+	}
 	vector<string> conds;
 	const auto visit_bk = [&](const BK k) {
 		const auto &v = (*this)[k];
 		if(!v.has_value()) return;
 		conds.push_back(*v ? string(bk_name(k)) : "!" + string(bk_name(k)));
 	};
-	if(filter)
+	if(filter) {
 		for(const BK k: filter->second) visit_bk(k);
-	else
+	}else {
 		for(const BK k: bk_keys()) visit_bk(k);
+	}
 	if(!conds.empty()) {
 		result += " [";
 		for(size_t i = 0; i < conds.size(); ++i) {
@@ -302,8 +304,7 @@ bool Actor_config::is_external_WB() const {
 		((*this)[SK::whitebox_host].has_value() || (*this)[SK::whitebox_ip].has_value());
 }
 bool Actor_config::monitor_needed() const {
-	return get_or(BK::monitor, false) || get_or(BK::active_monitor, false) || get_or(BK::control_monitor, false) ||
-		get_or(BK::injection_selftest, false);
+	return get_or(BK::monitor, false) || get_or(BK::active_monitor, false) || get_or(BK::control_monitor, false);
 }
 void Actor_config::disconnect() {
 	if(!conn) return;

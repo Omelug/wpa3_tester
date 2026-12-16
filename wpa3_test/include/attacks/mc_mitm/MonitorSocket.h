@@ -2,7 +2,6 @@
 #include <chrono>
 #include <functional>
 #include <libssh/libssh.h>
-#include <memory>
 #include <optional>
 #include <pcap/pcap.h>
 #include <string>

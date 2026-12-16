@@ -19,8 +19,8 @@
 #include <unistd.h>
 #include <unordered_set>
 #include <vector>
-using namespace std;
 namespace wpa3_tester::netlink_helper{
+using namespace std;
 struct IftypeResult{
 	nl80211_iftype iftype = NL80211_IFTYPE_UNSPECIFIED;
 	bool found = false;
@@ -100,7 +100,7 @@ Result wait_for_link_flags(const string_view iface_name, const optional<string> 
 			if(!if_indextoname(ifi->ifi_index, name)) continue;
 			if(string_view{name} != iface_name) continue;
 			const auto f = static_cast<unsigned int>(ifi->ifi_flags);
-			const bool is_up = (f & IFF_UP) /*&& (f & IFF_RUNNING)*/;
+			const bool is_up = f & IFF_UP;
 			const bool is_down = (f & IFF_UP) == 0;
 			if(want_up && is_up) return {};
 			if(!want_up && is_down) return {};
@@ -109,14 +109,14 @@ Result wait_for_link_flags(const string_view iface_name, const optional<string> 
 }
 Result wait_for_iface_appear(const string_view iface_name, const optional<string> &netns, const int timeout_ms){
 	NetNSContext ns_guard(netns);
-	// Fast path: interface already exists
+	//interface already exists
 	char name[IF_NAMESIZE]{};
 	iface_name.copy(name, IF_NAMESIZE - 1);
 	if(if_nametoindex(name) != 0) return {};
 	const timeval tv{.tv_sec = timeout_ms / 1000, .tv_usec = (timeout_ms % 1000) * 1000};
 	(void)setsockopt(NetlinkRegistry::get_fd(netns), SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
 	char buf[8192];
-	while(true){
+	while(true){ //TODO interruped at least?
 		ssize_t n = recv(NetlinkRegistry::get_fd(netns), buf, sizeof(buf), 0);
 		if(n < 0){
 			if(errno == EINTR) return make_error_code(errc::interrupted);

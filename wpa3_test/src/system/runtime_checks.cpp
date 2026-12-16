@@ -3,8 +3,8 @@
 #include "system/netlink_helper.h"
 #include "attacks/mc_mitm/MonitorSocket.h"
 #include "net_parser/dot11/data.h"
-using namespace std;
 namespace wpa3_tester {
+using namespace std;
 bool check_injection_runtime(const string &iface) {
 	hw_capabilities::set_iface_down(iface, nullopt);
 	hw_capabilities::set_wifi_type(iface, NL80211_IFTYPE_MONITOR, nullopt);

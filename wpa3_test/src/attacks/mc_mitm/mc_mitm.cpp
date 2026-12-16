@@ -16,7 +16,6 @@
 namespace wpa3_tester {
 using namespace std;
 using namespace chrono;
-namespace {
 void patch_tim_bitmap(frame_raw_t &frame) {
 	if(frame.size() < sizeof(dot11::MgmtHdr) + sizeof(dot11::BeaconFixed)) return;
 	for(size_t i = sizeof(dot11::MgmtHdr) + sizeof(dot11::BeaconFixed);
@@ -56,7 +55,6 @@ void patch_apsd(frame_raw_t &frame) {
 		}
 		i += dot11::IE_HDR_SIZE + len;
 	}
-}
 }
 McMitm::McMitm(ActorPtr rogue_sta, ActorPtr rogue_ap, const ActorPtr &sta, ActorPtr ap,
 	const optional<filesystem::path> &run_folder, const bool only_to_mitm):

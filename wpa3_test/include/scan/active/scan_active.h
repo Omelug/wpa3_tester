@@ -2,7 +2,6 @@
 #include <cstddef>
 #include <cstdint>
 #include "config/Actor_Config/Actor_Config_external.h"
-
 namespace wpa3_tester::scan {
 // RSN capabilities field (802.11 $9.4.2.24.4), decoded once and shared by ScanAP::to_str()
 struct RSNCapFlags {
@@ -11,7 +10,6 @@ struct RSNCapFlags {
 	bool ocvc;
 };
 RSNCapFlags parse_rsn_caps(uint16_t caps);
-
 // AP/STA/managed/monitor are mutually exclusive role flags set the same way for every scanned actor
 void set_role_flags(Actor_Config_external &cfg, bool is_ap);
 // fill capabilities from a raw IE section: signal/freq/channel/band, HT/VHT/HE, RSN (MFP/OCV/AKMs), beacon protection

@@ -6,7 +6,6 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-
 namespace wpa3_tester {
 // 48-bit MAC address - IEEE Std 802.11-2024, Section 9.2.4.3; RFC 7042, Section 2.1
 struct MacAddr {
@@ -62,7 +61,6 @@ struct std::formatter<wpa3_tester::MacAddr>: formatter<string> {
 		return formatter<string>::format(m.to_string(), ctx);
 	}
 };
-
 template<>
 struct std::hash<wpa3_tester::MacAddr> {
 	size_t operator()(const wpa3_tester::MacAddr &m) const noexcept {

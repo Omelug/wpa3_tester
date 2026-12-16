@@ -2,18 +2,15 @@
 #include <algorithm>
 #include <cerrno>
 #include <chrono>
-#include <cstring>
 #include <limits>
 #include <optional>
 #include <random>
 #include <string>
 #include <vector>
-#include "net_parser/dot11/dot11_defs.h"
 #include "attacks/DoS_hard/cookie_guzzler/cookie_guzzler.h"
 #include "attacks/DoS_hard/dos_helpers.h"
 #include "attacks/DoS_soft/bl0ck/bl0ck.h"
 #include "attacks/components/setup_connections.h"
-#include "attacks/mc_mitm/wifi_util.h"
 #include "config/RunStatus.h"
 #include "ex_program/hostapd/hostapd_helper.h"
 #include "interrupt.h"
@@ -21,6 +18,7 @@
 #include "logger/log_util.h"
 #include "net_parser/byte_order.h"
 #include "net_parser/channel_defs.h"
+#include "net_parser/dot11/dot11_defs.h"
 #include "net_parser/radiotap_defs.h"
 #include "net_parser/sae_defs.h"
 #include "observer/resource_checker.h"
@@ -30,8 +28,6 @@
 using namespace std;
 using namespace chrono;
 namespace wpa3_tester::vendor_specific {
-
-namespace {
 // ---------------------------------------------------------------------------
 // Paper Section 6 -- vendor specific DoS cases.
 //
@@ -97,7 +93,7 @@ struct Context {
 	sae_helper::SAEPair sae;
 };
 mt19937 &rng() {
-	static thread_local mt19937 gen(random_device{}());
+	thread_local mt19937 gen(random_device{}());
 	return gen;
 }
 uint8_t rand_u8() {
@@ -497,7 +493,6 @@ Channel ap_channel(const ActorPtr &ap) {
 	if(ch.ch_num != 0) return ch;
 	return make_channel(1);
 }
-} // namespace
 void setup_attack(RunStatus &rs) {
 	// Case VII targets a WPA2-only AP; WPA2 does not emit the
 	// EAPOL-4WAY-HS-COMPLETED marker, so do not wait for it.

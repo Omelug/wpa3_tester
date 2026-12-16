@@ -10,7 +10,6 @@
 #include <reproc++/reproc.hpp>
 #include <string>
 #include <vector>
-
 namespace wpa3_tester {
 class ProcessManager {
 	struct WaitListener {
@@ -18,7 +17,6 @@ class ProcessManager {
 		std::atomic<bool> matched{ false };
 		std::string matched_line;
 	};
-
 	struct ProcessLogs {
 		std::ofstream log;
 		std::string history;
@@ -26,7 +24,6 @@ class ProcessManager {
 		WaitListener wait;
 		std::map<std::string, std::string> buffers;
 	};
-
 	struct ManagedProcess {
 		std::shared_ptr<reproc::process> proc;
 		pid_t pgid{ -1 };
@@ -38,7 +35,6 @@ class ProcessManager {
 		std::function<void()> before_stop_callback;
 		std::function<void()> after_stop_callback;
 	};
-
 	std::map<std::string, std::shared_ptr<ManagedProcess>> processes;
 	std::ofstream combined_log;
 	// for processes and process_logs security
@@ -60,24 +56,18 @@ private:
 public:
 	ProcessManager() = default;
 	~ProcessManager();
-
 	void handle_chunk(const std::string &process_name, const std::string &label, const std::string &data);
-
 	ProcessManager(const ProcessManager &) = delete;
 	ProcessManager &operator=(const ProcessManager &) = delete;
-
 	void init_logging(const std::filesystem::path &run_folder);
-
 	void run_dummy(const std::string &process_name);
 	// what can actors
 	void run(const std::string &process_name, const std::vector<std::string> &cmd,
 		const std::filesystem::path &working_dir = {}, const std::filesystem::path &logging_dir = {});
-
 	void allow_history(const std::string &actor_name);
-	//TODO leave here for future optimalization, i
+	//TODO leave here for future optimization, i
 	void ignore_history(const std::string &actor_name);
 	void discard_history(const std::string &actor_name);
-
 	//return  true if found
 	bool wait_for(const std::string &actor_name, const std::string &pattern,
 		std::chrono::milliseconds timeout = std::chrono::minutes(60), // 60 minutes (practically infinity) //TODO hardcoded
@@ -85,7 +75,6 @@ public:
 	void stop(const std::string &process_name) noexcept;
 	void before_stop(const std::string &process_name, const std::function<void()> &callback);
 	void after_stop(const std::string &process_name, const std::function<void()> &callback);
-
 	void stop_all();
 };
 }

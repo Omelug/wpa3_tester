@@ -25,7 +25,7 @@ public:
 	void send_to_real(const frame_raw_t &raw) const override;
 	FrameProcess handle_probe(MacAddr addr2, const frame_raw_t &raw) override;
 	FrameProcess handle_open_auth(const MacAddr &addr2, const frame_raw_t &raw) override;
-	FrameProcess handle_assoc_request(const MacAddr &addr2, const frame_raw_t &raw);
+	FrameProcess handle_assoc_request(const MacAddr &addr2, const frame_raw_t &raw) override;
 	void handle_rx_real_chan(const frame_raw_t &raw) override;
 	void handle_rx_rogue_chan(const frame_raw_t &raw) override;
 	[[nodiscard]] FrameProcess handle_eapol_real(MacAddr addr2, const frame_raw_t &raw) const;

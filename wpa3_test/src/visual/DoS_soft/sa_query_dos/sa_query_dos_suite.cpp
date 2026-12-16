@@ -11,9 +11,11 @@
 #include "overview/html_utils.h"
 #include "visual/result_helper.h"
 #include "visual/suite_helper.h"
+
 namespace wpa3_tester::visual::sa_query_dos_suite {
 using namespace std;
 using namespace filesystem;
+
 SaQueryDosEntry SaQueryDosEntry::parse(const path &test_folder) {
 	auto e = helper::load_result_default<SaQueryDosEntry>(test_folder);
 	e.test_name = test_folder.filename().string();
@@ -57,6 +59,7 @@ vector<SaQueryDosEntry> SaQueryDosEntry::collect_results(const path &suite_data_
 		return e;
 	});
 }
+
 void SaQueryDosEntry::render_table(overview::HtmlGuard &f, const string &title, const path &suite_data_dir,
 	const path &page_dir, const string &t_name) {
 	helper::div_card<SaQueryDosEntry>(

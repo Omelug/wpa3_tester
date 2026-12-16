@@ -37,7 +37,7 @@ TEST_CASE("radiotap_bad_fcs reads the Flags field") {
 	auto frame = make_radiotap(present);
 	frame[expected_flags_offset(present)] = wpa3_tester::radiotap::F_BADFCS;
 
-	CHECK_LT(wpa3_tester::components::radiotap_bad_fcs(frame, static_cast, uint16_t>(frame.size())));
+	CHECK(wpa3_tester::components::radiotap_bad_fcs(frame, static_cast<uint16_t>(frame.size())));
 
 	frame[expected_flags_offset(present)] = 0;
 	CHECK_FALSE(wpa3_tester::components::radiotap_bad_fcs(frame, static_cast<uint16_t>(frame.size())));
@@ -48,7 +48,7 @@ TEST_CASE("radiotap_bad_fcs accounts for TSFT alignment") {
 	auto frame = make_radiotap(present, 17);
 	frame[expected_flags_offset(present)] = wpa3_tester::radiotap::F_BADFCS;
 
-	CHECK_LT(wpa3_tester::components::radiotap_bad_fcs(frame, static_cast, uint16_t>(frame.size())));
+	CHECK(wpa3_tester::components::radiotap_bad_fcs(frame, static_cast<uint16_t>(frame.size())));
 }
 
 TEST_CASE("radiotap_bad_fcs follows extended present words and namespace switches") {
@@ -58,7 +58,7 @@ TEST_CASE("radiotap_bad_fcs follows extended present words and namespace switche
 	auto frame = make_radiotap(present, 8);
 	frame[expected_flags_offset(present)] = wpa3_tester::radiotap::F_BADFCS | wpa3_tester::radiotap::F_FCS;
 
-	CHECK_LT(wpa3_tester::components::radiotap_bad_fcs(frame, static_cast, uint16_t>(frame.size())));
+	CHECK(wpa3_tester::components::radiotap_bad_fcs(frame, static_cast<uint16_t>(frame.size())));
 	CHECK(wpa3_tester::dos_helpers::check_fcs_present(frame));
 }
 

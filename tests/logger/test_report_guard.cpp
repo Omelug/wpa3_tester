@@ -34,7 +34,7 @@ TEST_CASE("ReportGuard - creates report.md") {
 TEST_CASE("ReportGuard - operator bool") {
 	ReportFixture fx("rg_bool");
 	ReportGuard rg(fx.dir);
-	CHECK_LT(static_cast, bool>(rg));
+	CHECK(static_cast<bool>(rg));
 }
 
 TEST_CASE("ReportGuard - string: non-empty written as-is") {

@@ -508,7 +508,7 @@ TEST_CASE("ActorPtr::to_str - empty filter produces empty string") {
 	ap->set(BK::monitor, true);
 
 	ParamFilter filter{ {}, {} };
-	CHECK_GT(ap-, to_str(&filter).empty());
+	CHECK(ap->to_str(&filter).empty());
 }
 
 TEST_CASE("ActorPtr::to_json - filter restricts SK fields in selection") {

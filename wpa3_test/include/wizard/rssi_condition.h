@@ -19,9 +19,7 @@ inline constexpr double RSSI_NO_DATA = -90.0;
 // just hope its good enogh for testing
 
 inline constexpr double RSSI_REF_1M = -30.0;
-
-// free-space path loss exponent (2.0 = open air; 3-4 for indoor)
-// TODO not checcked, just reference
+// free-space path loss exponent (2.0 = open air; 3-4 for indoor) - theoretical, not empirically calibrated
 inline constexpr double PATH_LOSS_EXP = 2.0;
 
 // convert distance in metres to expected RSSI threshold

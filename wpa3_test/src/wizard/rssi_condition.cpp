@@ -47,14 +47,13 @@ static vector<Token> tokenize(const string &s) {
 			if(peek(1,'=')) { toks.push_back({ TokKind::Ge, ">=" }); i += 2; continue; }
 			toks.push_back({ TokKind::Gt, ">" }); ++i; continue;
 		}
-
-		if(i + 17 <= s.size()) {
+		if(i + wpa3_tester::MacAddr::str_len <= s.size()) {
 			bool is_mac = true;
-			for(int k = 0; k < 6 && is_mac; ++k)
+			for(size_t k = 0; k < wpa3_tester::MacAddr::len && is_mac; ++k)
 				is_mac = isxdigit(static_cast<unsigned char>(s[i + k * 3])) &&
 				         isxdigit(static_cast<unsigned char>(s[i + k * 3 + 1])) &&
-				         (k == 5 || s[i+k*3+2] == ':');
-			if(is_mac) { toks.push_back({ TokKind::Mac, s.substr(i, 17) }); i += 17; continue; }
+				         (k == wpa3_tester::MacAddr::len - 1 || s[i+k*3+2] == ':');
+			if(is_mac) { toks.push_back({ TokKind::Mac, s.substr(i, wpa3_tester::MacAddr::str_len) }); i += wpa3_tester::MacAddr::str_len; continue; }
 		}
 
 		if(c == '-' || isdigit(static_cast<unsigned char>(c))) {

@@ -17,19 +17,20 @@ void set_role_flags(Actor_Config_external &cfg, const bool is_ap) {
 	cfg.set(BK::managed, false);
 	cfg.set(BK::monitor, false);
 }
+void set_freq_flags(Actor_config &cfg, const uint16_t freq) {
+	if(freq == 0) return;
+	try { cfg.set(SK::channel, to_string(dot11::freq_to_channel(freq))); } catch(...) {}
+	switch(dot11::freq_to_band(freq).value_or(WifiBand::BAND_2_4_or_5)) {
+	case WifiBand::BAND_2_4: cfg.set(BK::GHz2_4, true); break;
+	case WifiBand::BAND_5:   cfg.set(BK::GHz5,   true); break;
+	case WifiBand::BAND_6:   cfg.set(BK::GHz6,   true); break;
+	default: break;
+	}
+}
 void fill_caps_from_ies(const uint8_t *ies, const size_t ies_len, const int8_t signal, const uint16_t freq,
                         Actor_Config_external &cfg) {
-	//TODO canr be simplified withi wifi_utils ?
 	if(signal != 0) cfg.set(SK::signal, to_string(signal));
-	if(freq != 0) {
-		try { cfg.set(SK::channel, to_string(dot11::freq_to_channel(freq))); } catch(...) {}
-		switch(dot11::freq_to_band(freq).value_or(WifiBand::BAND_2_4_or_5)) {
-		case WifiBand::BAND_2_4: cfg.set(BK::GHz2_4, true); break;
-		case WifiBand::BAND_5:   cfg.set(BK::GHz5,   true); break;
-		case WifiBand::BAND_6:   cfg.set(BK::GHz6,   true); break;
-		default: break;
-		}
-	}
+	set_freq_flags(cfg, freq);
 	// HT Caps -> w80211n; HT Operation byte[1] bits 0-1 -> ht_mode
 	const bool has_ht = !dot11::find_ie(ies, ies_len, dot11::IE_HT_CAPS).empty();
 	cfg.set(BK::w80211n, has_ht);

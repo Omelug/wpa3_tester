@@ -48,15 +48,7 @@ void RunStatus::solve_new_pdu(const frame_raw_t &frame, ActorMACMap &seen, Assoc
 		if(!ssid.empty()) actor->set(SK::ssid, ssid);
 		if(!actor[BK::AP].has_value())  actor->set(BK::AP,  is_ap);
 		if(!actor[BK::STA].has_value()) actor->set(BK::STA, !is_ap);
-		if(freq != 0){
-			switch(dot11::freq_to_band(freq).value_or(WifiBand::BAND_2_4_or_5)) {
-			case WifiBand::BAND_2_4 : actor->set(BK::GHz2_4, true); break;
-			case WifiBand::BAND_5:   actor->set(BK::GHz5,   true); break;
-			case WifiBand::BAND_6:   actor->set(BK::GHz6,   true); break;
-			default: break;
-			}
-			try { actor->set(SK::channel, to_string(dot11::freq_to_channel(freq))); } catch(...) {} //TODO log? Can it be oin valid frame?
-		}
+		scan::set_freq_flags(*actor, freq);
 		if(signal != 0) actor->set(SK::signal, to_string(signal));
 	};
 	const auto get_ssid = [](const uint8_t *ies, const size_t len) -> string {
@@ -214,8 +206,8 @@ bool RunStatus::process_single_pdu(
 		solve_new_pdu(frame, seen, assoc);
 	} catch(const exception &e) {
 		log(LogLevel::ERROR, "solve_new_pdu failed: {}", e.what());
-	} catch(...) { //TODO print log
-		log(LogLevel::ERROR, "solve_new_pdu failed: unknown exception");
+	} catch(cisont exception &e) {
+		log(LogLevel::ERROR, "solve_new_pdu failed: unknown exception {}", e.what());
 	}
 	if (seen.size() > before_seen) {
 		for (const auto &[mac, actor] : seen) {

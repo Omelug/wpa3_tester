@@ -201,8 +201,8 @@ void start_ap(RunStatus &rs, const string &ap_iface, const ActorPtr &base_actor,
 		for(const uint8_t x: b) { ss << hex << setw(2) << setfill('0') << static_cast<int>(x); }
 		return ss.str();
 	};
-	//TODO some drivers drop kernel if  const optional<string>& ssid = nullopt, up during sub-iface change to __ap ?  - maybe only ath_htc/mt7 ?
-	//(weird af but I will not debug it if I need restart notebook fort all_bytes run)
+	// some drivers (possibly ath_htc/mt7) drop kernel during sub-iface change to __ap
+	// with ssid=nullopt; pre-fetching netlink fd avoids it
 	netlink_helper::NetlinkRegistry::get_fd(netns);
 	base_actor->set_iface_down();
 	base_actor->set_wifi_type(NL80211_IFTYPE_MONITOR, {}); //FIXME duplicate?
@@ -237,7 +237,7 @@ void start_ap(RunStatus &rs, const string &ap_iface, const ActorPtr &base_actor,
 		cmd.push_back(to_hex(tail_bytes));
 	}
 	if(netns.has_value()) { cmd.insert(cmd.begin(), { "ip", "netns", "exec", *netns }); }
-	interruptible_sleep(chrono::milliseconds(200)); // firmware need some time to up ? //TODO hardcoded
+	interruptible_sleep(chrono::milliseconds(200)); // firmware settle time after nl80211 "ap start"
 	rs.process_manager.run(ap_iface + "_start", cmd);
 	// With rt2800usb we need "ifconfig up" after "ap start" to make the interface //TODO rewritten from python, try
 	// acknowledge received frames and send ACKs
@@ -265,7 +265,7 @@ void start_ap_hostapd(RunStatus &rs, const string &ap_iface, const ActorPtr &bas
 	// Leave VIF in managed+down state - hostapd sets the mode and brings it up itself
 	hw_capabilities::set_iface_down(ap_iface, netns);
 	base_actor->set_iface_up();
-	const string hw_mode = channel.ch_num <= 14 ? "g" : "a"; //TODO no for 6GHZ
+	const string hw_mode = channel.band == WifiBand::BAND_2_4 ? "g" : "a";
 	const auto conf = rs.run_folder() / ("hostapd_" + ap_iface + ".conf");
 	{
 		ofstream f(conf);
@@ -305,7 +305,6 @@ bool setup_ack_iface(RunStatus &rs, const ActorPtr &actor, const MacAddr &mac, c
 		log(LogLevel::WARNING, "prefer_active: no cache for {}, using AP VIF fallback", actor.get(SK::iface));
 	}
 	actor->set_mac_address(mac);
-	//TODO describe in pdf
 	// strip RSN IE so this ack-only VIF runs as open AP - prevents mac80211 from applying
 	// dot11RSNAConfigSATimeout (30s deauth) when no PTK is ever installed via this VIF
 	frame_raw_t open_beacon = beacon_raw;

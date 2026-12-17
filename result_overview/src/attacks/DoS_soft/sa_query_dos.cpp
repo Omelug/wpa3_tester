@@ -25,30 +25,26 @@ void generate_sa_query_dos(const path &output_dir, const path &data_dir) {
 	<a href="../../../index.html" class="back-link"><= Overview</a>
 	<h1>SA Query / power-save DoS</h1>
 	<div class="card">
-		<p><b>Source:</b> queue-based disconnection via
-		   the unprotected power-save bit and bufferable SA Query frames
-		Framing Frames: Bypassing Wi-Fi Encryption by Manipulating Transmit Queues,	Sec.4.1
+		<p><b>Source:</b> Bypassing Wi-Fi Encryption by Manipulating Transmit Queues,	Sec.4.1
 		- https://www.usenix.org/conference/usenixsecurity23/presentation/schepers
 		</p>
-		<p><b>Prerequisites:</b> PMF-capable network (AP runs the SA Query procedure),
-		   associated client, attacker monitor/injection interface on the AP channel,
-		   some time without traffix to not awake client
+		<p><b>Prerequisites:</b> PMF-capable network (AP runs the SA Query procedure)
+		   associated client, some time without traffix to not awake client
 		</p>
-		<p>The attacker spoofs an Association Request from the client with PM=1
-		   The AP marks the client asleep and buffers the SA Query requests. After the SA Query
-		   timeout the attacker sends a second Association Request with PM=0,
-		   so the AP allows the association and removes the old pairwise key.</p>
-		<p><b>Success:</b> the AP removes the client/key (<i>AP view</i>), and ideally the
-		   client itself disconnects (<i>client view</i>). Iperf connectivity turns
-		   <code>down</code> when the client is effectively removed from the AP.</p>
+		<p> Attacker spoofs an Association Request from the client with PM=1
+		    AP marks the client asleep and buffers SA Query requests <br>
+		    After the SA Query timeout the attacker sends a second Association Request with PM=0,
+		   so the AP allows the association and removes the old pairwise key</p>
+		<p><b>Success:</b> the AP removes the client/key (AP view), and ideally the
+		   client itself disconnects (client view)
+			Iperf connectivity turns down when the client is effectively removed from the AP.
+		</p>
 	</div>
 	<div class="card">
 		<h2>Mitigations</h2>
 		<ul>
-			<li>Do not buffer SA Query frames (treat the SA Query procedure as time-sensitive).</li>
-			<li>Authenticate/validate the power-save state change; do not trust the PM bit
-			    from an unauthenticated association request.</li>
-			<li>Purge the transmit queue and pairwise key together on security-context changes.</li>
+			<li>do not buffer SA Query frames</li>
+			<li>Do not trust the PM bit from an unauthenticated association request.</li>
 		</ul>
 	</div>
 )html";

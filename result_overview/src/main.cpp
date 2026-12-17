@@ -79,7 +79,7 @@ static string html_page(const vector<string> &targets) { //FIXME move html to se
 			<li><a href="attacks/downgrade/owe_trans/index.html">OWE Transition Probe Leak</a></li>
 			<li><a href="attacks/DoS_soft/sa_query_dos/index.html">SA Query / power-save DoS</a></li>
 			<li><a href="attacks/DoS_hard/vendor_specific/index.html">WPA3-SAE vendor-specific</a></li>
-		</ul>>
+		</ul>
 	</div>
 	<div class="card">
 		<h2>Attack Categories</h2>

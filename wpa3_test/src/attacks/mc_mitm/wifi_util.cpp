@@ -76,15 +76,26 @@ frame_raw_t beacon_to_probe_resp(const frame_raw_t &beacon_raw, const Channel &r
 	});
 	return resp;
 }
+// returns byte offset of the EAPOL packet (past LLC/SNAP header) in a full frame with radiotap
+// returns raw.size() if the frame is not a valid EAPOL data frame.
+static size_t eapol_data_offset(const frame_raw_t &raw) {
+	const uint16_t rt_len = radiotap::get_rt_len(raw);
+	if(raw.size() < rt_len + sizeof(dot11::MgmtHdr)) return raw.size();
+	const auto *h = reinterpret_cast<const dot11::MgmtHdr *>(raw.data() + rt_len);
+	if(h->type() != dot11::TYPE_DATA) return raw.size();
+	const size_t data_hdr = h->fc.is_qos() ? sizeof(dot11::Dot11QoSDataHdr) : sizeof(dot11::MgmtHdr);
+	const size_t snap_off = rt_len + data_hdr;
+	if(raw.size() < snap_off + sizeof(llc_snap::EAPOL_HEADER_BYTES)) return raw.size();
+	if(!std::equal(llc_snap::EAPOL_HEADER_BYTES.begin(), llc_snap::EAPOL_HEADER_BYTES.end(),
+		raw.data() + snap_off)) return raw.size();
+	return snap_off + sizeof(llc_snap::EAPOL_HEADER_BYTES);
+}
 bool is_eapol(const frame_raw_t &raw) {
-	static constexpr uint8_t snap_eapol[] = { eap::ETHERTYPE_EAPOL_HI, eap::ETHERTYPE_EAPOL_LO };
-	return ranges::search(raw, snap_eapol).begin() != raw.end();
+	return eapol_data_offset(raw) < raw.size();
 }
 EapolMsg get_eapol_msg_num(const frame_raw_t &raw, const bool print) {
-	static constexpr uint8_t snap_eapol[] = { eap::ETHERTYPE_EAPOL_HI, eap::ETHERTYPE_EAPOL_LO };
-	const auto it = std::ranges::search(raw, snap_eapol).begin();
-	if(it == raw.end()) { return EapolMsg::Unknown; }
-	const size_t off = static_cast<size_t>(it - raw.begin()) + 2;
+	const size_t off = eapol_data_offset(raw);
+	if(off >= raw.size()) { return EapolMsg::Unknown; }
 	if(off + eap::EAPOL_KEY_MIN_SIZE > raw.size()) { return EapolMsg::Unknown; }
 	if(raw[off + eap::EAPOL_TYPE_OFF] != eap::EAPOL_KEY) { return EapolMsg::Unknown; }
 	const uint8_t ki_hi = raw[off + eap::EAPOL_KEY_OFF_KI_HI];
@@ -116,11 +127,8 @@ EapolMsg get_eapol_msg_num(const frame_raw_t &raw, const bool print) {
 }
 string eap_description(const frame_raw_t &raw) {
 	using namespace eap;
-	static constexpr uint8_t snap[] = { ETHERTYPE_EAPOL_HI, ETHERTYPE_EAPOL_LO };
-	const auto it = ranges::search(raw, snap).begin();
-	if(it == raw.end()) { return "EAPOL?"; }
-	const size_t off = static_cast<size_t>(it - raw.begin()) + 2;
-	if(off + 2 > raw.size()) { return "EAPOL?"; }
+	const size_t off = eapol_data_offset(raw);
+	if(off >= raw.size() || off + 2 > raw.size()) { return "EAPOL?"; }
 	if(raw[off + 1] != EAPOL_EAP) { return "EAPOL type=" + std::to_string(raw[off + 1]); }
 	if(off + EAP_CODE_OFF >= raw.size()) { return "EAP"; }
 	const auto code = static_cast<EapCode>(raw[off + EAP_CODE_OFF]);

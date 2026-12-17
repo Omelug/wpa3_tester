@@ -70,10 +70,8 @@ void McMitm::setup_real_AP_RSN_frames(int beacon_timeout_sec) {
 		std::nullopt,
 		rogue_sta[SK::netns]);
 	if(beacon_raw_.empty())
-		throw run_err("No beacon received of network \"{}\".",
-			ap.get(SK::ssid));
-	const bool has_rt = beacon_raw_.size() >= radiotap::RT_HDR_SIZE &&
-		beacon_raw_[0] == radiotap::VERSION;
+		throw run_err("No beacon received of network \"{}\".", ap.get(SK::ssid));
+	const bool has_rt = beacon_raw_.size() >= radiotap::RT_HDR_SIZE && beacon_raw_[0] == radiotap::VERSION;
 	const uint16_t rt_len = has_rt ? radiotap::get_rt_len(beacon_raw_) : 0;
 	if(has_rt && (rt_len < radiotap::RT_HDR_SIZE || rt_len > beacon_raw_.size()))
 		throw run_err("RSN_scan: invalid RadioTap header");

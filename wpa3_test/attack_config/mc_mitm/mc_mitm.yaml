@@ -104,6 +104,7 @@ observers: #(allow start_observers if used )
 
 attack_config:
   attack_time: 150
+  sleep_before_sec: 10
   only_to_mitm: true
   prefer_active: false
   ssid: test_mc_mitm

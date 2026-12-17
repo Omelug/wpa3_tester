@@ -69,6 +69,10 @@ properties:
       $validator:
         type: string
         description: validator
+      sleep_before_sec:
+        type: integer
+        minimum: 0
+        description: seconds to wait after observers start before marking ATTACK_START (default 10)
   requirements:
     type: object
     description: Hardware/interface requirements for this actor

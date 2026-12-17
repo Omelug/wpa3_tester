@@ -37,7 +37,8 @@ void run_attack(RunStatus &rs) {
 	rogue_ap->set_iface_up();
 	//needed for check GotMitm if not disconnected -> no EAPOL
 	rs.get_observer("sta_ap_iperf3").start(rs);
-	interruptible_sleep(seconds(10)); //TODO before time in config
+	const int pre_wait = rs.config().at("attack_config").at("sleep_before_sec");
+	interruptible_sleep(seconds(pre_wait));
 	rs.process_manager.write_log_all(ATTACK_START_tag);
 	attack.run(rs, rs.config().at("attack_config").at("attack_time").get<int>());
 	rs.process_manager.write_log_all(ATTACK_STOP_tag);

@@ -12,7 +12,7 @@ const path &root_dir(const optional<path> &set_to){
 	if(set_to) dir = *set_to;
 	return dir;
 }
-string current_timestamp(){
+string current_timestamp(const string_view fmt){
 	using clock = chrono::system_clock;
 	const auto now = clock::now();
 	const time_t t = clock::to_time_t(now);
@@ -21,7 +21,7 @@ string current_timestamp(){
 	const auto ns = chrono::duration_cast<chrono::nanoseconds>(now.time_since_epoch()) % 1'000'000'000;
 	char tz[8], datetime[32], out[64];
 	strftime(tz, sizeof(tz), "%z", &buf);
-	strftime(datetime, sizeof(datetime), "%Y-%m-%dT%H:%M:%S", &buf);
+	strftime(datetime, sizeof(datetime), fmt.data(), &buf);
 	snprintf(out, sizeof(out), "%s.%09lld%s", datetime, static_cast<long long>(ns.count()), tz);
 	return out;
 }

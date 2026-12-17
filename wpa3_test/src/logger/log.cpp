@@ -64,7 +64,7 @@ void log_actor_map(const string &name, const ActorMap &m){
 // return a nanosecond-precision time_point (epoch == error sentinel)
 LogTimePoint log_time_to_epoch_ns(const string &time_str){
 	tm t = {};
-	const char *p = strptime(time_str.c_str(), "%Y-%m-%dT%H:%M:%S", &t);
+	const char *p = strptime(time_str.c_str(), DEFAULT_TIME_FORMAT, &t);
 	if(p == nullptr) p = strptime(time_str.c_str(), "%Y-%m-%d %H:%M:%S", &t);
 	if(p == nullptr) p = strptime(time_str.c_str(), "%a %b %d %H:%M:%S %Y", &t); // OpenWrt syslog
 	if(p == nullptr) return LogTimePoint{};

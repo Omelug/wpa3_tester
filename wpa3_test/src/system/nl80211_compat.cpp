@@ -153,7 +153,7 @@ void hw_capabilities::check_band_caps(nlattr * attrs[], NlCaps * caps){
 				if(mhz >= dot11::FREQ_5_MIN   && mhz <= dot11::FREQ_5_MAX)   caps->no_ir_5ghz++;
 				if(mhz >= dot11::FREQ_6_MIN   && mhz <= dot11::FREQ_6_MAX)   caps->no_ir_6ghz++;
 			}
-			//TODO  NO_IR = passive-scan only until a beacon is heard, not "unsupported" - band is still usable.
+			// NO_IR = passive-scan only until a beacon is heard; band is still usable
 			if(mhz >= dot11::FREQ_2_4_MIN && mhz <= dot11::FREQ_2_4_MAX) caps->band24 = true;
 			if(mhz >= dot11::FREQ_5_MIN   && mhz <= dot11::FREQ_5_MAX)   caps->band5  = true;
 			if(mhz >= dot11::FREQ_6_MIN   && mhz <= dot11::FREQ_6_MAX)   caps->band6  = true;

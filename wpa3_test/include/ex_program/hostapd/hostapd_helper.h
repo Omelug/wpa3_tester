@@ -44,6 +44,17 @@ std::string client_scanning_from_ap_log(
 // computes secondary BSSID for OWE transition mode (flips LSB of last octet)
 std::string owe_trans_bssid(const std::string &primary_mac);
 
+// IEEE 802.11-2020, Sec.12.7.1 / Sec.12.7.6
+static constexpr int    PMK_LEN        = 32;   // PBKDF2 output length (bytes)
+static constexpr int    PBKDF2_ITER    = 4096; // iterations for PSK derivation
+static constexpr size_t MIC_LEN        = 16;   // MIC field length (bytes)
+static constexpr size_t ANONCE_LEN     = 32;
+static constexpr size_t PTK_LEN        = 48;   // KCK(16) + KEK(16) + TK(16)
+static constexpr uint16_t PTK_BITS     = 384;
+static constexpr size_t EAPOL_MIN_LEN  = 99;   // smallest valid EAPOL-Key frame
+static constexpr size_t SNONCE_OFF     = 17;   // SNonce offset inside EAPOL payload
+static constexpr uint8_t KDV_MASK      = 0x07; // key descriptor version bits[2:0]
+
 struct CrackResult {
 	int total;
 	int cracked;

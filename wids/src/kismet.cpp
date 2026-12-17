@@ -127,8 +127,8 @@ static bool wait_for_kismet_ready(const int port, const int timeout_sec = 30){
     }
     return false;
 }
-static void kill_kismet(const pid_t pid)
-{
+
+static void kill_kismet(const pid_t pid){
     killpg(pid, SIGTERM);
     for (int i = 0; i < 50; ++i) {
 		const pid_t r = waitpid(pid, nullptr, WNOHANG);
@@ -140,8 +140,7 @@ static void kill_kismet(const pid_t pid)
 }
 // source management
 // Add a pcap file as a datasource; returns the source UUID or "" on failure.
-static string add_pcap_source(const int port, const path& pcap)
-{
+static string add_pcap_source(const int port, const path& pcap){
     // Escape double quotes in path (unlikely but safe)
     string p = pcap.string();
     for (size_t i = 0; i < p.size(); ++i)
@@ -154,13 +153,13 @@ static string add_pcap_source(const int port, const path& pcap)
         return j.value("kismet.datasource.uuid", string{});
     } catch (...) { return {}; }
 }
+
 // Poll a specific source until its packet count stops growing.
 // Field-filter body - returns only the two fields we care about, keeping response tiny.
-static const char* SOURCE_FIELDS =
+static auto SOURCE_FIELDS =
     R"({"fields":[["kismet.datasource.num_packets","n"],["kismet.datasource.running","r"]]})";
 static void wait_for_source_eof(const int port, const pid_t pid,
-                                 const string& uuid, const int timeout_sec = 60)
-{
+                                 const string& uuid, const int timeout_sec = 60){
     using clock = chrono::steady_clock;
 	const auto t0       = clock::now();
 	const auto deadline = t0 + chrono::seconds(timeout_sec);
@@ -203,18 +202,18 @@ static void wait_for_source_eof(const int port, const pid_t pid,
     println(stderr, "  [eof? TIMEOUT at {}ms]",
             chrono::duration_cast<chrono::milliseconds>(clock::now() - t0).count());
 }
+
 // SQLite helpers
-static path find_db(const path& log_dir)
-{
+static path find_db(const path& log_dir){
     error_code ec;
     for (const auto& e : directory_iterator(log_dir, ec))
         if (e.path().extension() == ".kismet")
             return e.path();
     return {};
 }
+
 // Wait for the .kismet DB to appear (Kismet creates it shortly after start).
-static path wait_for_db(const path& log_dir, const int timeout_sec = 30)
-{
+static path wait_for_db(const path& log_dir, const int timeout_sec = 30){
     using clock = chrono::steady_clock;
 	const auto deadline = clock::now() + chrono::seconds(timeout_sec);
     while (clock::now() < deadline) {
@@ -224,8 +223,8 @@ static path wait_for_db(const path& log_dir, const int timeout_sec = 30)
     }
     return {};
 }
-static int64_t max_alert_rowid(const path& db_path)
-{
+
+static int64_t max_alert_rowid(const path& db_path){
     sqlite3* db = nullptr;
     if (sqlite3_open_v2(db_path.c_str(), &db, SQLITE_OPEN_READONLY, nullptr) != SQLITE_OK)
         return 0;
@@ -344,10 +343,7 @@ kismet_session(const vector<path>& pcaps, const size_t global_offset, const size
     remove_all(log_dir);
     return results;
 }
-// public
-vector<vector<Alert>>
-kismet_alerts_batch(const vector<path>& pcaps)
-{
+vector<vector<Alert>> kismet_alerts_batch(const vector<path>& pcaps){
     if (pcaps.empty()) return {};
     // Spread work across up to 8 parallel Kismet instances.
 	const int njobs = min({ static_cast<int>(pcaps.size()), 8,
@@ -378,8 +374,8 @@ kismet_alerts_batch(const vector<path>& pcaps)
     }
     return results;
 }
-vector<Alert> kismet_alerts_for(const path& pcap)
-{
+
+vector<Alert> kismet_alerts_for(const path& pcap){
     auto r = kismet_session({pcap}, 0, 1);
     return r.empty() ? vector<Alert>{} : std::move(r[0]);
 }

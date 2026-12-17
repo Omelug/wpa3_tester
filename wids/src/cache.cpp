@@ -57,8 +57,8 @@ void save_cache(const Cache& cache, const path& path){
     std::ofstream f(path);
     f << root.dump(2) << '\n';
 }
-bool cache_hit(const Cache& cache, const path& pcap)
-{
+
+bool cache_hit(const Cache& cache, const path& pcap){
 	const auto it = cache.find(pcap.string());
     if (it == cache.end()) {
         std::println(stderr, "  [cache miss: not in cache] key={}", pcap.c_str());
@@ -78,8 +78,8 @@ bool cache_hit(const Cache& cache, const path& pcap)
                 static_cast<size_t>(it->second.file_sz), static_cast<size_t>(sz));
     return ok;
 }
-void cache_store(Cache& cache, const path& pcap, const std::vector<Alert>& alerts)
-{
+
+void cache_store(Cache& cache, const path& pcap, const std::vector<Alert>& alerts){
     std::error_code ec;
 	const auto lwt = last_write_time(pcap, ec);
     CacheEntry e;

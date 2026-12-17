@@ -13,14 +13,13 @@
 #include <unistd.h>
 #include <vector>
 
-
 using namespace std;
 using namespace std::chrono;
 using namespace std::filesystem;
 
 // Parse epoch seconds from a combined.log line: "2026-12-09T22:51:14.xxx+0100 ..."
-static int64_t parse_log_epoch_sec(const string& line)
-{
+
+static int64_t parse_log_epoch_sec(const string& line){
     tm t{};
     const char* p = strptime(line.c_str(), "%Y-%m-%dT%H:%M:%S", &t);
     if (!p) return 0;
@@ -33,13 +32,12 @@ static int64_t parse_log_epoch_sec(const string& line)
         tz_offset_sec = sign * (hhmm / 100 * 3600 + hhmm % 100 * 60);
     }
     t.tm_isdst = 0;
-    return static_cast<int64_t>(timegm(&t)) - tz_offset_sec;
+    return timegm(&t) - tz_offset_sec;
 }
 
 // Return {attack_start_sec, attack_stop_sec} from the combined.log next to pcap.
 // Finds combined.log by walking up to the parent of "observer/", then logger/.
-static pair<int64_t,int64_t> attack_window(const path& pcap)
-{
+static pair<int64_t,int64_t> attack_window(const path& pcap){
     // pcap is at <test>/observer/<obs>/attacker_capture.pcap
     // combined.log is at   <test>/logger/combined.log
     path p = pcap.parent_path();
@@ -59,21 +57,21 @@ static pair<int64_t,int64_t> attack_window(const path& pcap)
     return {start, stop};
 }
 
-// Trim pcap to [start_sec, stop_sec] using editcap.
-// Returns temp path on success, empty path on failure (caller uses original).
-// Caller must unlink the returned path when done.
-static path trim_pcap(const path& pcap, int64_t start_sec, int64_t stop_sec)
-{
+// trim pcap to [start_sec, stop_sec] using editcap
+// return temp path on success, empty path on failure (caller uses original)
+// caller must unlink the returned path when done.
+static path trim_pcap(const path& pcap, const int64_t start_sec, const int64_t stop_sec){
     if (!start_sec && !stop_sec) return {};
 
     char tmpl[] = "/tmp/wids_trimXXXXXX.pcap";
-    int fd = mkstemps(tmpl, 5);
+	const int fd = mkstemps(tmpl, 5);
     if (fd < 0) return {};
     close(fd);
 
-    auto fmt_utc = [](int64_t sec) {
-        tm t{}; time_t s = sec; gmtime_r(&s, &t);
-        char buf[32]; strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%S", &t);
+    auto fmt_utc = [](const int64_t sec) {
+        tm t{};
+		const time_t s = sec; gmtime_r(&s, &t);
+        char buf[32]; strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%SZ", &t);
         return string(buf);
     };
 

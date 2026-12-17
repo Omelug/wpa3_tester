@@ -52,6 +52,7 @@
       <w>algs</w>
       <w>ampdu</w>
       <w>amsdu</w>
+      <w>aname</w>
       <w>angriff</w>
       <w>anonce</w>
       <w>anypassword</w>
@@ -126,6 +127,7 @@
       <w>earlyprintk</w>
       <w>ecsa</w>
       <w>edcca</w>
+      <w>editcap</w>
       <w>efchatz</w>
       <w>emitterutils</w>
       <w>endl</w>

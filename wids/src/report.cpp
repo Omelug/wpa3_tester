@@ -8,8 +8,10 @@
 #include <utility>
 #include <functional>
 #include <vector>
+
 using namespace std;
 using namespace filesystem;
+
 // path parsing
 void parse_pcap_path(const path& pcap, const path& root,
                      string& test_name, string& observer,
@@ -33,6 +35,7 @@ void parse_pcap_path(const path& pcap, const path& root,
         attacker  = "?";
     }
 }
+
 // HTML
 static string esc(const string& s){
     string r;
@@ -55,8 +58,7 @@ static string ts_str(const int64_t ts)
     strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", &tm);
     return buf;
 }
-string build_html(const vector<PcapRecord>& records)
-{
+string build_html(const vector<PcapRecord>& records){
     size_t total = 0;
     for (const auto& r : records) total += r.alerts.size();
     char now_buf[32]{};

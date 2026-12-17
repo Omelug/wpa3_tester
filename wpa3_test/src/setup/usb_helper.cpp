@@ -1,6 +1,7 @@
 #include "setup/usb_helper.h"
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <set>
@@ -16,6 +17,7 @@ using namespace std;
 using namespace filesystem;
 using nlohmann::json;
 namespace wpa3_tester {
+static constexpr int TRY_USB3 = 5;
 vector<string> find_switchable_hubs() {
 	const string out = hw_capabilities::run_cmd_output({ "uhubctl" }, nullopt);
 	const string prefix = "Current status for hub ";
@@ -67,12 +69,23 @@ vector<UsbResetInfo> collect_all_usb_devices() {
 			if(f) { getline(f, s); }
 			return s;
 		};
+		auto read_int = [&](const path &p) {
+			const string s = read_line(p);
+			try { return s.empty() ? 0 : stoi(s); } catch(...) { return 0; }
+		};
+		auto read_bcd_usb = [&](const path &p) {
+			// sysfs bcdUSB is e.g. "3.00" -> 300, "2.00" -> 200
+			const string s = read_line(p);
+			try { return static_cast<int>(lroundf(stof(s) * 100)); } catch(...) { return 0; }
+		};
 		result.push_back({ dev_path,
 			name,
 			driver_name,
 			module_name,
 			read_line(dev_path / "idVendor"),
-			read_line(dev_path / "idProduct") });
+			read_line(dev_path / "idProduct"),
+			read_int(dev_path / "speed"),
+			read_bcd_usb(dev_path / "bcdUSB") });
 	}
 	return result;
 }
@@ -161,6 +174,61 @@ void reset_usb_ifaces() {
 		for(const auto &loc: hubs) {
 			hw_capabilities::run_cmd({ "uhubctl", "-l", loc, "-a", "on" }, nullopt, RunPrint::NO_PRINT);
 			log(LogLevel::INFO, "reset_usb_ifaces: powered on hub {}", loc);
+		}
+		hw_capabilities::run_cmd({ "udevadm", "settle", "--timeout=10" }, nullopt, RunPrint::NO_PRINT);
+	}
+	// retry power cycle per-port for USB 3.0-capable adapters that enumerated at USB 2.0 speed
+	auto hub_loc_and_port = [](const string &id) -> pair<string, string> {
+		const auto dot = id.rfind('.');
+		if(dot == string::npos) return { "", "" };
+		return { id.substr(0, dot), id.substr(dot + 1) };
+	};
+	set<string> usb3_vids; // vendor:product IDs known to be USB 3.0-capable
+	for(const auto &d: wifi_ifaces) {
+		if(d.bcd_usb >= 300) usb3_vids.insert(d.vendor_id + ":" + d.product_id);
+	}
+	if(!usb3_vids.empty()) {
+		auto read_line_p = [](const path &p) {
+			ifstream f(p); string s; if(f) getline(f, s); return s;
+		};
+		struct SpeedEntry { string iface_id; int speed_mbps; };
+		auto scan_speeds = [&]() {
+			vector<SpeedEntry> out;
+			error_code ec;
+			for(const auto &e: directory_iterator("/sys/bus/usb/devices", ec)) {
+				const string name = e.path().filename().string();
+				if(name.find(':') != string::npos || name.rfind("usb", 0) == 0) continue;
+				const string vp = read_line_p(e.path() / "idVendor") + ":" +
+								  read_line_p(e.path() / "idProduct");
+				if(!usb3_vids.contains(vp)) continue;
+				const string spd = read_line_p(e.path() / "speed");
+				int speed = 0;
+				try { speed = stoi(spd); } catch(...) {}
+				out.push_back({ name, speed });
+			}
+			return out;
+		};
+		for(int attempt = 0; attempt < TRY_USB3; ++attempt) {
+			const auto entries = scan_speeds();
+			vector<SpeedEntry> stuck;
+			for(const auto &e: entries) {
+				if(e.speed_mbps > 0 && e.speed_mbps < 5000) stuck.push_back(e);
+			}
+			if(stuck.empty()) break;
+			log(LogLevel::INFO,
+				"reset_usb_ifaces: {} adapter(s) on USB 2.0, retry {}/{}", stuck.size(), attempt + 1, TRY_USB3);
+			for(const auto &e: stuck) {
+				auto [loc, port] = hub_loc_and_port(e.iface_id);
+				if(loc.empty()) continue;
+				hw_capabilities::run_cmd({ "uhubctl", "-l", loc, "-p", port, "-a", "off" }, nullopt, RunPrint::NO_PRINT);
+			}
+			interruptible_sleep(chrono::seconds(2));
+			for(const auto &e: stuck) {
+				auto [loc, port] = hub_loc_and_port(e.iface_id);
+				if(loc.empty()) continue;
+				hw_capabilities::run_cmd({ "uhubctl", "-l", loc, "-p", port, "-a", "on" }, nullopt, RunPrint::NO_PRINT);
+			}
+			hw_capabilities::run_cmd({ "udevadm", "settle", "--timeout=10" }, nullopt, RunPrint::NO_PRINT);
 		}
 	}
 	// modprobe is a no-op if already loaded; ensures non-hub adapters get driver bound

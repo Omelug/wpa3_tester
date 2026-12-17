@@ -69,21 +69,21 @@ observers:
     program: dmesg
     program_config:
       level: "emerg,alert,crit,err,warn,notice,info,debug"
-  # Captures the client's Association Request during setup (used as the replay
-  # template) and then the attack itself as evidence. The module does not spawn
-  # its own tshark process.
   attacker_cap:
     actor: attacker
     program: tshark
     program_config:
       filter: "special_filter:actors"
+  ap_iperf3:
+    actor: client
+    program: iperf3
+    program_config:
+      target_actor: ap
 
 attack_config:
   attack_time: 30
   sleep_before_sec: 5
   sleep_after_sec: 5
-  iperf: true
-  iperf_time_sec: 10
   sa_query_timeout_ms: 1500
   disconnect_wait_sec: 15
   success_criterion: ap_removed

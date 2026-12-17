@@ -206,7 +206,8 @@ void start_iperf3(RunStatus &rs, const string &actor_name, const string &src_nam
 	constexpr int probe_attempts = 10;
 	int probe_status = -1;
 	for(int attempt = 1; attempt <= probe_attempts; ++attempt) {
-		probe_status = hw_capabilities::run_cmd(probe, nullopt, RunPrint::NO_PRINT);
+		const RunPrint print = (attempt == 1) ? RunPrint::PRINT : RunPrint::NO_PRINT;
+		probe_status = hw_capabilities::run_cmd(probe, nullopt, print);
 		if(probe_status == 0) {
 			log(LogLevel::INFO, "iperf3 connectivity to {} verified", dst_ip);
 			break;

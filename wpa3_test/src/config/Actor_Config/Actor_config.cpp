@@ -172,10 +172,9 @@ bool Actor_config::get(const BK key) const {
 }
 //helpers
 string Actor_config::get_iface_name(const string &prefix, const string &suffix) const {
-	const auto base = get(SK::iface) + suffix;
-	const auto max_base = IFNAMSIZ - 1 - static_cast<int>(prefix.size());
-	if(max_base <= 0) throw config_err("get_iface_name: prefix '" + prefix + "' too long for IFNAMSIZ");
-	return prefix + base.substr(0, max_base);
+	const auto max_base = IFNAMSIZ - 1 - static_cast<int>(prefix.size()) - static_cast<int>(suffix.size());
+	if(max_base <= 0) throw config_err("get_iface_name: prefix+suffix '" + prefix + "'/'" + suffix + "' too long for IFNAMSIZ");
+	return prefix + get(SK::iface).substr(0, max_base) + suffix;
 }
 string Actor_config::get_ap_iface() const { return get_iface_name(AP_IFACE_PREFIX); }
 string Actor_config::get_mon_iface() const { return get_iface_name(MONITOR_IFACE_PREFIX); }

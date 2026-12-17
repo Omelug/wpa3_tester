@@ -241,6 +241,22 @@ void RunStatus::disable_external_aps() {
 		}
 	}
 }
+static string csv_quote(const string &s) {
+	string out;
+	out.reserve(s.size() + 2);
+	out += '"';
+	for(const char c: s) { if(c == '"') out += '"'; out += c; }
+	out += '"';
+	return out;
+}
+static string csv_unquote(string s) {
+	if(s.size() >= 2 && s.front() == '"' && s.back() == '"') {
+		s = s.substr(1, s.size() - 2);
+		for(size_t i = 0; i + 1 < s.size(); ++i)
+			if(s[i] == '"' && s[i + 1] == '"') { s.erase(i + 1, 1); }
+	}
+	return s;
+}
 void write_actors_csv(const ActorMap &actors, ofstream &ofs) {
 	ofs << "Type,ActorName,Interface,MAC,Driver,channel,json_obj" << endl;
 	const string none = "<none>";
@@ -248,21 +264,13 @@ void write_actors_csv(const ActorMap &actors, ofstream &ofs) {
 		ofs << actor->get_or(SK::source, none) << MAP_CSV_SEP << name << MAP_CSV_SEP << actor->get_or(SK::iface, none)
 			<< MAP_CSV_SEP << actor->get_or(SK::mac, none) << MAP_CSV_SEP << actor->get_or(SK::driver_name, none)
 			<< MAP_CSV_SEP << actor->get_or(SK::channel, none) << MAP_CSV_SEP;
-		// CSV-quote the JSON field
-		const string raw_json = actor->to_json().dump();
-		ofs << '"';
-		for(const char c: raw_json) {
-			if(c == '"') ofs << '"';
-			ofs << c;
-		}
-		ofs << '"' << endl;
+		ofs << csv_quote(actor->to_json().dump()) << endl;
 	}
 }
 bool RunStatus::should_skip(const path &p) {
 	if(p.string().ends_with(".schema.yaml")) { return true; }
-	// components
 	if(p.string().ends_with(".comp.yaml")) {
-		return true; //TODO add to documentation
+		return true; // component configs included by attacks, not standalone test cases
 	}
 	const auto rel = relative(p, ATTACK_CONFIG());
 	const auto first = *rel.begin();
@@ -437,14 +445,7 @@ void RunStatus::load_actor_interface_mapping() {
 			continue;
 		}
 		const string actor_name = line.substr(c1 + 1, c2 - c1 - 1);
-		string json_str = line.substr(c6 + 1);
-		// Strip CSV quoting and unescape "" -> " //TODO separate function, used in saving function ?
-		if(json_str.size() >= 2 && json_str.front() == '"' && json_str.back() == '"') {
-			json_str = json_str.substr(1, json_str.size() - 2);
-			for(size_t i = 0; i + 1 < json_str.size(); ++i) {
-				if(json_str[i] == '"' && json_str[i + 1] == '"') { json_str.erase(i + 1, 1); }
-			}
-		}
+		const string json_str = csv_unquote(line.substr(c6 + 1));
 		const auto j = nlohmann::json::parse(json_str, nullptr, false);
 		if(j.is_discarded()) {
 			log(LogLevel::WARNING, "load_actor_interface_mapping: invalid JSON for actor '{}'", actor_name);

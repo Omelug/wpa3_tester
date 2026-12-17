@@ -57,7 +57,7 @@ string DetailedSchemaErrorHandler::extract_custom_error(const json::json_pointer
 				return "Description: " + target_node["description"].get<string>();
 			}
 		}
-	} catch(...) {} // TODO log
+	} catch(const exception &e) { log(LogLevel::DEBUG, "extract_custom_error: schema pointer lookup failed for {}: {}", ptr.to_string(), e.what()); }
 	return "";
 }
 vector<string> DetailedSchemaErrorHandler::extract_deep_errors(

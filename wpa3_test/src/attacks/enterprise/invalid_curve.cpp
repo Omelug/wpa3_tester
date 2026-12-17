@@ -236,7 +236,7 @@ void run_attack(RunStatus &rs) {
 	const MacAddr our_mac = attacker.get(SK::mac);
 	const MacAddr ap_mac = ap_actor.get(SK::mac);
 	MonitorSocket sock(iface, attacker[SK::netns]);
-	//TODO run multiple times (33% of fail)
+	//TODO run multiple times (33% of fail) - log it
 	bool vulnerable = false;
 	for(size_t i = 0; i < replay; i++) {
 		EAP_Att eap_att{ sock, channel, our_mac, ap_mac, ssid, identity, seconds(attack_time) };

@@ -70,7 +70,7 @@ ProbeCapture hw_capabilities::capture_probe_response_ack(
 	const MacAddr src = phdr.addr2; // TA (us)
 	ProbeCapture result;
 	int attempt = 0;
-	while(true) { //TODO al least Ctrl+C should g_interrupted
+	while(!g_interrupted) {
 		ProbeCapture cur;
 		flush_socket(sin);
 		sout.send(probe_req, ch);

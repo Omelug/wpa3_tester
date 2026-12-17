@@ -148,6 +148,7 @@ constexpr size_t RSN_PMKID_SIZE   = 16;               // Section 9.4.2.23.5 - PM
 enum RsnCaps : uint16_t {
 	RSN_CAPS_MFP_REQUIRED = 1u << 6,  // B6  - MFPR: Management Frame Protection Required
 	RSN_CAPS_MFP_CAPABLE  = 1u << 7,  // B7  - MFPC: Management Frame Protection Capable
+	RSN_CAPS_PBAC         = 1u << 12, // B12 - PBAC: Protected Block Ack Agreement Capable
 	RSN_CAPS_OCVC         = 1u << 14, // B14 - OCVC: Operating Channel Validation Capable
 };
 // IE helper functions

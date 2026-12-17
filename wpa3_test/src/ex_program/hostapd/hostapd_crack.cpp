@@ -14,7 +14,6 @@ namespace wpa3_tester::hostapd {
 using namespace std;
 using namespace filesystem;
 namespace {
-//TODO source (hostapd? -o r just test it more or standard )
 vector<uint8_t> hex2bytes(const string &hex) {
 	vector<uint8_t> r;
 	r.reserve(hex.size() / 2);
@@ -22,10 +21,10 @@ vector<uint8_t> hex2bytes(const string &hex) {
 		r.push_back(static_cast<uint8_t>(stoul(hex.substr(i, 2), nullptr, 16)));
 	return r;
 }
-struct WpaHashEntry { //TODO use MAcAddr ? (ash needds to be same)
+struct WpaHashEntry {
 	vector<uint8_t> mic; // 16 bytes
-	vector<uint8_t> ap_mac;
-	vector<uint8_t> sta_mac;
+	MacAddr ap_mac;
+	MacAddr sta_mac;
 	vector<uint8_t> ssid;
 	vector<uint8_t> anonce; // 32 bytes
 	vector<uint8_t> eapol;	// EAPOL frame, MIC position zeroed

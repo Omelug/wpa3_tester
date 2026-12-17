@@ -21,7 +21,8 @@ void setup_attack(RunStatus &rs) {
         const auto src = cfg_dir / f;
         if(exists(src)) copy_f(src, rs.run_folder() / f);
     }
-	//TODO  why this need to be before setup of fake MAC addresses?
+	// must run before MAC spoofing
+	// setup uses real MACs, PTK = PRF(PMK, ANonce, SNonce, AA, SPA)
 	components::client_ap_setup_t(rs);
 	//needs to be spoofed because PTK = PRF(PMK, ANonce, SNonce, AA, SPA)
 	const auto rogue_ap = rs.get_actor("rogue_ap");

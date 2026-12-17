@@ -340,7 +340,8 @@ described_str iperf_log_has_zero_plain(const path &log_path, const TimeWindow &w
 	string line;
 	int streak = 0, max_streak = 0;
 	bool any_zero = false;
-	float last_iv = -999.0f; //TODO what is this number ?
+	constexpr float NO_INTERVAL = -999.0f; // sentinel: no interval seen yet (commit checks < -900)
+	float last_iv = NO_INTERVAL;
 	bool cur_iv_has_data = false;
 	bool cur_iv_has_zero = false;
 	// commit the accumulated zero-status of the previous interval and reset

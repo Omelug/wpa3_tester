@@ -55,33 +55,25 @@ frame_raw_t beacon_to_probe_resp(const frame_raw_t &beacon_raw, const Channel &r
 	// IEs: skip TIM, patch DS_SET and HT_OPERATION channel
 	const uint8_t *ies = beacon_raw.data() + ie_start;
 	const size_t ies_len = beacon_raw.size() - ie_start;
-	for(size_t i = 0; i + dot11::IE_HDR_SIZE <= ies_len;) {
-		const uint8_t tag = ies[i], len = ies[i + 1];
-		if(i + dot11::IE_HDR_SIZE + len > ies_len) { break; }
-		if(tag == dot11::IE_TIM) {
-			i += dot11::IE_HDR_SIZE + len;
-			continue;
-		}
+	dot11::foreach_ie(ies, ies_len, [&](const uint8_t tag, const std::span<const uint8_t> data) {
+		if(tag == dot11::IE_TIM) return;
 		if(tag == dot11::IE_DS_PARAM_SET) {
 			resp.push_back(tag);
 			resp.push_back(1);
 			resp.push_back(rogue_channel.ch_num);
-			i += dot11::IE_HDR_SIZE + len;
-			continue;
+			return;
 		}
-		if(tag == dot11::IE_HT_OPERATION && len >= 1) {
+		if(tag == dot11::IE_HT_OPERATION && data.size() >= 1) {
 			resp.push_back(tag);
-			resp.push_back(len);
+			resp.push_back(static_cast<uint8_t>(data.size()));
 			resp.push_back(rogue_channel.ch_num);
-			resp.insert(resp.end(), ies + i + dot11::IE_HDR_SIZE + 1, ies + i + dot11::IE_HDR_SIZE + len);
-			i += dot11::IE_HDR_SIZE + len;
-			continue;
+			resp.insert(resp.end(), data.begin() + 1, data.end());
+			return;
 		}
 		resp.push_back(tag);
-		resp.push_back(len);
-		resp.insert(resp.end(), ies + i + dot11::IE_HDR_SIZE, ies + i + dot11::IE_HDR_SIZE + len);
-		i += dot11::IE_HDR_SIZE + len;
-	}
+		resp.push_back(static_cast<uint8_t>(data.size()));
+		resp.insert(resp.end(), data.begin(), data.end());
+	});
 	return resp;
 }
 bool is_eapol(const frame_raw_t &raw) {
@@ -162,17 +154,9 @@ void start_ap(RunStatus &rs, const string &ap_iface, const ActorPtr &base_actor,
 	const uint8_t *ies = beacon_raw.data() + ie_start;
 	const size_t ies_len = beacon_raw.size() - ie_start;
 	// extract SSID
-	string ap_ssid;
-	for(size_t i = 0; i + dot11::IE_HDR_SIZE <= ies_len;) {
-		const uint8_t tag = ies[i], len = ies[i + 1];
-		if(i + dot11::IE_HDR_SIZE + len > ies_len) { break; }
-		if(tag == dot11::IE_SSID) {
-			ap_ssid = string(reinterpret_cast<const char *>(ies + i + dot11::IE_HDR_SIZE), len);
-			break;
-		}
-		i += dot11::IE_HDR_SIZE + len;
-	}
-	if(ap_ssid.empty()) { throw run_err("invalid beacon for start ap"); }
+	const auto ssid_span = dot11::find_ie(ies, ies_len, dot11::IE_SSID);
+	if(ssid_span.empty()) { throw run_err("invalid beacon for start ap"); }
+	const string ap_ssid(reinterpret_cast<const char *>(ssid_span.data()), ssid_span.size());
 	const optional<string> &netns = base_actor[SK::netns];
 	// build head: 802.11 frame from start up to (not incl.) TIM IE
 	frame_raw_t head_bytes(beacon_raw.begin() + rt_len, beacon_raw.begin() + static_cast<ptrdiff_t>(ie_start));
@@ -182,20 +166,16 @@ void start_ap(RunStatus &rs, const string &ap_iface, const ActorPtr &base_actor,
 	}
 	frame_raw_t tail_bytes;
 	bool past_tim = false;
-	for(size_t i = 0; i + dot11::IE_HDR_SIZE <= ies_len;) {
-		const uint8_t tag = ies[i], len = ies[i + 1];
-		if(i + dot11::IE_HDR_SIZE + len > ies_len) { break; }
+	dot11::foreach_ie(ies, ies_len, [&](const uint8_t tag, const std::span<const uint8_t> data) {
 		if(tag == dot11::IE_TIM) {
 			past_tim = true;
-			i += dot11::IE_HDR_SIZE + len;
-			continue;
+			return;
 		}
 		auto &dst = past_tim ? tail_bytes : head_bytes;
 		dst.push_back(tag);
-		dst.push_back(len);
-		dst.insert(dst.end(), ies + i + dot11::IE_HDR_SIZE, ies + i + dot11::IE_HDR_SIZE + len);
-		i += dot11::IE_HDR_SIZE + len;
-	}
+		dst.push_back(static_cast<uint8_t>(data.size()));
+		dst.insert(dst.end(), data.begin(), data.end());
+	});
 	auto to_hex = [](const frame_raw_t &b) {
 		ostringstream ss;
 		for(const uint8_t x: b) { ss << hex << setw(2) << setfill('0') << static_cast<int>(x); }
@@ -327,66 +307,38 @@ static size_t mgmt_ie_start(const frame_raw_t &raw) {
 																			 : dot11::ASSOC_REQ_FIXED;
 	return hdr + sizeof(dot11::MgmtHdr) + fixed;
 }
-// return mutable span over the data bytes of the first IE matching tag
-// return empty span if not found
-static std::span<uint8_t> find_ie_data(frame_raw_t &raw, const dot11::IE tag) {
-	const size_t ie_start = mgmt_ie_start(raw);
-	for(size_t i = ie_start; i + 1 < raw.size();) {
-		const uint8_t ie_len = raw[i + 1];
-		if(i + dot11::IE_HDR_SIZE + ie_len > raw.size()) break;
-		if(raw[i] == static_cast<uint8_t>(tag)) return { raw.data() + i + dot11::IE_HDR_SIZE, ie_len };
-		i += dot11::IE_HDR_SIZE + ie_len;
-	}
-	return {};
-}
 void patch_ht_operation_in_frame(frame_raw_t &raw, const uint8_t channel) {
-	const auto data = find_ie_data(raw, dot11::IE_HT_OPERATION);
+	const auto data = dot11::find_ie(raw, mgmt_ie_start(raw), dot11::IE_HT_OPERATION);
 	if(!data.empty()) { data[0] = channel; }
 }
 void patch_ds_param_in_frame(frame_raw_t &raw, const uint8_t channel) {
-	const auto data = find_ie_data(raw, dot11::IE_DS_PARAM_SET);
+	const auto data = dot11::find_ie(raw, mgmt_ie_start(raw), dot11::IE_DS_PARAM_SET);
 	if(!data.empty()) { data[0] = channel; }
 }
 void patch_vht_center_in_frame(frame_raw_t &raw, const uint8_t center_ch) {
-	const auto data = find_ie_data(raw, dot11::IE_VHT_OPERATION);
+	const auto data = dot11::find_ie(raw, mgmt_ie_start(raw), dot11::IE_VHT_OPERATION);
 	if(data.size() >= dot11::VHT_OP_MIN_SIZE && data[0] == dot11::VHT_OP_WIDTH_80MHZ) {
 		data[dot11::VHT_OP_CENTER_CH0_OFF] = center_ch;
 	}
 }
 void remove_ie(frame_raw_t &raw, const dot11::IE tag) {
-	const size_t ie_start = mgmt_ie_start(raw);
-	for(size_t i = ie_start; i + 1 < raw.size();) {
-		const uint8_t ie_len = raw[i + 1];
-		if(i + dot11::IE_HDR_SIZE + ie_len > raw.size()) { break; }
-		if(raw[i] == static_cast<uint8_t>(tag)) {
-			raw.erase(raw.begin() + static_cast<ptrdiff_t>(i),
-				raw.begin() + static_cast<ptrdiff_t>(i + dot11::IE_HDR_SIZE + ie_len));
-			return;
-		}
-		i += dot11::IE_HDR_SIZE + ie_len;
-	}
+	bool done = false;
+	dot11::foreach_ie(raw, mgmt_ie_start(raw), [&](const uint8_t t, std::span<uint8_t>) -> bool {
+		if(!done && t == static_cast<uint8_t>(tag)) { done = true; return true; }
+		return false;
+	});
 }
 void rewrite_ssid_in_frame(frame_raw_t &raw, const string &new_ssid) {
-	const size_t ie_start = mgmt_ie_start(raw);
-	if(raw.size() < ie_start + dot11::IE_HDR_SIZE) { return; }
-	for(size_t i = ie_start; i + 1 < raw.size();) {
-		if(raw[i] == dot11::IE_SSID) {
-			const size_t old_len = raw[i + 1];
-			const size_t new_len = min(new_ssid.size(), static_cast<size_t>(dot11::SSID_MAX_LEN));
-			const auto it = raw.begin() + static_cast<ptrdiff_t>(i + dot11::IE_HDR_SIZE);
-			raw.erase(it, it + static_cast<ptrdiff_t>(old_len));
-			raw.insert(raw.begin() + static_cast<ptrdiff_t>(i + dot11::IE_HDR_SIZE),
-				reinterpret_cast<const uint8_t *>(new_ssid.data()),
-				reinterpret_cast<const uint8_t *>(new_ssid.data()) + new_len);
-			raw[i + 1] = static_cast<uint8_t>(new_len);
-			return;
-		}
-		const size_t step = dot11::IE_HDR_SIZE + raw[i + 1];
-		if(i + step > raw.size()) {
-			break; // malformed IE: claimed length exceeds frame
-		}
-		i += step;
-	}
+	const auto data = dot11::find_ie(raw, mgmt_ie_start(raw), dot11::IE_SSID);
+	if(data.data() == nullptr) return;
+	const size_t new_len = min(new_ssid.size(), dot11::SSID_MAX_LEN);
+	const size_t off = static_cast<size_t>(data.data() - raw.data());
+	auto it = raw.erase(raw.begin() + static_cast<ptrdiff_t>(off),
+		raw.begin() + static_cast<ptrdiff_t>(off + data.size()));
+	raw.insert(it,
+		reinterpret_cast<const uint8_t *>(new_ssid.data()),
+		reinterpret_cast<const uint8_t *>(new_ssid.data()) + new_len);
+	raw[off - 1] = static_cast<uint8_t>(new_len);
 }
 void rewrite_bssid_in_frame(frame_raw_t &raw, const MacAddr &bssid) {
 	const uint16_t rt_len = radiotap::get_rt_len(raw);
@@ -400,40 +352,27 @@ void rewrite_bssid_in_frame(frame_raw_t &raw, const MacAddr &bssid) {
 // zeroes PMKID count and removes the 16-byte entries
 // fixes IE length field
 void strip_pmkid_from_rsn_ie(frame_raw_t &raw) {
-	const size_t ie_start = mgmt_ie_start(raw);
-	if(raw.size() < ie_start + dot11::IE_HDR_SIZE) { return; }
-	for(size_t i = ie_start; i + 1 < raw.size();) {
-		const uint8_t ie_len = raw[i + 1];
-		if(i + dot11::IE_HDR_SIZE + ie_len > raw.size()) { break; }
-		if(raw[i] == dot11::IE_RSN) {
-			// version+group+pw_count+pw(4n)+akm_count+akm(4n)+caps+pmkid_count
-			size_t off = dot11::RSN_VERSION_SIZE + dot11::RSN_GROUP_SIZE;
-			if(off + dot11::RSN_COUNT_SIZE > ie_len) { return; }
-			off += dot11::RSN_COUNT_SIZE +
-				(static_cast<uint16_t>(raw[i + dot11::IE_HDR_SIZE + off]) |
-					(static_cast<uint16_t>(raw[i + dot11::IE_HDR_SIZE + off + 1]) << 8)) *
-					dot11::RSN_SUITE_SIZE;
-			if(off + dot11::RSN_COUNT_SIZE > ie_len) { return; }
-			off += dot11::RSN_COUNT_SIZE +
-				(static_cast<uint16_t>(raw[i + dot11::IE_HDR_SIZE + off]) |
-					(static_cast<uint16_t>(raw[i + dot11::IE_HDR_SIZE + off + 1]) << 8)) *
-					dot11::RSN_SUITE_SIZE;
-			off += dot11::RSN_CAPS_SIZE;
-			if(off + dot11::RSN_COUNT_SIZE > ie_len) { return; }
-			const uint16_t pmkid_cnt = static_cast<uint16_t>(raw[i + dot11::IE_HDR_SIZE + off]) |
-				static_cast<uint16_t>(raw[i + dot11::IE_HDR_SIZE + off + 1]) << 8;
-			if(pmkid_cnt == 0) { return; }
-			raw[i + dot11::IE_HDR_SIZE + off] = 0;
-			raw[i + dot11::IE_HDR_SIZE + off + 1] = 0;
-			const size_t pmkid_bytes = pmkid_cnt * dot11::RSN_PMKID_SIZE;
-			raw.erase(raw.begin() + static_cast<ptrdiff_t>(i + dot11::IE_HDR_SIZE + off + dot11::RSN_COUNT_SIZE),
-				raw.begin() +
-					static_cast<ptrdiff_t>(i + dot11::IE_HDR_SIZE + off + dot11::RSN_COUNT_SIZE + pmkid_bytes));
-			raw[i + 1] = static_cast<uint8_t>(ie_len - pmkid_bytes);
-			return;
-		}
-		i += dot11::IE_HDR_SIZE + ie_len;
-	}
+	const auto ie_data = dot11::find_ie(raw, mgmt_ie_start(raw), dot11::IE_RSN);
+	if(ie_data.data() == nullptr) return;
+	const size_t ie_len = ie_data.size();
+	const size_t base = static_cast<size_t>(ie_data.data() - raw.data());
+	// version+group+pw_count+pw(4n)+akm_count+akm(4n)+caps+pmkid_count
+	size_t off = dot11::RSN_VERSION_SIZE + dot11::RSN_GROUP_SIZE;
+	if(off + dot11::RSN_COUNT_SIZE > ie_len) return;
+	off += dot11::RSN_COUNT_SIZE + byte_order::load_le<uint16_t>(ie_data, off) * dot11::RSN_SUITE_SIZE;
+	if(off + dot11::RSN_COUNT_SIZE > ie_len) return;
+	off += dot11::RSN_COUNT_SIZE + byte_order::load_le<uint16_t>(ie_data, off) * dot11::RSN_SUITE_SIZE;
+	off += dot11::RSN_CAPS_SIZE;
+	if(off + dot11::RSN_COUNT_SIZE > ie_len) return;
+	const uint16_t pmkid_cnt = byte_order::load_le<uint16_t>(ie_data, off);
+	if(pmkid_cnt == 0) return;
+	raw[base + off]     = 0;
+	raw[base + off + 1] = 0;
+	const size_t pmkid_bytes = pmkid_cnt * dot11::RSN_PMKID_SIZE;
+	raw.erase(
+		raw.begin() + static_cast<ptrdiff_t>(base + off + dot11::RSN_COUNT_SIZE),
+		raw.begin() + static_cast<ptrdiff_t>(base + off + dot11::RSN_COUNT_SIZE + pmkid_bytes));
+	raw[base - 1] = static_cast<uint8_t>(ie_len - pmkid_bytes);
 }
 // strip all power-management capabilities from a raw Assoc{Req,Resp} frame
 // works on both directions (STA->AP and AP->STA)
@@ -446,42 +385,26 @@ void strip_power_mgmt_caps(frame_raw_t &raw) {
 	if(cap_off + sizeof(uint16_t) <= raw.size()) {
 		raw[cap_off + 1] &= static_cast<uint8_t>(~static_cast<uint8_t>(dot11::CAP_APSD >> 8)); // clear APSD (B11)
 	}
-	const size_t ie_start = mgmt_ie_start(raw);
-	for(size_t i = ie_start; i + 1 < raw.size();) {
-		const uint8_t ie_id = raw[i];
-		const uint8_t ie_len = raw[i + 1];
-		if(i + dot11::IE_HDR_SIZE + ie_len > raw.size()) { break; }
+	dot11::foreach_ie(raw, mgmt_ie_start(raw), [](const uint8_t ie_id, std::span<uint8_t> data) -> bool {
 		// S-APSD: remove TSPEC IE entirely
-		if(ie_id == dot11::IE_TSPEC) {
-			raw.erase(raw.begin() + static_cast<ptrdiff_t>(i),
-				raw.begin() + static_cast<ptrdiff_t>(i + dot11::IE_HDR_SIZE + ie_len));
-			continue; // i unchanged - now points to next IE
-		}
+		if(ie_id == dot11::IE_TSPEC) return true;
 		// U-APSD: QoS Capability IE - clear per-AC U-APSD bits
-		if(ie_id == dot11::IE_QOS_CAPABILITY && ie_len >= 1) {
-			raw[i + dot11::IE_HDR_SIZE] &= static_cast<uint8_t>(~dot11::QOS_INFO_UAPSD_AC_MASK);
-		}
+		if(ie_id == dot11::IE_QOS_CAPABILITY && !data.empty())
+			data[0] &= static_cast<uint8_t>(~dot11::QOS_INFO_UAPSD_AC_MASK);
 		// U-APSD: WME Information (STA->AP, subtype 0x00) or Parameter (AP->STA, subtype 0x01) IE
-		else if(ie_id == dot11::IE_VENDOR_SPECIFIC && ie_len >= dot11::WME_MIN_LEN) {
-			const uint8_t *d = &raw[i + dot11::IE_HDR_SIZE];
-			if(std::equal(dot11::WME_OUI_TYPE.begin(), dot11::WME_OUI_TYPE.end(), d) &&
-				(d[4] == dot11::WME_SUBTYPE_INFO || d[4] == dot11::WME_SUBTYPE_PARAM)) {
-				raw[i + dot11::IE_HDR_SIZE + dot11::WME_QOS_INFO_OFF] &=
-					static_cast<uint8_t>(~(dot11::QOS_INFO_UAPSD_AC_MASK | 0x80u));
-			}
+		else if(ie_id == dot11::IE_VENDOR_SPECIFIC && data.size() >= dot11::WME_MIN_LEN) {
+			if(std::equal(dot11::WME_OUI_TYPE.begin(), dot11::WME_OUI_TYPE.end(), data.data()) &&
+				(data[4] == dot11::WME_SUBTYPE_INFO || data[4] == dot11::WME_SUBTYPE_PARAM))
+				data[dot11::WME_QOS_INFO_OFF] &= static_cast<uint8_t>(~(dot11::QOS_INFO_UAPSD_AC_MASK | 0x80u));
 		}
 		// WNM Sleep: clear bit 17 of Extended Capabilities IE
-		else if(ie_id == dot11::IE_EXTENDED_CAPS && ie_len > dot11::EXTENDED_CAPS_WNM_SLEEP_BYTE) {
-			raw[i + dot11::IE_HDR_SIZE + dot11::EXTENDED_CAPS_WNM_SLEEP_BYTE] &=
-				static_cast<uint8_t>(~dot11::EXTENDED_CAPS_WNM_SLEEP_MASK);
-		}
+		else if(ie_id == dot11::IE_EXTENDED_CAPS && data.size() > dot11::EXTENDED_CAPS_WNM_SLEEP_BYTE)
+			data[dot11::EXTENDED_CAPS_WNM_SLEEP_BYTE] &= static_cast<uint8_t>(~dot11::EXTENDED_CAPS_WNM_SLEEP_MASK);
 		// TWT: clear Requester/Responder bits in HE Capabilities Extended IE
-		else if(ie_id == dot11::IE_EXT_TAG && ie_len >= 2 &&
-			raw[i + dot11::IE_HDR_SIZE] == static_cast<uint8_t>(dot11::IE_EXT_HE_CAPS)) {
-			raw[i + dot11::IE_HDR_SIZE + 1] &=
-				static_cast<uint8_t>(~(dot11::HE_MAC_TWT_REQUESTER | dot11::HE_MAC_TWT_RESPONDER));
-		}
-		i += dot11::IE_HDR_SIZE + ie_len;
-	}
+		else if(ie_id == dot11::IE_EXT_TAG && data.size() >= 2 &&
+			data[0] == static_cast<uint8_t>(dot11::IE_EXT_HE_CAPS))
+			data[1] &= static_cast<uint8_t>(~(dot11::HE_MAC_TWT_REQUESTER | dot11::HE_MAC_TWT_RESPONDER));
+		return false;
+	});
 }
 }

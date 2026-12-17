@@ -50,7 +50,7 @@ FrameProcess McMitm::handle_open_auth(const MacAddr &addr2, const frame_raw_t &r
 	}
 	return CONTINUE;
 }
-void McMitm::send_synth_assoc_resp(const MacAddr &sta_mac) const { //TODO cant be simplified with ie.h ?
+void McMitm::send_synth_assoc_resp(const MacAddr &sta_mac) const {
 	const MacAddr rogue_mac = ap.get(SK::mac);
 	const uint16_t rt_len = radiotap::get_rt_len(beacon_raw_);
 	const size_t fixed_off = rt_len + sizeof(dot11::MgmtHdr);
@@ -64,25 +64,17 @@ void McMitm::send_synth_assoc_resp(const MacAddr &sta_mac) const { //TODO cant b
 	if(beacon_raw_.size() > ie_start) {
 		const uint8_t *ies = beacon_raw_.data() + ie_start;
 		const size_t ie_len = beacon_raw_.size() - ie_start;
-		for(size_t i = 0; i + 2 <= ie_len; ) {
-			const auto tag = static_cast<dot11::IE>(ies[i]);
-			const uint8_t len = ies[i + 1];
-			if(i + 2 + len > ie_len) break;
-			const std::span data{ies + i + 2, len};
-			if(tag == dot11::IE_SSID || tag == dot11::IE_TIM || tag == dot11::IE_DS_PARAM_SET) {
-				i += 2 + len;
-				continue;
-			}
-			if(tag == dot11::IE_HT_OPERATION && len >= 1) {
+		dot11::foreach_ie(ies, ie_len, [&](const uint8_t tag_u8, const std::span<const uint8_t> data) {
+			const auto tag = static_cast<dot11::IE>(tag_u8);
+			if(tag == dot11::IE_SSID || tag == dot11::IE_TIM || tag == dot11::IE_DS_PARAM_SET) return;
+			if(tag == dot11::IE_HT_OPERATION && data.size() >= 1) {
 				std::vector ht(data.begin(), data.end());
 				ht[0] = netconfig.rogue_channel.ch_num;
 				dot11::push_ie(frame, tag, std::span<const uint8_t>{ht});
-				i += 2 + len;
-				continue;
+				return;
 			}
 			dot11::push_ie(frame, tag, data);
-			i += 2 + len;
-		}
+		});
 	}
 	strip_power_mgmt_caps(frame);
 	send_to_rogue(ensure_radiotap(frame));

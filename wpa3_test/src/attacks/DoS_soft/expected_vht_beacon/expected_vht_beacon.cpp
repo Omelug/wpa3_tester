@@ -43,16 +43,13 @@ frame_raw_t build_legacy_beacon(const frame_raw_t &src) {
 	};
 	const uint8_t *ies = src.data() + ie_start;
 	const size_t ies_len = src.size() - ie_start;
-	for(size_t i = 0; i + dot11::IE_HDR_SIZE <= ies_len;) {
-		const uint8_t tag = ies[i], len = ies[i + 1];
-		if(i + dot11::IE_HDR_SIZE + len > ies_len) break;
+	dot11::foreach_ie(ies, ies_len, [&](const uint8_t tag, const std::span<const uint8_t> data) {
 		if(ranges::find(allowed, static_cast<dot11::IE>(tag)) != allowed.end()) {
 			dst.push_back(tag);
-			dst.push_back(len);
-			dst.insert(dst.end(), ies + i + dot11::IE_HDR_SIZE, ies + i + dot11::IE_HDR_SIZE + len);
+			dst.push_back(static_cast<uint8_t>(data.size()));
+			dst.insert(dst.end(), data.begin(), data.end());
 		}
-		i += dot11::IE_HDR_SIZE + len;
-	}
+	});
 	return dst;
 }
 static void inject_legacy_beacons(

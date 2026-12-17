@@ -4,6 +4,8 @@
 #include <map>
 #include <span>
 #include <string_view>
+#include <type_traits>
+#include <vector>
 #include "net_parser/byte_order.h"
 // Information Element definitions for IEEE 802.11-2024 frames
 namespace wpa3_tester::dot11 {
@@ -185,6 +187,48 @@ inline std::span<const uint8_t> find_ext_ie(const uint8_t *ies, const size_t len
 		   ies[pos + IE_HDR_SIZE] == static_cast<uint8_t>(ext_id))
 			return {ies + pos + IE_HDR_SIZE + 1, static_cast<size_t>(l - 1)};
 		pos += IE_HDR_SIZE + l;
+	}
+	return {};
+}
+
+// iterate over all IEs in [ies, ies+len).
+// Calls fn(tag, span<const uint8_t> data) for each valid IE.
+template<typename F>
+void foreach_ie(const uint8_t *ies, const size_t len, F &&fn) {
+	for(size_t pos = 0; pos + IE_HDR_SIZE <= len;) {
+		const uint8_t t = ies[pos], l = ies[pos + 1];
+		if(pos + IE_HDR_SIZE + l > len) break;
+		fn(t, std::span{ies + pos + IE_HDR_SIZE, l});
+		pos += IE_HDR_SIZE + l;
+	}
+}
+
+// mutable iteration over IEs in buf[start..].
+template<typename F>
+void foreach_ie(std::vector<uint8_t> &buf, const size_t start, F &&fn) {
+	for(size_t i = start; i + IE_HDR_SIZE <= buf.size();) {
+		const uint8_t l = buf[i + 1];
+		if(i + IE_HDR_SIZE + l > buf.size()) break;
+		if constexpr(std::is_invocable_r_v<bool, F, uint8_t, std::span<uint8_t>>) {
+			if(fn(buf[i], std::span{buf.data() + i + IE_HDR_SIZE, l})) {
+				buf.erase(buf.begin() + static_cast<ptrdiff_t>(i),
+					buf.begin() + static_cast<ptrdiff_t>(i + IE_HDR_SIZE + l));
+				continue;
+			}
+		} else {
+			fn(buf[i], std::span{buf.data() + i + IE_HDR_SIZE, l});
+		}
+		i += IE_HDR_SIZE + l;
+	}
+}
+
+// returns a mutable view of the data bytes of the first IE matching tag in buf[start..].
+inline std::span<uint8_t> find_ie(std::vector<uint8_t> &buf, const size_t start, const IE tag) {
+	for(size_t i = start; i + IE_HDR_SIZE <= buf.size();) {
+		const uint8_t l = buf[i + 1];
+		if(i + IE_HDR_SIZE + l > buf.size()) break;
+		if(buf[i] == static_cast<uint8_t>(tag)) return {buf.data() + i + IE_HDR_SIZE, l};
+		i += IE_HDR_SIZE + l;
 	}
 	return {};
 }

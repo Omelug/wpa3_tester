@@ -54,10 +54,7 @@ frame_raw_t SsidConfusion::make_confused_beacon(const frame_raw_t &real,
 	memcpy(out.data(), &hdr, sizeof(hdr));
 	memcpy(out.data() + fixed_off, real.data() + fixed_off, sizeof(dot11::BeaconFixed));
 	const bool is_24ghz = rogue_ch.band == WifiBand::BAND_2_4;
-	for(size_t i = 0; i + dot11::IE_HDR_SIZE <= ies_len;) {
-		const uint8_t tag = ies[i];
-		const uint8_t len = ies[i + 1];
-		if(i + dot11::IE_HDR_SIZE + len > ies_len) break;
+	dot11::foreach_ie(ies, ies_len, [&](const uint8_t tag, const std::span<const uint8_t> data) {
 		const size_t pos = out.size();
 		if(tag == static_cast<uint8_t>(dot11::IE_SSID) && confused_ssid) {
 			const size_t new_len = min(confused_ssid->size(), dot11::SSID_MAX_LEN);
@@ -70,20 +67,21 @@ frame_raw_t SsidConfusion::make_confused_beacon(const frame_raw_t &real,
 		                       tag == static_cast<uint8_t>(dot11::IE_VHT_CAPS))) {
 			// VHT IEs are invalid on 2.4 GHz
 		} else {
-			out.insert(out.end(), ies + i, ies + i + dot11::IE_HDR_SIZE + len);
+			out.push_back(tag);
+			out.push_back(static_cast<uint8_t>(data.size()));
+			out.insert(out.end(), data.begin(), data.end());
 			if((tag == static_cast<uint8_t>(dot11::IE_DS_PARAM_SET) ||
-				tag == static_cast<uint8_t>(dot11::IE_HT_OPERATION))&& len >= 1) {
+				tag == static_cast<uint8_t>(dot11::IE_HT_OPERATION)) && data.size() >= 1) {
 				out[pos + dot11::IE_HDR_SIZE] = rogue_ch.ch_num;
-			} else if(tag == static_cast<uint8_t>(dot11::IE_TIM) && len >= 4) {
+			} else if(tag == static_cast<uint8_t>(dot11::IE_TIM) && data.size() >= 4) {
 				// TIM bitmap 0xFF: signals pending traffic for all STAs -> keeping clients awake (on PS-Poll)
 				//FIXME its only fallback? - not correct solution, but client will be awake for longer time
 				fill(out.begin() + static_cast<ptrdiff_t>(pos + dot11::IE_HDR_SIZE + 3),
-					out.begin() + static_cast<ptrdiff_t>(pos + dot11::IE_HDR_SIZE + len),
+					out.begin() + static_cast<ptrdiff_t>(pos + dot11::IE_HDR_SIZE + data.size()),
 					uint8_t{0xFF});
 			}
 		}
-		i += dot11::IE_HDR_SIZE + len;
-	}
+	});
 	return out;
 }
 }

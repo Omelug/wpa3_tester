@@ -37,12 +37,10 @@ static void patch_ies(frame_raw_t &raw, const Channel &ap_channel) {
 	if(ie_start >= raw.size()) return;
 	struct IESpan { uint8_t tag; vector<uint8_t> data; };
 	vector<IESpan> ies;
-	for(size_t i = ie_start; i + 1 < raw.size();) {
-		const uint8_t tag = raw[i], len = raw[i + 1];
-		if(i + dot11::IE_HDR_SIZE + len > raw.size()) break;
-		ies.push_back({tag, {raw.begin() + static_cast<ptrdiff_t>(i + dot11::IE_HDR_SIZE), raw.begin() + static_cast<ptrdiff_t>(i + dot11::IE_HDR_SIZE + len)}});
-		i += dot11::IE_HDR_SIZE + len;
-	}
+	dot11::foreach_ie(raw.data() + ie_start, raw.size() - ie_start,
+		[&](const uint8_t tag, const std::span<const uint8_t> data) {
+			ies.push_back({tag, {data.begin(), data.end()}});
+		});
 	// keep only whitelisted IEs
 	erase_if(ies, [](const IESpan &ie) {
 		static constexpr array kept_ids = {

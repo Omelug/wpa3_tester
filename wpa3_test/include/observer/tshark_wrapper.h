@@ -1,16 +1,16 @@
 #pragma once
 #include <cstdint>
 #include <optional>
+#include <string_view>
 #include "config/RunStatus.h"
 #include "graph/graph_elements.h"
 #include "logger/log.h"
+#include "net_parser/dot11/ie.h"
+#include "net_parser/kde_defs.h"
 #include "overview/described.h"
 namespace wpa3_tester::observer::tshark {
-// RSN Capabilities field bitmasks (802.11-2024 Table 9-258)
-constexpr uint16_t RSN_CAP_MFPR = 0x0040; // bit 6  - Management Frame Protection Required
-constexpr uint16_t RSN_CAP_MFPC = 0x0080; // bit 7  - Management Frame Protection Capable
-constexpr uint16_t RSN_CAP_PBAC = 0x1000; // bit 12 - Protected Block Ack Agreement Capable
-constexpr uint16_t RSN_CAP_OCVC = 0x4000; // bit 14 - Operating Channel Validation Capable
+// Transition Disable KDE hex prefix for tshark hex-string search: Type(dd)+Len(05)+OUI(506f9a)+DataType(20)
+constexpr std::string_view TD_KDE_HEX_PREFIX = "dd05506f9a20";
 std::string or_filter(const std::vector<std::string> &mac_filters);
 std::string masked_mac_filter_5(const RunStatus &rs);
 std::string all_actors_mac_filter(const RunStatus &rs, bool broadcast = false);

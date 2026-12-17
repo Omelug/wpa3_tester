@@ -11,6 +11,7 @@
 #include "logger/log.h"
 #include "observer/observers.h"
 #include "system/hw_capabilities.h"
+#include "net_parser/kde_defs.h"
 #include "system/utils.h"
 namespace wpa3_tester::observer::tshark {
 using namespace std;
@@ -266,7 +267,7 @@ path tshark_graph(const RunStatus &rs, const string &actor_name, const vector<un
 		g.ymax = *max_it;
 	}
 	double pad = (g.ymax - g.ymin) * 0.5;
-	if(pad == 0) pad = 1.0; //TODO hardcoded
+	if(pad == 0) pad = 1.0; // all sizes identical: use unit padding so gnuplot has a visible Y range
 	g.ymin = max(0.0, g.ymin - pad); // packet sizes can't be negative
 	g.ymax += pad;
 	g.gpcmd("set tmargin 5");
@@ -362,7 +363,7 @@ static optional<bool> ocv_from_pcap(const path &pcap_path, const string &frame_f
 			try {
 				const auto val = stoul(token, nullptr, 0);
 				found = true;
-				if(val & RSN_CAP_OCVC) return true;
+				if(val & dot11::RSN_CAPS_OCVC) return true;
 			} catch(const std::exception &e) {
 				log(LogLevel::WARNING, "Invalid RSN capabilities token '{}': {}", token, e.what());
 			}
@@ -442,7 +443,7 @@ static optional<bool> pbac_from_pcap(const path &pcap_path, const string &frame_
 			try {
 				const auto val = stoul(token, nullptr, 0);
 				found = true;
-				if(val & RSN_CAP_PBAC) return true;
+				if(val & dot11::RSN_CAPS_PBAC) return true;
 			} catch(const std::exception &e) {
 				log(LogLevel::WARNING, "Invalid RSN capabilities token '{}': {}", token, e.what());
 			}
@@ -570,9 +571,9 @@ string ap_trans_disable_from_eapol_pcap(
 	//   20       = data type (Transition Disable KDE)
 	//   XX       = bitmap (1 byte): bit0=disable WPA2-Personal, bit1=disable SAE w/o PK,
 	//                               bit2=disable WPA2-Enterprise, bit3=disable OWE transition
-	const auto pos = raw.find("dd05506f9a20"); //TODO add net_parser
+	const auto pos = raw.find(TD_KDE_HEX_PREFIX);
 	if(pos == string::npos) { return {}; }
-	const string bitmap = raw.substr(pos + 12, 2);
+	const string bitmap = raw.substr(pos + TD_KDE_HEX_PREFIX.size(), 2);
 	if(bitmap.size() < 2) { return {}; }
 	return "0x" + bitmap;
 }
@@ -590,7 +591,7 @@ described_bool pbac_from_pcap_client(const path &pcap_path, const string &client
 	result += { pbac_from_pcap(pcap_path, filter), "client_pcap" };
 	return result;
 }
-// RSN Capabilities: RSN_CAP_MFPR (bit 6), RSN_CAP_MFPC (bit 7), 802.11-2024 Table 9-264
+// RSN Capabilities: RSN_CAPS_MFP_REQUIRED (bit 6), RSN_CAPS_MFP_CAPABLE (bit 7), 802.11-2024 Table 9-264
 string client_mfp_from_pcap(const path &pcap_path, const string &client_mac) {
 	if(!exists(pcap_path)) { return {}; }
 	string filter = "wlan.fc.type_subtype == 0x0004 || wlan.fc.type_subtype == 0x0000";
@@ -616,8 +617,8 @@ string client_mfp_from_pcap(const path &pcap_path, const string &client_mac) {
 			if(token.empty()) { continue; }
 			try {
 				const auto caps = stoul(token, nullptr, 0);
-				if(caps & RSN_CAP_MFPR) { return "REQUIRED"; }
-				if(caps & RSN_CAP_MFPC) {
+				if(caps & dot11::RSN_CAPS_MFP_REQUIRED) { return "REQUIRED"; }
+				if(caps & dot11::RSN_CAPS_MFP_CAPABLE) {
 					result = "OPTIONAL";
 				} else if(result.empty()) {
 					result = "OFF";

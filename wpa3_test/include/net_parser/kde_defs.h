@@ -14,6 +14,14 @@ namespace wpa3_tester::kde {
 
 constexpr uint8_t  KDE_TYPE     = 0xDD; // same as IE_VENDOR_SPECIFIC; see NOTE 10 in Sec. 12.7.2
 constexpr uint8_t  IEEE_OUI[3]  = {0x00, 0x0F, 0xAC};
+constexpr uint8_t  WFA_OUI[3]   = {0x50, 0x6F, 0x9A}; // Wi-Fi Alliance OUI
+
+// Transition Disable KDE - Wi-Fi Alliance, Wi-Fi Specification 3.5, chapter 8
+// OUI=WFA_OUI, DataType=0x20, Data=1-byte bitmap
+// bit0=disable WPA2-Personal, bit1=disable SAE w/o PK, bit2=disable WPA2-Enterprise, bit3=disable OWE transition
+constexpr uint8_t          TD_KDE_DATA_TYPE = 0x20;
+constexpr uint8_t          TD_KDE_LEN       = 0x05; // KDE_LEN_OVERHEAD(4) + bitmap(1)
+
 // KDE header = Type(1) + Length(1) + OUI(3) + DataType(1)
 constexpr size_t   KDE_OFF_TYPE      = 0;
 constexpr size_t   KDE_OFF_LEN       = KDE_OFF_TYPE + 1;

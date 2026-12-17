@@ -4,9 +4,7 @@
 #include <string>
 #include <vector>
 #include "config/RunSuiteStatus.h"
-namespace wpa3_tester::overview {
-struct HtmlGuard;
-}
+#include "overview/html_guard.h"
 namespace wpa3_tester::visual::reflection_attack_filler {
 struct ReflectionAttackTestEntry {
 	std::string test_name;

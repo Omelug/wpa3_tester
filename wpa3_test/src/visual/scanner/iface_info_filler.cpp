@@ -87,7 +87,7 @@ IfaceInfoTestEntry IfaceInfoTestEntry::parse(const path &test_folder) {
 				e.start_ap_hostapd_ok = ap.value("ok", false);
 				e.start_ap_hostapd_ms = ap.value("ms", -1);
 			}
-		} catch(const exception &ex) { e.driver_summary = "? (" + ex.what() + ")"; }
+		} catch(const exception &ex) { e.driver_summary = string("? (") + ex.what() + ")"; }
 	} else {
 		e.hw_summary = "?";
 	}

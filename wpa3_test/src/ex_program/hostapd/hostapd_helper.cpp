@@ -497,8 +497,8 @@ string mfp_from_ap_log(const path &log_path, const MacAddr &client_mac, const Ti
 			const auto ie = parse_rsn_ie_line(line);
 			if(!ie || ie->raw.size() < ie->caps_off + 2) continue;
 			const uint16_t caps = ie->raw[ie->caps_off] | (static_cast<uint16_t>(ie->raw[ie->caps_off + 1]) << 8);
-			if(caps & observer::tshark::RSN_CAP_MFPR) return "REQUIRED";
-			if(caps & observer::tshark::RSN_CAP_MFPC) return "OPTIONAL";
+			if(caps & dot11::RSN_CAPS_MFP_REQUIRED) return "REQUIRED";
+			if(caps & dot11::RSN_CAPS_MFP_CAPABLE) return "OPTIONAL";
 			return "OFF";
 		}
 		if(mfp_fallback.empty()){

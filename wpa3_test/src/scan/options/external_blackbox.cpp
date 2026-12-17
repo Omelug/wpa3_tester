@@ -110,7 +110,7 @@ static pcap_t *open_scan_pcap(const string &iface, const ActorPtr &scanner){
 	return handle;
 }
 vector<EntityInfo> RunStatus::list_external_entities(const string &iface, const size_t timeout_sec,
-													const vector<uint8_t> &channels){ //FIXME Cnannel struct with band
+													const vector<uint8_t> &channels){ //FIXME Channel struct with band
 	if(channels.empty()) throw setup_err("No channels specified for scanning");
 	const ActorPtr scanner(make_shared<Actor_Config_internal>());
 	scanner->set(SK::iface, iface);
@@ -206,8 +206,6 @@ bool RunStatus::process_single_pdu(
 		solve_new_pdu(frame, seen, assoc);
 	} catch(const exception &e) {
 		log(LogLevel::ERROR, "solve_new_pdu failed: {}", e.what());
-	} catch(cisont exception &e) {
-		log(LogLevel::ERROR, "solve_new_pdu failed: unknown exception {}", e.what());
 	}
 	if (seen.size() > before_seen) {
 		for (const auto &[mac, actor] : seen) {

@@ -39,6 +39,7 @@
       <w>UUUUUU</w>
       <w>WIGTK</w>
       <w>XXXXXX</w>
+      <w>Xclang</w>
       <w>aabbccddee</w>
       <w>acces</w>
       <w>acker</w>
@@ -147,6 +148,7 @@
       <w>firmaware</w>
       <w>firstboot</w>
       <w>fmtloc</w>
+      <w>fpch</w>
       <w>fprintf</w>
       <w>frametype</w>
       <w>freqs</w>

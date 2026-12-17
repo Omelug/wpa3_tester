@@ -65,12 +65,11 @@ public:
 	void run(const std::string &process_name, const std::vector<std::string> &cmd,
 		const std::filesystem::path &working_dir = {}, const std::filesystem::path &logging_dir = {});
 	void allow_history(const std::string &actor_name);
-	//TODO leave here for future optimization, i
-	void ignore_history(const std::string &actor_name);
-	void discard_history(const std::string &actor_name);
+	void ignore_history(const std::string &actor_name);  // disables history + clears existing buffer
+	void discard_history(const std::string &actor_name); // clears buffer only
 	//return  true if found
 	bool wait_for(const std::string &actor_name, const std::string &pattern,
-		std::chrono::milliseconds timeout = std::chrono::minutes(60), // 60 minutes (practically infinity) //TODO hardcoded
+		std::chrono::milliseconds timeout = std::chrono::minutes(60), // practically infinity
 		bool throw_err = true, std::string *matched_line = nullptr);
 	void stop(const std::string &process_name) noexcept;
 	void before_stop(const std::string &process_name, const std::function<void()> &callback);

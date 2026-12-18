@@ -3,6 +3,7 @@
     <words>
       <w>ANTNOISE</w>
       <w>ANTSIGNAL</w>
+      <w>ASSOCSPOOF</w>
       <w>Addrs</w>
       <w>BADFCS</w>
       <w>CALLGRAPH</w>
@@ -16,6 +17,7 @@
       <w>Kbit</w>
       <w>Kbits</w>
       <w>LEDS</w>
+      <w>MALEAPOL</w>
       <w>Mbits</w>
       <w>Mitm</w>
       <w>NFSD</w>
@@ -30,6 +32,8 @@
       <w>RSNE</w>
       <w>Realtek</w>
       <w>Reasso</w>
+      <w>SAECOMMITFLOOD</w>
+      <w>SAQUERYFLOOD</w>
       <w>SILABS</w>
       <w>SIOCGIFINDEX</w>
       <w>SMACOF</w>

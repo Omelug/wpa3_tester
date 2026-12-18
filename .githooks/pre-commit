@@ -49,6 +49,47 @@ if [ -n "$bad" ]; then
   echo "auto-fixed whitespace"
 fi
 
+# clang-format staged C/C++ files
+cpp_staged=$(printf '%s\n' "$staged" | grep -E '\.(c|h|cc|cpp|cxx|hpp|hxx|hh|inl)$' || true)
+if [ -n "$cpp_staged" ]; then
+  cf="${CLANG_FORMAT:-}"
+  if [ -z "$cf" ]; then
+    for cand in clang-format clang-format-21 clang-format-20 clang-format-19 \
+                clang-format-18 clang-format-17 clang-format-16 clang-format-15 clang-format-14; do
+      if command -v "$cand" >/dev/null 2>&1; then
+        cf="$cand"
+        break
+      fi
+    done
+  fi
+
+  if [ -z "$cf" ] && command -v nix >/dev/null 2>&1; then
+    if cf_store=$(nix eval --raw nixpkgs#clang-tools 2>/dev/null); then
+      if [ -x "$cf_store/bin/clang-format" ]; then
+        cf="$cf_store/bin/clang-format"
+      fi
+    fi
+  fi
+
+  if [ -z "$cf" ]; then
+    echo "  clang-format not found — skipping formatting (e.g. nix shell nixpkgs#clang-tools)" >&2
+  else
+    unformatted=$(echo "$cpp_staged" | xargs -d'\n' "$cf" --dry-run --Werror 2>&1 || true)
+    if [ -n "$unformatted" ]; then
+      if [ "${FIX:-1}" != "1" ]; then
+        echo "$unformatted"
+        echo ""
+        echo "  format staged files: FIX=1 git commit ... (or run clang-format -i)"
+        exit 1
+      fi
+      # re-stages whole file; unstaged hunks in same file get included
+      echo "$cpp_staged" | xargs -d'\n' "$cf" -i
+      echo "$cpp_staged" | xargs -d'\n' git add
+      echo "auto-formatted staged C/C++ files (clang-format)"
+    fi
+  fi
+fi
+
 
 # separator comments: ask developer to collapse
 #   // ----...----

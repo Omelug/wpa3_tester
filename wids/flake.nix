@@ -7,7 +7,7 @@
       pkgs = nixpkgs.legacyPackages.${system};
 
       buildDeps = with pkgs; [
-        cmake ninja ccache pkg-config clang
+        cmake ninja ccache pkg-config clang clang-tools
       ];
 
       libDeps = with pkgs; [

@@ -1,0 +1,66 @@
+#pragma once
+#include <filesystem>
+#include <functional>
+#include <pcap.h>
+#include <span>
+#include <vector>
+#include "net_parser/byte_order.h"
+#include "net_parser/dot11/common.h"
+#include "net_parser/mac_addr.h"
+#include "net_parser/radiotap_defs.h"
+
+namespace wpa3_tester {
+// Thin view into a pcap packet - no copies, references into the raw buffer.
+struct Dot11Frame {
+	const dot11::MgmtHdr &hdr;
+	std::span<const uint8_t> body;
+	// forwarders so plugin code doesn't need to change
+	const dot11::FrameControl &fc = hdr.fc;
+	const MacAddr &addr1 = hdr.addr1;
+	const MacAddr &addr2 = hdr.addr2;
+	const MacAddr &addr3 = hdr.addr3;
+};
+
+using FrameCb = std::function<void(int64_t ts_sec, const Dot11Frame &)>;
+
+// Open pcap (DLT_IEEE802_11_RADIO), call cb for each parseable 802.11 frame.
+inline void for_each_dot11(const std::filesystem::path &pcap_path, const FrameCb &cb) {
+	char errbuf[PCAP_ERRBUF_SIZE];
+	pcap_t *p = pcap_open_offline(pcap_path.c_str(), errbuf);
+	if(!p) { return; }
+	if(pcap_datalink(p) != DLT_IEEE802_11_RADIO) {
+		pcap_close(p);
+		return;
+	}
+	pcap_pkthdr *hdr;
+	const uint8_t *raw;
+	while(pcap_next_ex(p, &hdr, &raw) > 0) {
+		if(hdr->caplen < radiotap::RT_HDR_SIZE) { continue; }
+		const auto rt_len = byte_order::load_le<uint16_t>(raw + 2);
+		if(rt_len + sizeof(dot11::MgmtHdr) > hdr->caplen) { continue; }
+		const auto &d11 = *reinterpret_cast<const dot11::MgmtHdr *>(raw + rt_len);
+		const auto body_start = raw + rt_len + sizeof(dot11::MgmtHdr);
+		const auto body_len = hdr->caplen - rt_len - sizeof(dot11::MgmtHdr);
+		cb(static_cast<int64_t>(hdr->ts.tv_sec), { d11, { body_start, body_len } });
+	}
+	pcap_close(p);
+}
+
+// Sliding 1-second window: returns max frame count in any 1-sec window,
+// sets peak_ts to the start of that window. ts_vec must be non-empty; sorted in-place.
+inline int max_per_second(std::vector<int64_t> &ts_vec, int64_t &peak_ts) {
+	std::ranges::sort(ts_vec);
+	int best = 0;
+	int64_t best_ts = ts_vec[0];
+	for(size_t i = 0; i < ts_vec.size(); ++i) {
+		const auto end_it = std::lower_bound(ts_vec.begin() + static_cast<ptrdiff_t>(i), ts_vec.end(), ts_vec[i] + 1);
+		const int n = static_cast<int>(std::distance(ts_vec.begin() + static_cast<ptrdiff_t>(i), end_it));
+		if(n > best) {
+			best = n;
+			best_ts = ts_vec[i];
+		}
+	}
+	peak_ts = best_ts;
+	return best;
+}
+}

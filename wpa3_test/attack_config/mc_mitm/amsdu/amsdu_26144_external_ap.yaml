@@ -88,7 +88,7 @@ attack_config:
   inject_eapol_amsdu: true
   attacker_dns_v6: "::ffff:172.16.100.1"
 
-  # CVE-2020-24588 disabled: external AP SSID unknown → trigger sizing unreliable
+  # CVE-2020-24588 disabled: external AP SSID unknown -> trigger sizing unreliable
   victim_ip: ""
   trigger_count: 0
   watch_inner_size: 0

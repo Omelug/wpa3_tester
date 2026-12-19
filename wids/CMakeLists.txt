@@ -30,6 +30,7 @@ add_library(wids_core STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/sae_flood.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/sa_query_dos.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/malformed_eapol1.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/reflection_attack.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/beacon_downgrade.cpp
 )
 target_include_directories(wids_core PUBLIC

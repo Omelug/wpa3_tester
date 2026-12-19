@@ -112,15 +112,6 @@ inline std::string_view to_string(const EapType v) {
 	return it != eap_type_names.end() ? it->second : "<invalid EapType>";
 }
 
-// EAPOL-Key fixed field sizes (IEEE 802.11-2024, Section 12.7.2, Figure 12-35)
-// Non-AEAD AKMs use a 16-octet MIC (IEEE 802.11-2024, Table 12-11)
-constexpr size_t EAPOL_KEY_REPLAY_SIZE = 8;
-constexpr size_t EAPOL_KEY_NONCE_SIZE = 32;
-constexpr size_t EAPOL_KEY_IV_SIZE = 16;
-constexpr size_t EAPOL_KEY_RSC_SIZE = 8;
-constexpr size_t EAPOL_KEY_RESERVED_SIZE = 8;
-constexpr size_t EAPOL_KEY_MIC_SIZE = 16;
-
 // EAPOL header - IEEE 802.1X-2020, Section 11.3
 // IEEE 802.11-2024, Section 12.7.2, Figure 12-35
 // NOTE: incomplete, only values used in this project
@@ -166,13 +157,13 @@ struct EapolKeyFixed {
 	EapolHeader eapol;
 	uint8_t descriptor_type;
 	KeyInformation key_information;
-	std::array<uint8_t, sizeof(uint16_t)> key_length;		   // big-endian
-	std::array<uint8_t, EAPOL_KEY_REPLAY_SIZE> replay_counter; // big-endian
-	std::array<uint8_t, EAPOL_KEY_NONCE_SIZE> nonce;
-	std::array<uint8_t, EAPOL_KEY_IV_SIZE> iv;
-	std::array<uint8_t, EAPOL_KEY_RSC_SIZE> rsc;
-	std::array<uint8_t, EAPOL_KEY_RESERVED_SIZE> reserved;
-	std::array<uint8_t, EAPOL_KEY_MIC_SIZE> key_mic;
+	std::array<uint8_t, sizeof(uint16_t)> key_length; // big-endian
+	std::array<uint8_t, 8> replay_counter;			  // big-endian
+	std::array<uint8_t, 32> nonce;
+	std::array<uint8_t, 16> iv;
+	std::array<uint8_t, 8> rsc;
+	std::array<uint8_t, 8> reserved;
+	std::array<uint8_t, 16> key_mic;					   // non-AEAD AKMs, Table 12-11
 	std::array<uint8_t, sizeof(uint16_t)> key_data_length; // big-endian
 };
 
@@ -206,41 +197,16 @@ static_assert(offsetof(EapolKeyFixed, key_data_length) == 97);
 static_assert(std::is_trivially_copyable_v<EapolKeyFixed>);
 static_assert(std::is_standard_layout_v<EapolKeyFixed>);
 
-// EAP body offsets within a serialized EAPOL frame
+// EAP-PWD header constants
 // IEEE 802.1X-2020, Section 11.3; RFC 3748, Section 4; RFC 5931, Section 3.1
-constexpr size_t EAPOL_HDR_SIZE = sizeof(EapolHeader);
-constexpr size_t EAPOL_TYPE_OFF = offsetof(EapolHeader, type);
-constexpr size_t EAPOL_LEN_OFF = offsetof(EapolHeader, body_length);
-constexpr size_t EAP_HDR_SIZE = sizeof(EapHeader);
-constexpr size_t EAP_CODE_OFF = offsetof(EapPwdPduHeader, eap) + offsetof(EapHeader, code);
-constexpr size_t EAP_TYPE_OFF = offsetof(EapPwdPduHeader, type);
-constexpr size_t PWD_EXCH_OFF = offsetof(EapPwdPduHeader, exch);
-constexpr size_t PWD_DATA_OFF = sizeof(EapPwdPduHeader);
 constexpr uint8_t PWD_OPCODE_MASK = 0x3F; // lower 6 bits of PWD-Exch byte (RFC 5931, Section 3.1)
 constexpr uint8_t PWD_L_BIT = 7;		  // L-bit position in PWD-Exch byte (length-included flag)
 constexpr size_t PWD_ID_PREFIX = 9;		  // PWD-ID fixed prefix: Group(2)+RF(1)+PRF(1)+Token(4)+Prep(1)
 
-// EAPOL-Key field offsets from start of EAPOL PDU
-// IEEE 802.11-2024, Section 12.7.2, Figure 12-35
 constexpr uint8_t EAPOL_KEY_DESC_RSN = 2; // Descriptor Type: IEEE 802.11 RSN Key Descriptor
 // Key Length for CCMP-128 (16 octets) - IEEE 802.11-2024, Section 12.7.2, Table 12-8
 constexpr uint16_t EAPOL_KEY_LEN_CCMP_128 = 16;
-constexpr size_t EAPOL_KEY_OFF_DESC = offsetof(EapolKeyFixed, descriptor_type);
-constexpr size_t EAPOL_KEY_OFF_KI_HI = offsetof(EapolKeyFixed, key_information) + offsetof(KeyInformation, high);
-constexpr size_t EAPOL_KEY_OFF_KI_LO = offsetof(EapolKeyFixed, key_information) + offsetof(KeyInformation, low);
-constexpr size_t EAPOL_KEY_MIN_SIZE = offsetof(EapolKeyFixed, key_information) + sizeof(KeyInformation);
-constexpr size_t EAPOL_KEY_OFF_KEY_LEN = offsetof(EapolKeyFixed, key_length);
-constexpr size_t EAPOL_KEY_OFF_REPLAY = offsetof(EapolKeyFixed, replay_counter);
-constexpr size_t EAPOL_KEY_OFF_NONCE = offsetof(EapolKeyFixed, nonce);
-constexpr size_t EAPOL_KEY_OFF_IV = offsetof(EapolKeyFixed, iv);
-constexpr size_t EAPOL_KEY_OFF_RSC = offsetof(EapolKeyFixed, rsc);
-constexpr size_t EAPOL_KEY_OFF_RESERVED = offsetof(EapolKeyFixed, reserved);
-constexpr size_t EAPOL_KEY_OFF_MIC = offsetof(EapolKeyFixed, key_mic);
-constexpr size_t EAPOL_KEY_OFF_KD_LEN = offsetof(EapolKeyFixed, key_data_length);
-constexpr size_t EAPOL_KEY_OFF_KD = sizeof(EapolKeyFixed);
-// EAPOL-Key fixed fields excluding the 4-byte EAPOL header (EAPOL Length value for no key data)
-constexpr size_t EAPOL_KEY_FIXED_BODY_SIZE = EAPOL_KEY_OFF_KD - EAPOL_HDR_SIZE;
-static_assert(EAPOL_KEY_FIXED_BODY_SIZE == 95);
+static_assert(sizeof(EapolKeyFixed) - sizeof(EapolHeader) == 95);
 
 // Key Information field bit masks - IEEE 802.11-2024, Section 12.7.2, Table 12-7
 // Stored big-endian; KI_HI = byte[5], KI_LO = byte[6] relative to EAPOL body

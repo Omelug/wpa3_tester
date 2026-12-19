@@ -1,16 +1,19 @@
-#include "net_parser/dot11/mgmt.h"
 #include "attacks/components/sniffer_helper.h"
 #include "attacks/mc_mitm/mc_mitm.h"
 #include "attacks/mc_mitm/ssid_confusion/ssid_helper.h"
 #include "attacks/mc_mitm/wifi_util.h"
 #include "net_parser/channel_defs.h"
+#include "net_parser/dot11/mgmt.h"
 #include "net_parser/radiotap_defs.h"
 #include "system/hw_capabilities.h"
+
 namespace wpa3_tester::ssid_confusion {
 using namespace std;
+
 void SsidConfusion::send_to_real(const frame_raw_t &raw) const {
 	sock_real->send(ensure_radiotap(raw), netconfig.real_channel);
 }
+
 // response to all clients
 FrameProcess SsidConfusion::handle_probe(const MacAddr addr2, const frame_raw_t &raw) {
 	const uint16_t rt_len = radiotap::get_rt_len(raw);
@@ -34,9 +37,10 @@ FrameProcess SsidConfusion::handle_probe(const MacAddr addr2, const frame_raw_t 
 	}
 	return STOP;
 }
+
 FrameProcess SsidConfusion::handle_open_auth(const MacAddr &addr2, const frame_raw_t &raw) {
 	const uint16_t rt_len = radiotap::get_rt_len(raw);
-	if(raw.size() < rt_len + sizeof(dot11::MgmtHdr) + dot11::AUTH_FIXED_SIZE) { return CONTINUE; }
+	if(raw.size() < rt_len + sizeof(dot11::MgmtHdr) + sizeof(dot11::AuthFixed)) { return CONTINUE; }
 	const auto *h = reinterpret_cast<const dot11::MgmtHdr *>(raw.data() + rt_len);
 	if(h->type() != dot11::TYPE_MGMT || h->subtype() != dot11::MGMT_AUTH) { return CONTINUE; }
 	if(client_state.get_state() >= ClientState::GotMitm) { return STOP; }
@@ -61,6 +65,7 @@ FrameProcess SsidConfusion::handle_open_auth(const MacAddr &addr2, const frame_r
 	client_state.update_state(ClientState::Authenticated);
 	return STOP;
 }
+
 FrameProcess SsidConfusion::handle_assoc_request(const MacAddr &addr2, const frame_raw_t &raw) {
 	const uint16_t rt_len = radiotap::get_rt_len(raw);
 	if(raw.size() < rt_len + sizeof(dot11::MgmtHdr)) { return CONTINUE; }
@@ -82,6 +87,7 @@ FrameProcess SsidConfusion::handle_assoc_request(const MacAddr &addr2, const fra
 	send_to_real(full_radiotap);
 	return STOP;
 }
+
 void SsidConfusion::handle_rx_rogue_chan(const frame_raw_t &raw) {
 	if(raw.size() < radiotap::RT_HDR_SIZE) { return; }
 	const uint16_t rt_len = radiotap::get_rt_len(raw);
@@ -112,6 +118,7 @@ void SsidConfusion::handle_rx_rogue_chan(const frame_raw_t &raw) {
 		send_to_real(raw);
 	}
 }
+
 FrameProcess SsidConfusion::handle_eapol_rogue(const MacAddr addr2, const frame_raw_t &raw) const {
 	if(addr2 == MacAddr(sta.get(SK::mac)) && is_eapol(raw)) {
 		const auto msg = get_eapol_msg_num(raw);
@@ -123,6 +130,7 @@ FrameProcess SsidConfusion::handle_eapol_rogue(const MacAddr addr2, const frame_
 	}
 	return CONTINUE;
 }
+
 FrameProcess SsidConfusion::handle_mgmt_action_rogue(const MacAddr addr2, const frame_raw_t &raw) const {
 	const uint16_t rt_len = radiotap::get_rt_len(raw);
 	if(raw.size() < rt_len + sizeof(dot11::MgmtHdr)) { return CONTINUE; }

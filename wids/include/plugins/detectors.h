@@ -50,6 +50,22 @@ private:
 	std::map<std::string, Alert> seen_;
 };
 
+class ReflectionAttackDetector {
+public:
+	void on_frame(int64_t ts, const Dot11Frame &f);
+	std::vector<Alert> finish();
+private:
+	struct Request {
+		std::string src;
+		std::string dst;
+	};
+
+	// key: EAP id + opcode + src/dst + raw EAP-PWD payload
+	std::map<std::string, Request> requests_;
+	// "response_src|response_dst" -> first alert for that peer pair
+	std::map<std::string, Alert> alerts_;
+};
+
 class BeaconDowngradeDetector {
 public:
 	void on_frame(int64_t ts, const Dot11Frame &f);

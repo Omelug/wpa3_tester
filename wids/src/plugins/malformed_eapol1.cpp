@@ -36,7 +36,7 @@ void MalformedEapol1Detector::on_frame(const int64_t ts, const Dot11Frame &f) {
 	} else if(key->key_length > 0 && key->key_length < 16) {
 		malformed = true;
 		reason = "key_len=" + to_string(key->key_length) + " below minimum cipher length";
-	} else if(key->body_length < eap::EAPOL_KEY_FIXED_BODY_SIZE) {
+	} else if(key->body_length < sizeof(eap::EapolKeyFixed) - sizeof(eap::EapolHeader)) {
 		// EAPOL Length excludes the 4-byte EAPOL header, so 95 is valid (fixed fields only, no key data).
 		malformed = true;
 		reason = "eapol_len=" + to_string(key->body_length) + " too short for EAPOL-Key fixed fields";

@@ -33,8 +33,8 @@ void SaQueryDosDetector::on_frame(const int64_t ts, const Dot11Frame &f) {
 		protected_.try_emplace(key, true);
 		return;
 	}
-	if(f.body.size() < 2) { return; }
-	if(f.body[0] != ACTION_CAT_SA_QUERY || f.body[1] != SA_QUERY_REQUEST) { return; }
+	if(f.body.size() < ACTION_HDR_SIZE) { return; }
+	if(f.body[ACTION_CATEGORY_OFF] != ACTION_CAT_SA_QUERY || f.body[ACTION_CODE_OFF] != SA_QUERY_REQUEST) { return; }
 	const string target = f.addr1.to_string();
 	requests_[target].push_back(ts);
 	protected_.try_emplace(target, false);

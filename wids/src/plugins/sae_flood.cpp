@@ -1,4 +1,3 @@
-#include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
@@ -18,9 +17,9 @@ static constexpr int SAE_FLOOD_THRESHOLD = 20;
 
 void SaeFloodDetector::on_frame(const int64_t ts, const Dot11Frame &f) {
 	if(f.fc.type() != TYPE_MGMT || f.fc.subtype() != MGMT_AUTH) { return; }
-	if(f.body.size() < AUTH_FIXED_SIZE) { return; }
-	if(byte_order::load_le<uint16_t>(f.body.data()) != AUTH_ALG_SAE) { return; }
-	if(byte_order::load_le<uint16_t>(f.body.data() + 2) != sae_defs::SAE_COMMIT_SEQ) {
+	if(f.body.size() < sizeof(AuthFixed)) { return; }
+	if(byte_order::load_le<uint16_t>(f.body, offsetof(AuthFixed, algorithm)) != AUTH_ALG_SAE) { return; }
+	if(byte_order::load_le<uint16_t>(f.body, offsetof(AuthFixed, sequence)) != sae_defs::SAE_COMMIT_SEQ) {
 		return; // commit
 	}
 	commits_[f.addr3.to_string()].push_back(ts);

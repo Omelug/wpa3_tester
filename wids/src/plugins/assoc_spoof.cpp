@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include "net_parser/dot11/common.h"
+#include "net_parser/dot11/mgmt.h"
 #include "plugins/detectors.h"
 #include "plugins/frame.h"
 #include "types.h"
@@ -37,10 +38,10 @@ void AssocSpoofDetector::on_frame(const int64_t ts, const Dot11Frame &f) {
 	a.phyname = "IEEE802.11";
 	a.header = "ASSOCSPOOF";
 	if(f.fc.subtype() == MGMT_AUTH) {
-		if(f.body.size() < AUTH_FIXED_SIZE) { return; }
-		auto algo = byte_order::load_le<uint16_t>(f.body.data());
-		auto seq = byte_order::load_le<uint16_t>(f.body.data() + 2);
-		auto status = byte_order::load_le<uint16_t>(f.body.data() + 4);
+		if(f.body.size() < sizeof(AuthFixed)) { return; }
+		const auto algo = byte_order::load_le<uint16_t>(f.body, offsetof(AuthFixed, algorithm));
+		const auto seq = byte_order::load_le<uint16_t>(f.body, offsetof(AuthFixed, sequence));
+		const auto status = byte_order::load_le<uint16_t>(f.body, offsetof(AuthFixed, status));
 		if(algo != AUTH_ALG_SAE || status == STATUS_SUCCESS) { return; }
 		const string src = f.addr2.to_string();
 		const string dst = f.addr1.to_string();
@@ -51,8 +52,8 @@ void AssocSpoofDetector::on_frame(const int64_t ts, const Dot11Frame &f) {
 		auth_sources_[dst].try_emplace(src, ts);
 		auth_alert_dst_.try_emplace(key, dst);
 	} else if(f.fc.subtype() == MGMT_ASSOC_RESP) {
-		if(f.body.size() < 4) { return; }
-		auto status = byte_order::load_le<uint16_t>(f.body.data() + 2);
+		if(f.body.size() < sizeof(AssocRespFixed)) { return; }
+		const auto status = byte_order::load_le<uint16_t>(f.body, offsetof(AssocRespFixed, status));
 		if(status == STATUS_SUCCESS) { return; }
 		const string src = f.addr2.to_string();
 		const string dst = f.addr1.to_string();

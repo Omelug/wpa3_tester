@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string_view>
@@ -172,7 +173,28 @@ enum AuthSeq : uint16_t {
 
 // Authentication frame fixed fields: AlgorithmNumber(2)+SeqNumber(2)+StatusCode(2)
 // IEEE 802.11-2024, Section 9.3.3.11, Table 9-70
-constexpr size_t AUTH_FIXED_SIZE = sizeof(AuthAlg) + sizeof(AuthSeq) + sizeof(Status);
+struct AuthFixed {
+	AuthAlg algorithm;
+	AuthSeq sequence;
+	Status status;
+};
+
+static_assert(sizeof(AuthFixed) == sizeof(AuthAlg) + sizeof(AuthSeq) + sizeof(Status));
+static_assert(offsetof(AuthFixed, algorithm) == 0);
+static_assert(offsetof(AuthFixed, sequence) == sizeof(AuthAlg));
+static_assert(offsetof(AuthFixed, status) == sizeof(AuthAlg) + sizeof(AuthSeq));
+
+// Action frame fixed fields: Category(1)+Action(1)
+// IEEE 802.11-2024, Section 9.3.3.3, Figure 9-102
+struct ActionFixed {
+	uint8_t category;
+	uint8_t code;
+};
+
+static_assert(sizeof(ActionFixed) == 2);
+constexpr size_t ACTION_CATEGORY_OFF = offsetof(ActionFixed, category);
+constexpr size_t ACTION_CODE_OFF = offsetof(ActionFixed, code);
+constexpr size_t ACTION_HDR_SIZE = sizeof(ActionFixed);
 
 // Action frame categories
 // IEEE 802.11-2024, Table 9-55

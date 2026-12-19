@@ -96,6 +96,9 @@ static vector<PcapRecord> run_batch(const path &data_root, const path &out_dir, 
 		parse_pcap_path(pcap, data_root, rec.test_name, rec.observer, rec.attacker);
 		if(!force && cache_hit(cache, pcap)) {
 			rec.alerts = cache.at(pcap.string()).alerts;
+			const size_t before = rec.alerts.size();
+			filter_protected_deauth_alerts(pcap, rec.alerts);
+			if(rec.alerts.size() != before) { cache_store(cache, pcap, rec.alerts); }
 			println(stderr, "[cache]  {:60}  {} alert(s)", rec.test_name, rec.alerts.size());
 		} else {
 			kismet_indices.push_back(records.size());
@@ -117,9 +120,10 @@ static vector<PcapRecord> run_batch(const path &data_root, const path &out_dir, 
 		auto batch = kismet_alerts_batch(effective);
 		for(size_t i = 0; i < kismet_indices.size(); ++i) {
 			size_t ri = kismet_indices[i];
-			auto plugin_alerts = run_plugins(kismet_pcaps[i], records[ri].test_name);
+			auto plugin_alerts = run_plugins(kismet_pcaps[i]);
 			auto &alerts = records[ri].alerts;
 			alerts = std::move(batch[i]);
+			filter_protected_deauth_alerts(kismet_pcaps[i], alerts);
 			alerts.insert(alerts.end(),
 				std::make_move_iterator(plugin_alerts.begin()),
 				std::make_move_iterator(plugin_alerts.end()));
@@ -197,6 +201,9 @@ int main(int argc, char *argv[]) {
 		Cache cache = force ? Cache{} : load_cache(cache_file);
 		if(!force && cache_hit(cache, pcap_file)) {
 			rec.alerts = cache.at(pcap_file.string()).alerts;
+			const size_t before = rec.alerts.size();
+			filter_protected_deauth_alerts(pcap_file, rec.alerts);
+			if(rec.alerts.size() != before) { cache_store(cache, pcap_file, rec.alerts); }
 			println(stderr, "[cache]  {}  {} alert(s)", rec.path, rec.alerts.size());
 		} else {
 			println(stderr, "[kismet] {}", rec.path);
@@ -204,7 +211,8 @@ int main(int argc, char *argv[]) {
 			path trimmed = trim_pcap(pcap_file, ws, we);
 			rec.alerts = kismet_alerts_for(trimmed.empty() ? pcap_file : trimmed);
 			if(!trimmed.empty()) { unlink(trimmed.c_str()); }
-			auto plugin_alerts = run_plugins(pcap_file, rec.test_name);
+			filter_protected_deauth_alerts(pcap_file, rec.alerts);
+			auto plugin_alerts = run_plugins(pcap_file);
 			rec.alerts.insert(rec.alerts.end(),
 				std::make_move_iterator(plugin_alerts.begin()),
 				std::make_move_iterator(plugin_alerts.end()));

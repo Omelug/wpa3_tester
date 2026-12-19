@@ -1,6 +1,5 @@
 #pragma once
 #include <filesystem>
-#include <functional>
 #include <pcap.h>
 #include <span>
 #include <vector>
@@ -21,10 +20,17 @@ struct Dot11Frame {
 	const MacAddr &addr3 = hdr.addr3;
 };
 
-using FrameCb = std::function<void(int64_t ts_sec, const Dot11Frame &)>;
+// Returns 4 if the radiotap Flags field says the frame includes an FCS at the end, else 0.
+inline size_t radiotap_fcs_len(const uint8_t *raw, const size_t caplen, const size_t rt_len) {
+	if(caplen < radiotap::RT_HDR_SIZE || rt_len < radiotap::RT_HDR_SIZE || rt_len > caplen) { return 0; }
+	const auto flags_off = radiotap::field_offset(std::span(raw, caplen), rt_len, radiotap::FLAGS);
+	if(!flags_off || *flags_off >= rt_len) { return 0; }
+	return (raw[*flags_off] & radiotap::F_FCS) ? 4 : 0;
+}
 
 // Open pcap (DLT_IEEE802_11_RADIO), call cb for each parseable 802.11 frame.
-inline void for_each_dot11(const std::filesystem::path &pcap_path, const FrameCb &cb) {
+template<typename FrameCallback>
+inline void for_each_dot11(const std::filesystem::path &pcap_path, FrameCallback &&cb) {
 	char errbuf[PCAP_ERRBUF_SIZE];
 	pcap_t *p = pcap_open_offline(pcap_path.c_str(), errbuf);
 	if(!p) { return; }
@@ -36,11 +42,13 @@ inline void for_each_dot11(const std::filesystem::path &pcap_path, const FrameCb
 	const uint8_t *raw;
 	while(pcap_next_ex(p, &hdr, &raw) > 0) {
 		if(hdr->caplen < radiotap::RT_HDR_SIZE) { continue; }
-		const auto rt_len = byte_order::load_le<uint16_t>(raw + 2);
+		const auto rt_len = radiotap::get_rt_len(std::span(raw, hdr->caplen));
 		if(rt_len + sizeof(dot11::MgmtHdr) > hdr->caplen) { continue; }
 		const auto &d11 = *reinterpret_cast<const dot11::MgmtHdr *>(raw + rt_len);
 		const auto body_start = raw + rt_len + sizeof(dot11::MgmtHdr);
-		const auto body_len = hdr->caplen - rt_len - sizeof(dot11::MgmtHdr);
+		size_t body_len = hdr->caplen - rt_len - sizeof(dot11::MgmtHdr);
+		const size_t fcs_len = radiotap_fcs_len(raw, hdr->caplen, rt_len);
+		if(fcs_len && body_len >= fcs_len) { body_len -= fcs_len; }
 		cb(static_cast<int64_t>(hdr->ts.tv_sec), { d11, { body_start, body_len } });
 	}
 	pcap_close(p);

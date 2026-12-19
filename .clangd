@@ -7,6 +7,7 @@ Diagnostics:
 ---
 
 CompileFlags:
+  CompilationDatabase: build
   Add: [
     "-Xclang", "-fno-pch-timestamp",
     "-Xclang", "-fpch-instantiate-templates"

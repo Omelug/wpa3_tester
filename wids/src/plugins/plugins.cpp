@@ -1,25 +1,41 @@
 #include "plugins/plugins.h"
+#include <cstdint>
 #include <filesystem>
 #include <string_view>
 #include <vector>
+#include "plugins/detectors.h"
+#include "plugins/frame.h"
+using namespace wpa3_tester;
 
-// forward declarations
-std::vector<Alert> run_assoc_spoof(const std::filesystem::path &);
-std::vector<Alert> run_sae_flood(const std::filesystem::path &);
-std::vector<Alert> run_sa_query_dos(const std::filesystem::path &);
-std::vector<Alert> run_malformed_eapol1(const std::filesystem::path &);
+std::vector<Alert> run_plugins(const std::filesystem::path &pcap, const std::string_view attack_hint) {
+	auto has = [&](const std::string_view s) {
+		return attack_hint.empty() || attack_hint.find(s) != std::string_view::npos;
+	};
+	const bool run_assoc_spoof =
+		has("assoc_spoof") || has("ghost") || has("peer_deceiver") || has("bad_token") || has("no_connect");
+	const bool run_sae_flood = has("sae_flood") || has("dragondrain") || has("cookie_guzzler") ||
+		has("double_decker") || has("memory_omnivore") || has("pmk_gobbler") || has("sae_dos");
+	const bool run_sa_query_dos = has("sa_query");
+	const bool run_malformed_eapol1 = has("malformed_eapol") || has("eapol");
+	const bool run_beacon_downgrade = has("expected_vht_beacon") || has("vht_beacon") || has("beacon_downgrade");
 
-std::vector<Alert> run_plugins(const std::filesystem::path &pcap, const std::string_view hint) {
-	auto has = [&](const std::string_view s) { return hint.empty() || hint.find(s) != std::string_view::npos; };
+	AssocSpoofDetector assoc_spoof;
+	SaeFloodDetector sae_flood;
+	SaQueryDosDetector sa_query_dos;
+	MalformedEapol1Detector malformed_eapol1;
+	BeaconDowngradeDetector beacon_downgrade;
+	for_each_dot11(pcap, [&](int64_t ts, const Dot11Frame &f) {
+		if(run_assoc_spoof) { assoc_spoof.on_frame(ts, f); }
+		if(run_sae_flood) { sae_flood.on_frame(ts, f); }
+		if(run_sa_query_dos) { sa_query_dos.on_frame(ts, f); }
+		if(run_malformed_eapol1) { malformed_eapol1.on_frame(ts, f); }
+		if(run_beacon_downgrade) { beacon_downgrade.on_frame(ts, f); }
+	});
 	std::vector<Alert> out;
-	if(has("assoc_spoof") || has("ghost") || has("peer_deceiver") || has("bad_token") || has("no_connect")) {
-		out.append_range(run_assoc_spoof(pcap));
-	}
-	if(has("sae_flood") || has("dragondrain") || has("cookie_guzzler") || has("double_decker") ||
-		has("memory_omnivore") || has("pmk_gobbler") || has("sae_dos")) {
-		out.append_range(run_sae_flood(pcap));
-	}
-	if(has("sa_query")) { out.append_range(run_sa_query_dos(pcap)); }
-	if(has("malformed_eapol") || has("eapol")) { out.append_range(run_malformed_eapol1(pcap)); }
+	if(run_assoc_spoof) { out.append_range(assoc_spoof.finish()); }
+	if(run_sae_flood) { out.append_range(sae_flood.finish()); }
+	if(run_sa_query_dos) { out.append_range(sa_query_dos.finish()); }
+	if(run_malformed_eapol1) { out.append_range(malformed_eapol1.finish()); }
+	if(run_beacon_downgrade) { out.append_range(beacon_downgrade.finish()); }
 	return out;
 }

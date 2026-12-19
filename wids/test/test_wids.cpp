@@ -5,6 +5,7 @@
 #include <print>
 #include "cache.h"
 #include "kismet.h"
+#include "report.h"
 #include "types.h"
 namespace fs = std::filesystem;
 
@@ -66,6 +67,42 @@ TEST_CASE("load_cache tolerates missing file") {
 	Cache c = load_cache("/tmp/wids_test_nonexistent_cache_12345.json");
 	CHECK(c.empty());
 }
+
+TEST_CASE("filter_protected_deauth_alerts drops encrypted false positive") {
+	fs::path pcap = fs::path(WIDS_TEST_DATA_DIR) / "protected_deauth_filter.pcap";
+	Alert fp;
+	fp.header = "DEAUTHCODEINVALID";
+	fp.devmac = "90:DE:80:DE:FF:7B";
+	fp.text = "Unknown deauthentication code ef from network 90:DE:80:DE:FF:7B";
+	Alert fp_le16 = fp;
+	fp_le16.text = "Unknown deauthentication code 3ef from network 90:DE:80:DE:FF:7B";
+	Alert other_code = fp;
+	other_code.text = "Unknown deauthentication code 00 from network 90:DE:80:DE:FF:7B";
+	Alert other_bssid = fp;
+	other_bssid.devmac = "AA:BB:CC:DD:EE:FF";
+	other_bssid.text = "Unknown deauthentication code ef from network AA:BB:CC:DD:EE:FF";
+	std::vector<Alert> alerts{ fp, fp_le16, other_code, other_bssid };
+	filter_protected_deauth_alerts(pcap, alerts);
+	REQUIRE_EQ(alerts.size(), 2U);
+	CHECK_EQ(alerts[0].header, "DEAUTHCODEINVALID");
+	CHECK(alerts[0].text.find("code 00") != std::string::npos);
+	CHECK(alerts[1].text.find("AA:BB:CC:DD:EE:FF") != std::string::npos);
+}
+
+TEST_CASE("build_html collapses unary path chains") {
+	PcapRecord rec;
+	rec.path = "sa_query_dos/client_filler/all_actors/run1/observer/tshark/attacker_capture.pcap";
+	Alert a;
+	a.header = "SAQUERYFLOOD";
+	a.text = "test";
+	rec.alerts.push_back(a);
+	const std::string html = build_html({ rec });
+	CHECK(html.find("sa_query_dos/client_filler/all_actors/run1/observer/tshark/attacker_capture.pcap") !=
+		std::string::npos);
+	CHECK(html.find(">client_filler/</summary>") == std::string::npos);
+}
+
+static const fs::path TD = WIDS_TEST_DATA_DIR;
 
 TEST_CASE("kismet_alerts_batch sae_flood + sa_query_dos") {
 	auto results = kismet_alerts_batch({

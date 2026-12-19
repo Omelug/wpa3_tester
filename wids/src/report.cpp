@@ -56,22 +56,22 @@ static string esc(const string &s) {
 }
 
 static string ts_str(const int64_t ts) {
-	char buf[32]{};
+	char buf[64]{};
 	const auto t = static_cast<time_t>(ts);
 	tm tm{};
-	gmtime_r(&t, &tm);
-	strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", &tm);
+	localtime_r(&t, &tm);
+	strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S %Z (%z)", &tm);
 	return buf;
 }
 
 string build_html(const vector<PcapRecord> &records) {
 	size_t total = 0;
 	for(const auto &r: records) { total += r.alerts.size(); }
-	char now_buf[32]{};
+	char now_buf[64]{};
 	const time_t now = time(nullptr);
 	tm nowtm{};
-	gmtime_r(&now, &nowtm);
-	strftime(now_buf, sizeof(now_buf), "%Y-%m-%d %H:%M UTC", &nowtm);
+	localtime_r(&now, &nowtm);
+	strftime(now_buf, sizeof(now_buf), "%Y-%m-%d %H:%M:%S %Z (%z)", &nowtm);
 	ostringstream o;
 	o << R"(<!DOCTYPE html>
 <html lang="en">
@@ -129,14 +129,23 @@ string build_html(const vector<PcapRecord> &records) {
 		return s;
 	};
 	function<void(const Node &, const string &)> render = [&](const Node &node, const string &name) {
-		const size_t cnt = subtotal(node);
+		// Collapse unary chains into one path entry so only branching points nest.
+		string label = name;
+		const Node *cur = &node;
+		while(!cur->rec && cur->children.size() == 1) {
+			const auto &[k, v] = *cur->children.begin();
+			label += "/" + k;
+			cur = &v;
+		}
+		if(!cur->rec) { label += '/'; }
+		const size_t cnt = subtotal(*cur);
 		const bool has = cnt > 0;
 		o << "<details><summary>"
-		  << "<span class=\"badge" << (has ? " has-alerts" : "") << "\">" << cnt << "</span>"
-		  << esc(node.rec ? name : name + "/") << "</summary>\n";
-		if(node.rec) {
+		  << "<span class=\"badge" << (has ? " has-alerts" : "") << "\">" << cnt << "</span>" << esc(label)
+		  << "</summary>\n";
+		if(cur->rec) {
 			o << "<ul class=\"alerts\">\n";
-			for(const auto &a: node.rec->alerts) {
+			for(const auto &a: cur->rec->alerts) {
 				o << "<li>"
 				  << "<span class=\"aname\">" << esc(a.header) << "</span>"
 				  << " <span class=\"amac\">" << esc(a.devmac) << "</span>"
@@ -146,7 +155,7 @@ string build_html(const vector<PcapRecord> &records) {
 			}
 			o << "</ul>\n";
 		}
-		for(const auto &[k, v]: node.children) { render(v, k); }
+		for(const auto &[k, v]: cur->children) { render(v, k); }
 		o << "</details>\n";
 	};
 	for(const auto &[k, v]: root.children) { render(v, k); }
@@ -183,11 +192,11 @@ string build_test_html(const path &test_data_dir) {
 		cases.push_back(std::move(tc));
 	}
 	ranges::sort(cases, {}, &TestCase::name);
-	char now_buf[32]{};
+	char now_buf[64]{};
 	const time_t now = time(nullptr);
 	tm nowtm{};
-	gmtime_r(&now, &nowtm);
-	strftime(now_buf, sizeof(now_buf), "%Y-%m-%d %H:%M UTC", &nowtm);
+	localtime_r(&now, &nowtm);
+	strftime(now_buf, sizeof(now_buf), "%Y-%m-%d %H:%M:%S %Z (%z)", &nowtm);
 	int pass = 0, fail = 0;
 	for(const auto &tc: cases) {
 		set exp_set(tc.expected.begin(), tc.expected.end());

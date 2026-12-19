@@ -1,0 +1,22 @@
+#pragma once
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include "net_parser/eap_defs.h"
+
+namespace wpa3_tester::eap {
+
+// Parsed EAPOL-Key fields needed to validate frame lengths.
+struct EapolKeyView {
+	uint16_t body_length; // EAPOL Length field (excludes the 4-byte header)
+	uint16_t key_length;
+	uint16_t key_data_length;  // claimed Key Data Length
+	size_t key_data_available; // bytes actually present after the fixed fields
+};
+
+// Parse an EAPOL-Key PDU starting at the EAPOL header.
+// Returns nullopt if the buffer is too short, is not EAPOL-Key, or lacks the fixed fields.
+std::optional<EapolKeyView> parse_eapol_key(std::span<const uint8_t> eapol);
+
+}

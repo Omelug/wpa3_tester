@@ -3,7 +3,10 @@ project(wids)
 
 if (NOT TARGET nlohmann_json::nlohmann_json)
     include(FetchContent)
-    FetchContent_Declare(json URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz)
+    FetchContent_Declare(json
+        URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    )
     FetchContent_MakeAvailable(json)
 endif ()
 
@@ -27,6 +30,7 @@ add_library(wids_core STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/sae_flood.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/sa_query_dos.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/malformed_eapol1.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/beacon_downgrade.cpp
 )
 target_include_directories(wids_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -39,10 +43,13 @@ target_link_libraries(wids_core PUBLIC
 target_link_directories(wids_core PUBLIC ${SQLITE3_LIBRARY_DIRS})
 
 if (TARGET wpa3_net_parser)
-    # Built from root project: net_parser + logger carry includes + libpcap transitively.
-    target_link_libraries(wids_core PUBLIC wpa3_net_parser wpa3_logger)
+    # Built from root project: net_parser + logger + system carry includes + libpcap transitively.
+    target_link_libraries(wids_core PUBLIC wpa3_net_parser wpa3_logger wpa3_system)
 else ()
-    target_include_directories(wids_core PUBLIC ${LIBPCAP_INCLUDE_DIRS})
+    target_include_directories(wids_core PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/../wpa3_test/include
+        ${LIBPCAP_INCLUDE_DIRS}
+    )
     target_link_directories(wids_core PUBLIC ${LIBPCAP_LIBRARY_DIRS})
     target_link_libraries(wids_core PUBLIC ${LIBPCAP_LIBRARIES})
 endif ()

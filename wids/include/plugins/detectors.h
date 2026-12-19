@@ -1,0 +1,69 @@
+#pragma once
+#include <cstdint>
+#include <map>
+#include <string>
+#include <vector>
+#include "plugins/frame.h"
+#include "types.h"
+
+namespace wpa3_tester {
+
+class AssocSpoofDetector {
+public:
+	void on_frame(int64_t ts, const Dot11Frame &f);
+	std::vector<Alert> finish();
+private:
+	// key: "src|type" -> first Alert seen for that source and frame type
+	std::map<std::string, Alert> seen_;
+	// first destination for each auth alert key, used to suppress per-source alerts in aggregates
+	std::map<std::string, std::string> auth_alert_dst_;
+	// dst MAC -> (source MAC -> first timestamp) for SAE Auth rejections
+	std::map<std::string, std::map<std::string, int64_t>> auth_sources_;
+};
+
+class SaeFloodDetector {
+public:
+	void on_frame(int64_t ts, const Dot11Frame &f);
+	std::vector<Alert> finish();
+private:
+	// bssid -> commit timestamps
+	std::map<std::string, std::vector<int64_t>> commits_;
+};
+
+class SaQueryDosDetector {
+public:
+	void on_frame(int64_t ts, const Dot11Frame &f);
+	std::vector<Alert> finish();
+private:
+	// target STA MAC (unprotected) or sorted MAC pair (protected) -> timestamps
+	std::map<std::string, std::vector<int64_t>> requests_;
+	std::map<std::string, std::string> pair_target_;
+	std::map<std::string, bool> protected_;
+};
+
+class MalformedEapol1Detector {
+public:
+	void on_frame(int64_t ts, const Dot11Frame &f);
+	std::vector<Alert> finish();
+private:
+	// key: "src|dst" -> first Alert seen (avoid per-frame noise)
+	std::map<std::string, Alert> seen_;
+};
+
+class BeaconDowngradeDetector {
+public:
+	void on_frame(int64_t ts, const Dot11Frame &f);
+	std::vector<Alert> finish();
+private:
+	struct BssidState {
+		bool ht = false;
+		bool vht = false;
+		bool alerted = false;
+	};
+
+	// BSSID -> HT/VHT capability previously seen in beacons
+	std::map<std::string, BssidState> states_;
+	std::map<std::string, Alert> alerts_;
+};
+
+}

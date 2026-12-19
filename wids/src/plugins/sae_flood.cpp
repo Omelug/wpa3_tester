@@ -1,8 +1,10 @@
-#include <filesystem>
+#include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
 #include "net_parser/dot11/common.h"
+#include "net_parser/sae_defs.h"
+#include "plugins/detectors.h"
 #include "plugins/frame.h"
 #include "types.h"
 using namespace std;
@@ -14,20 +16,19 @@ using namespace dot11;
 // Counts commits per 1-second window per BSSID; fires if >THRESHOLD in any window.
 static constexpr int SAE_FLOOD_THRESHOLD = 20;
 
-vector<Alert> run_sae_flood(const path &pcap) {
-	// bssid -> sorted commit timestamps
-	map<string, vector<int64_t>> commits;
-	for_each_dot11(pcap, [&](int64_t ts, const Dot11Frame &f) {
-		if(f.fc.type() != TYPE_MGMT || f.fc.subtype() != MGMT_AUTH) { return; }
-		if(f.body.size() < AUTH_FIXED_SIZE) { return; }
-		if(byte_order::load_le<uint16_t>(f.body.data()) != AUTH_ALG_SAE) { return; }
-		if(byte_order::load_le<uint16_t>(f.body.data() + 2) != 1) {
-			return; // seq=1 (commit)
-		}
-		commits[f.addr3.to_string()].push_back(ts);
-	});
+void SaeFloodDetector::on_frame(const int64_t ts, const Dot11Frame &f) {
+	if(f.fc.type() != TYPE_MGMT || f.fc.subtype() != MGMT_AUTH) { return; }
+	if(f.body.size() < AUTH_FIXED_SIZE) { return; }
+	if(byte_order::load_le<uint16_t>(f.body.data()) != AUTH_ALG_SAE) { return; }
+	if(byte_order::load_le<uint16_t>(f.body.data() + 2) != sae_defs::SAE_COMMIT_SEQ) {
+		return; // commit
+	}
+	commits_[f.addr3.to_string()].push_back(ts);
+}
+
+vector<Alert> SaeFloodDetector::finish() {
 	vector<Alert> out;
-	for(auto &[bssid, ts_vec]: commits) {
+	for(auto &[bssid, ts_vec]: commits_) {
 		int64_t peak_ts = 0;
 		int count = max_per_second(ts_vec, peak_ts);
 		if(count < SAE_FLOOD_THRESHOLD) { continue; }

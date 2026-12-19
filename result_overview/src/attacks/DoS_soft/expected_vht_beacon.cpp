@@ -10,13 +10,13 @@ using namespace filesystem;
 using visual::expected_vht_beacon_suite::ExpVhtTestEntry;
 
 void generate_expected_vht_beacon(const path &output_dir, const path &data_dir) {
-    const path page_dir = output_dir / "attacks" / "DoS_soft" / "expected_vht_beacon";
-    const path base = data_dir / DATA_SUITE / "DoS_soft" / "expected_vht_beacon";
-    if(data_unchanged(page_dir, base)) return;
+	const path page_dir = output_dir / "attacks" / "DoS_soft" / "expected_vht_beacon";
+	const path base = data_dir / DATA_SUITE / "DoS_soft" / "expected_vht_beacon";
+	if(data_unchanged(page_dir, base)) { return; }
 
-    HtmlGuard f(page_dir);
+	HtmlGuard f(page_dir);
 
-    f << R"html(<!DOCTYPE html>
+	f << R"html(<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -46,6 +46,13 @@ void generate_expected_vht_beacon(const path &output_dir, const path &data_dir) 
         <p><b>success:</b>
 			client receives fake legacy beacon and disconnects from the AP
 		</p>
+        <p>
+            <b>Note:</b> Protected Deauthentication frames are encrypted, so their
+            reason code cannot be parsed without the network password/key; reading
+            the encrypted body bytes as a reason code can produce a spurious
+            <code>DEAUTHCODEINVALID</code> alert, which WIDS filters out for
+            protected Deauth frames.
+        </p>
     </div>
 
     <div class="card">
@@ -61,17 +68,22 @@ void generate_expected_vht_beacon(const path &output_dir, const path &data_dir) 
 
 )html";
 
-    auto emit_table = [&](const string &title, const path &suite_data_dir, const string &t_name) {
-        ExpVhtTestEntry::render_table(f, title, suite_data_dir, page_dir, t_name);
-    };
+	auto emit_table = [&](const string &title, const path &suite_data_dir, const string &t_name) {
+		ExpVhtTestEntry::render_table(f, title, suite_data_dir, page_dir, t_name);
+	};
 
-    //emit_table("2.4 GHz", base / "basic" / "expected_vht_beacon_2_4GHz_filler", "expected_vht_beacon_2_4GHz_filler");
-    emit_table("RogueAP (5 GHz)",   base / "basic" / "expected_vht_beacon_5GHz_filler",   "expected_vht_beacon_5GHz_filler");
-    emit_table("RogueAP (2.4 GHz)", base / "rogueAP" / "expected_vht_beacon_rogueAP_filler", "expected_vht_beacon_rogueAP_filler");
-    emit_table("D-Link", base / "external" / "Dlink" / "expected_vht_beacon_ex_Dlink_filler", "expected_vht_beacon_ex_Dlink_filler");
+	//emit_table("2.4 GHz", base / "basic" / "expected_vht_beacon_2_4GHz_filler", "expected_vht_beacon_2_4GHz_filler");
+	emit_table(
+		"RogueAP (5 GHz)", base / "basic" / "expected_vht_beacon_5GHz_filler", "expected_vht_beacon_5GHz_filler");
+	emit_table("RogueAP (2.4 GHz)",
+		base / "rogueAP" / "expected_vht_beacon_rogueAP_filler",
+		"expected_vht_beacon_rogueAP_filler");
+	emit_table("D-Link",
+		base / "external" / "Dlink" / "expected_vht_beacon_ex_Dlink_filler",
+		"expected_vht_beacon_ex_Dlink_filler");
 
-    f << "</body></html>";
-    write_data_stamp(page_dir, base);
+	f << "</body></html>";
+	write_data_stamp(page_dir, base);
 }
 
 }

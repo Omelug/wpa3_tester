@@ -1,5 +1,4 @@
 #pragma once
-#include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
@@ -63,6 +62,17 @@ private:
 	// key: EAP id + opcode + src/dst + raw EAP-PWD payload
 	std::map<std::string, Request> requests_;
 	// "response_src|response_dst" -> first alert for that peer pair
+	std::map<std::string, Alert> alerts_;
+};
+
+class InvalidCurveDetector {
+public:
+	void on_frame(int64_t ts, const Dot11Frame &f);
+	std::vector<Alert> finish();
+private:
+	// sorted peer pair -> negotiated EAP-PWD group from EAP-PWD-ID
+	std::map<std::string, uint16_t> groups_;
+	// sorted peer pair -> first alert
 	std::map<std::string, Alert> alerts_;
 };
 

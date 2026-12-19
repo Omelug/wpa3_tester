@@ -10,6 +10,7 @@ if (NOT TARGET nlohmann_json::nlohmann_json)
     FetchContent_MakeAvailable(json)
 endif ()
 
+find_package(OpenSSL REQUIRED)
 find_package(PkgConfig REQUIRED)
 set(ENV{PKG_CONFIG_PATH} "$ENV{HOME}/.nix-profile/lib/pkgconfig:/run/current-system/sw/lib/pkgconfig:$ENV{PKG_CONFIG_PATH}")
 pkg_check_modules(SQLITE3 REQUIRED sqlite3)
@@ -31,6 +32,7 @@ add_library(wids_core STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/sa_query_dos.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/malformed_eapol1.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/reflection_attack.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/invalid_curve.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/beacon_downgrade.cpp
 )
 target_include_directories(wids_core PUBLIC
@@ -40,6 +42,7 @@ target_include_directories(wids_core PUBLIC
 target_link_libraries(wids_core PUBLIC
     ${SQLITE3_LIBRARIES}
     nlohmann_json::nlohmann_json
+    OpenSSL::Crypto
 )
 target_link_directories(wids_core PUBLIC ${SQLITE3_LIBRARY_DIRS})
 

@@ -11,8 +11,10 @@ namespace wpa3_tester::eap {
 struct EapolKeyView {
 	uint16_t body_length; // EAPOL Length field (excludes the 4-byte header)
 	uint16_t key_length;
-	uint16_t key_data_length;  // claimed Key Data Length
-	size_t key_data_available; // bytes actually present after the fixed fields
+	uint16_t key_data_length;		   // claimed Key Data Length
+	size_t key_data_available;		   // bytes actually present after the fixed fields
+	bool encrypted_key_data;		   // Key Data is ciphertext and must not be parsed as IEs
+	std::span<const uint8_t> key_data; // actual bytes present after the fixed fields
 };
 
 // Parse an EAPOL-Key PDU starting at the EAPOL header.

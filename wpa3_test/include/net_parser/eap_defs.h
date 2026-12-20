@@ -210,11 +210,17 @@ static_assert(sizeof(EapolKeyFixed) - sizeof(EapolHeader) == 95);
 
 // Key Information field bit masks - IEEE 802.11-2024, Section 12.7.2, Table 12-7
 // Stored big-endian; KI_HI = byte[5], KI_LO = byte[6] relative to EAPOL body
-constexpr uint8_t KI_HI_MIC = 0x01;		// bit  8: Key MIC
-constexpr uint8_t KI_HI_SECURE = 0x02;	// bit  9: Secure
-constexpr uint8_t KI_LO_TYPE = 0x08;	// bit  3: Key Type (1=pairwise PTK, 0=group GTK)
-constexpr uint8_t KI_LO_INSTALL = 0x40; // bit  6: Install
-constexpr uint8_t KI_LO_ACK = 0x80;		// bit  7: Key ACK
+enum KeyInfoHigh : uint8_t {
+	KI_HI_MIC = 0x01,		// bit  8: Key MIC
+	KI_HI_SECURE = 0x02,	// bit  9: Secure
+	KI_HI_ENCRYPTED = 0x10, // bit 12: Encrypted Key Data
+};
+
+enum KeyInfoLow : uint8_t {
+	KI_LO_TYPE = 0x08,	  // bit  3: Key Type (1=pairwise PTK, 0=group GTK)
+	KI_LO_INSTALL = 0x40, // bit  6: Install
+	KI_LO_ACK = 0x80,	  // bit  7: Key ACK
+};
 
 // 4-way / group key handshake message number (derived from key_info bits)
 enum class EapolMsg { Unknown = -1, Group = 0, Msg1 = 1, Msg2 = 2, Msg3 = 3, Msg4 = 4 };

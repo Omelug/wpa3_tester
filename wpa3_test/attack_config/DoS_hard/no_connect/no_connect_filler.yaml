@@ -1,0 +1,14 @@
+name: no_connect_filler
+config_type: test_suite
+tests:
+  peer_deceiver:
+    type: actor_filler
+    config: ./peer_deceiver/peer_deceiver.yaml
+  bad_token:
+    type: actor_filler
+    config: ./bad_token/bad_token.yaml
+  ghost_attack:
+    type: actor_filler
+    config: ./ghost_attack/ghost_attack.yaml
+delete_old: true
+rewrite: "errors"

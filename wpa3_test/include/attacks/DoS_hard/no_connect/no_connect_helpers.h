@@ -4,6 +4,7 @@
 #include <optional>
 #include <string>
 #include "config/RunStatus.h"
+
 namespace wpa3_tester::no_connect {
 // inject_fn(frame, fd, addr): return nullopt to keep looping, any value to stop early
 using InjectFn = std::function<std::optional<bool>(const frame_raw_t &, int, const sockaddr_ll &)>;
@@ -17,4 +18,6 @@ void run_attack(RunStatus &rs, const std::string &filter, const std::string &log
 using FloodFrameFn = std::function<frame_raw_t()>;
 int run_flood_attack(RunStatus &rs, const std::string &log_msg, const FloodFrameFn &make_frame);
 void stats_attack(const RunStatus &rs);
+// Prepend the radiotap TX injection header (TX_FLAGS: NOACK|ORDER) to a raw 802.11 frame.
+frame_raw_t with_tx_radiotap(const frame_raw_t &frame);
 }

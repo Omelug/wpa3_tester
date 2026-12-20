@@ -11,11 +11,11 @@ using namespace filesystem;
 using namespace wpa3_tester;
 using namespace dot11;
 // Detects SA Query Request flood (sa_query_dos attack).
-// SA Query Request = Action frame with Category=8, Action=0 (IEEE 802.11-2020 9.6.8).
+// SA Query Request = Action frame with Category=8, Action=0 (IEEE 802.11-2020 9.6.8)
 // Normal rate: at most ~5/sec per STA (one per SA Query timeout, ~200 ms).
 // Flood: >THRESHOLD requests/sec targeting the same STA.
-// WPA3/PMF protects SA Query Action frames, so the category/action bytes are encrypted
-// in real captures. Without a WPA3 password, count protected Action frames per MAC pair,
+// WPA3/PMF protects SA Query Action frames, so the category/action bytes are encrypted in real captures.
+// without a WPA3 password, count protected Action frames per MAC pair,
 // restricted to SA Query-sized ciphertext bodies (4 B plaintext + CCMP/GCMP overhead + optional FCS).
 static constexpr int SA_QUERY_THRESHOLD = 10;
 static constexpr size_t SA_QUERY_PROTECTED_MIN = 20; // CCMP-128: 8 B header + 4 B data + 8 B MIC

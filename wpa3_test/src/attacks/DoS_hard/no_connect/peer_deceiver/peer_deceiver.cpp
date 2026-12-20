@@ -1,7 +1,6 @@
 #include "attacks/DoS_hard/no_connect/peer_deceiver/peer_deceiver.h"
 #include "attacks/DoS_hard/no_connect/no_connect_helpers.h"
 #include "attacks/components/setup_connections.h"
-#include "attacks/mc_mitm/wifi_util.h"
 #include "logger/log.h"
 #include "logger/log_util.h"
 #include "net_parser/byte_order.h"
@@ -26,7 +25,7 @@ void run_attack(RunStatus &rs) {
 				static_cast<dot11::Status>(sae_defs::STATUS_UNSUPPORTED_GROUP));
 			const auto group_id = byte_order::to_le(static_cast<uint16_t>(sae_defs::SaeGroup::P256));
 			frame.insert(frame.end(), group_id.begin(), group_id.end());
-			return ensure_radiotap(frame);
+			return no_connect::with_tx_radiotap(frame);
 		});
 	log(LogLevel::INFO, "Attack ended, {} rejections injected", injections);
 }

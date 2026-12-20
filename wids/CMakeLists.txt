@@ -27,6 +27,7 @@ add_library(wids_core STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/kismet.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/report.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/plugins.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/auth_spoof.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/assoc_spoof.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/sae_flood.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/sa_query_dos.cpp

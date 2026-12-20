@@ -20,7 +20,6 @@ using namespace std;
 using namespace wpa3_tester;
 using namespace dot11;
 
-namespace {
 struct CurveInfo {
 	sae_defs::SaeGroup group;
 	int nid;
@@ -73,7 +72,8 @@ using GroupPtr = unique_ptr<EC_GROUP, GroupDeleter>;
 
 string peer_key(const string &a, const string &b) { return a <= b ? a + "|" + b : b + "|" + a; }
 
-// Returns reason string if the EAP-PWD Commit payload is invalid, nullopt if valid.
+// return reason string if the EAP-PWD Commit payload is invalid
+// return nullopt if valid
 optional<string> validate_commit(const CurveInfo &curve, const span<const uint8_t> payload) {
 	const auto *params = curve_params(curve.group);
 	if(!params) { return nullopt; }
@@ -83,27 +83,29 @@ optional<string> validate_commit(const CurveInfo &curve, const span<const uint8_
 			to_string(expected_len) + ") for " + curve.name;
 	}
 	const size_t coord_len = params->element_len / 2;
-	GroupPtr group(EC_GROUP_new_by_curve_name(curve.nid));
-	CtxPtr ctx(BN_CTX_new());
-	BnPtr p(BN_new()), a(BN_new()), b(BN_new()), order(BN_new());
+	const GroupPtr group(EC_GROUP_new_by_curve_name(curve.nid));
+	const CtxPtr ctx(BN_CTX_new());
+	const BnPtr p(BN_new());
+	const BnPtr a(BN_new());
+	const BnPtr b(BN_new());
+	const BnPtr order(BN_new());
 	if(!group || !ctx || !p || !a || !b || !order) { return nullopt; }
 	if(EC_GROUP_get_curve(group.get(), p.get(), a.get(), b.get(), ctx.get()) != 1) { return nullopt; }
 	if(EC_GROUP_get_order(group.get(), order.get(), ctx.get()) != 1) { return nullopt; }
-
 	const auto *data = payload.data();
-	BnPtr x(BN_bin2bn(data, static_cast<int>(coord_len), nullptr));
-	BnPtr y(BN_bin2bn(data + coord_len, static_cast<int>(coord_len), nullptr));
-	BnPtr scalar(BN_bin2bn(data + params->element_len, static_cast<int>(params->scalar_len), nullptr));
+	const BnPtr x(BN_bin2bn(data, static_cast<int>(coord_len), nullptr));
+	const BnPtr y(BN_bin2bn(data + coord_len, static_cast<int>(coord_len), nullptr));
+	const BnPtr scalar(BN_bin2bn(data + params->element_len, static_cast<int>(params->scalar_len), nullptr));
 	if(!x || !y || !scalar) { return nullopt; }
-
 	if(BN_is_zero(x.get()) && BN_is_zero(y.get())) {
 		return string("point at infinity is not a valid ") + curve.name + " point";
 	}
 	if(BN_cmp(x.get(), p.get()) >= 0 || BN_cmp(y.get(), p.get()) >= 0) {
 		return string("coordinate out of range for ") + curve.name;
 	}
-
-	BnPtr lhs(BN_new()), rhs(BN_new()), tmp(BN_new());
+	const BnPtr lhs(BN_new());
+	const BnPtr tmp(BN_new());
+	const BnPtr rhs(BN_new());
 	if(!lhs || !rhs || !tmp) { return nullopt; }
 	// y^2 == x^3 + a*x + b (mod p)
 	if(!BN_mod_sqr(lhs.get(), y.get(), p.get(), ctx.get()) || !BN_mod_sqr(tmp.get(), x.get(), p.get(), ctx.get()) ||
@@ -119,14 +121,11 @@ optional<string> validate_commit(const CurveInfo &curve, const span<const uint8_
 	}
 	return nullopt;
 }
-}
 
-// Detects EAP-PWD invalid-curve attacks (CVE-2019-9499) in plaintext
-// EAP-PWD Commit frames. Uses the negotiated group from EAP-PWD-ID (or
-// infers it from Commit payload length) and validates the sent point
-// algebraically: coordinates must be < p, the point must lie on the
-// negotiated curve (not on its twist / small subgroup), and the scalar
-// must be in [1, order-1].
+// detects EAP-PWD invalid-curve attacks in plaintext EAP-PWD Commit frames
+// uses the negotiated group from EAP-PWD-ID (or infers it from Commit payload length)
+// validates the sent point algebraically: coordinates must be < p
+// the point must lie on the negotiated curve (not on its twist / small subgroup), and the scalar must be in [1, order-1]
 void InvalidCurveDetector::on_frame(const int64_t ts, const Dot11Frame &f) {
 	if(f.fc.type() != TYPE_DATA || f.fc.is_set(FC1_PROTECTED)) { return; }
 	const size_t qos_extra = f.fc.is_qos() ? QOS_CONTROL_SIZE : 0u;
@@ -135,37 +134,43 @@ void InvalidCurveDetector::on_frame(const int64_t ts, const Dot11Frame &f) {
 	if(!llc || llc->header != llc_snap::HDR_EAPOL) { return; }
 	const auto pwd = eap::parse_eap_pwd(llc->payload);
 	if(!pwd) { return; }
-
 	const string src = f.addr2.to_string();
 	const string dst = f.addr1.to_string();
 	const string pair = peer_key(src, dst);
 	if(pwd->opcode == eap::PWD_OPCODE_ID && pwd->pwd_payload.size() >= eap::PWD_ID_PREFIX) {
 		// EAP-PWD-ID payload starts with group (2 bytes, big-endian).
-		const uint16_t group = byte_order::load_be<uint16_t>(pwd->pwd_payload, 0);
+		const auto group = byte_order::load_be<uint16_t>(pwd->pwd_payload, 0);
 		groups_[pair] = group;
+		if(sae_defs::group_params.contains(static_cast<sae_defs::SaeGroup>(group))) { return; }
+		if(alerts_.contains(pair)) { return; }
+		Alert a;
+		a.ts_sec = ts;
+		a.phyname = "IEEE802.11";
+		a.devmac = src;
+		a.header = "EAPPWDINVALIDCURVE";
+		a.text = "EAP-PWD invalid curve: unknown group " + to_string(group) + " in " +
+			(pwd->code == eap::CODE_REQUEST ? "ID Request" : "ID Response") + " (eap_id=" + to_string(pwd->identifier) +
+			") from=" + src + " to=" + dst;
+		alerts_.emplace(pair, std::move(a));
 		return;
 	}
 	if(pwd->opcode != eap::PWD_OPCODE_COMMIT) { return; }
 	if(alerts_.contains(pair)) { return; }
-
 	const CurveInfo *curve = nullptr;
 	auto it = groups_.find(pair);
 	if(it != groups_.end()) { curve = find_curve(it->second); }
 	if(!curve) { curve = infer_curve_from_commit_len(pwd->pwd_payload.size()); }
 	if(!curve) { return; }
-
 	const auto reason = validate_commit(*curve, pwd->pwd_payload);
 	if(!reason) { return; }
-
 	Alert a;
 	a.ts_sec = ts;
 	a.phyname = "IEEE802.11";
 	a.devmac = src;
 	a.header = "EAPPWDINVALIDCURVE";
 	a.text = "EAP-PWD invalid curve: " + *reason + " in " +
-		(pwd->code == eap::CODE_REQUEST ? "Commit Request" : "Commit Response") +
-		" (group=" + to_string(static_cast<uint16_t>(curve->group)) + "/" + curve->name +
-		", eap_id=" + to_string(pwd->identifier) + ") from=" + src + " to=" + dst;
+		(pwd->code == eap::CODE_REQUEST ? "Commit Request" : "Commit Response") + " (group=" + to_string(curve->group) +
+		"/" + curve->name + ", eap_id=" + to_string(pwd->identifier) + ") from=" + src + " to=" + dst;
 	alerts_.emplace(pair, std::move(a));
 }
 

@@ -6,18 +6,21 @@
 #include <sstream>
 #include "config/Actor_Config/Actor_Config_external.h"
 #include "config/global_config.h"
+#include "default.h"
+#include "interrupt.h"
 #include "logger/error_log.h"
 #include "observer/observers.h"
 #include "system/hw_capabilities.h"
-#include "default.h"
-#include "interrupt.h"
-namespace wpa3_tester{
+
+namespace wpa3_tester {
 using namespace std;
 using namespace filesystem;
-static path resolve_run_file(const RunStatus &rs, const path &file){
+
+static path resolve_run_file(const RunStatus &rs, const path &file) {
 	const path local_run = rs.run_folder() / file.filename();
 	return exists(local_run) ? local_run : rs.config_path().parent_path() / file;
 }
+
 string OpenWrtConn::wait_for_ifname(const string &section) const {
 	constexpr int retries = 15;
 	const string cmd = "ubus call network.wireless status | "
@@ -45,6 +48,7 @@ string OpenWrtConn::wait_for_ifname(const string &section) const {
 	}
 	throw ex_conn_err("ifname not available for section: " + section);
 }
+
 void OpenWrtConn::setup_monitor_iface(
 	const string &radio_name, const ActorPtr &actor, const nlohmann::json &program_config) const {
 	// Bypass UCI/Wi-Fi for monitor mode - wpa_supplicant fights with netifd and prevents interface creation.
@@ -69,6 +73,7 @@ void OpenWrtConn::setup_monitor_iface(
 	if(!(*actor)[SK::permanent_mac].has_value()) { actor->set(SK::permanent_mac, mon_mac); }
 	actor->set(SK::radio, radio_name);
 }
+
 string OpenWrtConn::uci_batch(const vector<string> &cmds, const bool log_errors, int *ret) const {
 	string body = "uci batch <<'EOF'\n";
 	for(const auto &cmd: cmds) {
@@ -78,6 +83,7 @@ string OpenWrtConn::uci_batch(const vector<string> &cmds, const bool log_errors,
 	body += "EOF";
 	return exec(body, log_errors, ret);
 }
+
 void OpenWrtConn::check_req(const nlohmann::json &config, const string &actor_name) {
 	const auto &actor_cfg = config.at("actors").at(actor_name);
 	if(!actor_cfg.contains("setup")) { return; }
@@ -104,6 +110,7 @@ void OpenWrtConn::check_req(const nlohmann::json &config, const string &actor_na
 		}
 	}
 }
+
 void OpenWrtConn::forward_internet(const string &remote_ip) const {
 	//FIXME hardcoded DNS servers
 	// here is only configuration - give it a default route pointing to the Pi
@@ -138,6 +145,7 @@ void OpenWrtConn::forward_internet(const string &remote_ip) const {
 	exec("echo 'nameserver 8.8.8.8' > /etc/resolv.conf");
 	log(LogLevel::INFO, "Internet forwarded to router: default via {} ({})", local_ip, local_iface);
 }
+
 void OpenWrtConn::time_fix() const {
 	// OpenWrt/BusyBox date does not reliably accept "@epoch"
 	const auto now = chrono::system_clock::now();
@@ -179,6 +187,7 @@ void OpenWrtConn::time_fix() const {
 		epoch,
 		remote_date);
 }
+
 //TODO this sis probably uselessly complicated
 void OpenWrtConn::setup_iface(const string &radio_name, ActorPtr &actor, const nlohmann::json &config, RunStatus *rs) {
 	const auto j = nlohmann::json::parse(exec("wifi status 2>/dev/null"));
@@ -312,6 +321,7 @@ void OpenWrtConn::setup_iface(const string &radio_name, ActorPtr &actor, const n
 	actor->set(SK::radio, radio_name);
 	actor->set(SK::uci_section, section);
 }
+
 bool OpenWrtConn::connect(const ActorPtr &actor) {
 	const bool success = ExternalConn::connect(actor);
 	if(success) {
@@ -320,6 +330,7 @@ bool OpenWrtConn::connect(const ActorPtr &actor) {
 	}
 	return success;
 }
+
 vector<string> OpenWrtConn::get_radio_list() {
 	const string output = exec("wifi status 2>/dev/null");
 	const auto j = nlohmann::json::parse(output);
@@ -327,14 +338,17 @@ vector<string> OpenWrtConn::get_radio_list() {
 	for(const auto &[radio_name, radio]: j.items()) { radios.push_back(radio_name); }
 	return radios;
 }
+
 void OpenWrtConn::set_monitor_mode(const string &iface) const {
 	exec("wifi down"); // stop hostapd/supplicant
 	ExternalConn::set_monitor_mode(iface);
 }
+
 void OpenWrtConn::set_managed_mode(const string &iface) const {
 	ExternalConn::set_managed_mode(iface);
 	exec("wifi up"); // restart hostapd/supplicant
 }
+
 auto OpenWrtConn::set_ip(const string &iface, const string &ip_addr) const -> void {
 	int rc = 0;
 	const string link_info = exec("ip link show dev " + iface + " 2>/dev/null", false, &rc, true);
@@ -358,7 +372,8 @@ auto OpenWrtConn::set_ip(const string &iface, const string &ip_addr) const -> vo
 		if(cidr.substr(0, slash) == ip_addr) { stale_addresses.emplace_back(device, cidr); }
 	}
 	for(const auto &[device, cidr]: stale_addresses) {
-		const string removed = exec(string("ip addr del ").append(cidr).append(" dev ").append(device), false, &rc, true);
+		const string removed =
+			exec(string("ip addr del ").append(cidr).append(" dev ").append(device), false, &rc, true);
 		if(rc != 0) { throw ex_conn_err("Failed to remove stale test address {} from {}: {}", cidr, device, removed); }
 		if(device != target) { log(LogLevel::INFO, "Removed stale test address {} from {}", cidr, device); }
 	}
@@ -381,9 +396,11 @@ auto OpenWrtConn::set_ip(const string &iface, const string &ip_addr) const -> vo
 	}
 	log(LogLevel::INFO, "set_ip: configured and verified {}/24 on {} (master of {})", ip_addr, target, iface);
 }
+
 string OpenWrtConn::get_radio(const string &iface) const {
 	return exec("uci show wireless | grep " + iface + " | cut -d. -f2");
 }
+
 string OpenWrtConn::get_wifi_iface_section(const string &iface) const {
 	const auto j = nlohmann::json::parse(exec("ubus call network.wireless status 2>/dev/null"));
 	for(const auto &[radio_name, radio]: j.items()) {
@@ -404,6 +421,7 @@ string OpenWrtConn::get_wifi_iface_section(const string &iface) const {
 	}
 	throw ex_conn_err("No section found for iface: " + iface);
 }
+
 void OpenWrtConn::setup_ap(const RunStatus &rs, ActorPtr &actor) {
 	nlohmann::json program_config =
 		rs.config().at("actors").at(actor.get(SK::actor_name)).at("setup").at("program_config");
@@ -464,6 +482,7 @@ void OpenWrtConn::setup_ap(const RunStatus &rs, ActorPtr &actor) {
 	};
 	try_download("/etc/config/wireless", rs.run_folder() / (actor_name + "_wireless_uci.conf"));
 }
+
 void OpenWrtConn::apply_ap_config(const RunStatus &rs, const ActorPtr &actor) {
 	int ret = 0;
 	const string out = exec("wifi reload 2>&1", false, &ret);
@@ -475,6 +494,7 @@ void OpenWrtConn::apply_ap_config(const RunStatus &rs, const ActorPtr &actor) {
 	wait_ap_settled(actor);
 	save_ap_config(rs, actor);
 }
+
 void OpenWrtConn::wait_ap_settled(const ActorPtr &actor) {
 	const string radio = actor.get(SK::radio);
 	const string section = actor[SK::uci_section].value_or(actor.get(SK::iface));
@@ -563,6 +583,7 @@ void OpenWrtConn::wait_ap_settled(const ActorPtr &actor) {
 	log(LogLevel::DEBUG, "Router syslog (last 30 lines):\n{}", syslog);
 	throw ex_conn_err("AP radio {} (section {}) did not settle within {} s", radio, section, timeout.count());
 }
+
 void OpenWrtConn::save_ap_config(const RunStatus &rs, const ActorPtr &actor) {
 	// running hostapd config only exists after the wifi config was applied
 	const string iface = actor.get(SK::iface);
@@ -590,21 +611,28 @@ void OpenWrtConn::save_ap_config(const RunStatus &rs, const ActorPtr &actor) {
 	}
 	log(LogLevel::DEBUG, "No hostapd config file found for {} ({} candidates)", iface, candidates.size());
 }
+
 void OpenWrtConn::logger(RunStatus &rs, const string &actor_name) {
 	const ActorPtr &ap = rs.get_actor(actor_name);
-	const path log_dir = rs.run_folder() / "logger";
-	create_directories(log_dir);
+	create_directories(rs.run_folder() / "logger");
 	const string remote_log = "/tmp/logread_" + actor_name + ".log";
 	const string remote_pid = "/tmp/logread_" + actor_name + ".pid";
 	exec("kill $(pidof logread) 2>/dev/null; logread -f -l 100 2>&1 | tee " + remote_log + " >/dev/null & echo $! >" +
 		remote_pid);
-	ap->conn->on_disconnect([this, remote_log, remote_pid, log_dir, actor_name]() {
+	// Resolve the local log path on disconnect: actor_filler renames the run folder
+	// after setup, so a path captured here would point to the old hash folder.
+	RunStatus *run_status = &rs;
+	ap->conn->on_disconnect([this, remote_log, remote_pid, run_status, actor_name]() {
 		exec("kill $(cat " + remote_pid + ") 2>/dev/null; rm " + remote_pid);
+		const path log_dir = run_status->run_folder() / "logger";
+		create_directories(log_dir);
 		download_file(remote_log, log_dir / (actor_name + ".log"));
 		exec("rm " + remote_log + " 2>/dev/null");
 	});
 }
-void OpenWrtConn::get_hw_capabilities(const ActorPtr &actor) { //TODOd should not be in OPenWRtConn, should be in iw helper
+
+void OpenWrtConn::get_hw_capabilities(
+	const ActorPtr &actor) { //TODOd should not be in OPenWRtConn, should be in iw helper
 	const string phy = "phy" + actor.get(SK::radio).substr(5);
 	int ret = 0;
 	const string output = exec("iw phy " + phy + " info", false, &ret);
@@ -623,6 +651,7 @@ void OpenWrtConn::get_hw_capabilities(const ActorPtr &actor) { //TODOd should no
 		actor->set(SK::module_hash, get_module_hash(driver));
 	}
 }
+
 void OpenWrtConn::get_router_info(RunStatus &rs, const std::string &actor_name) {
 	const auto dir = rs.run_folder();
 	if(dir.empty()) { return; }
@@ -637,6 +666,7 @@ void OpenWrtConn::get_router_info(RunStatus &rs, const std::string &actor_name) 
 	save("uci show wireless", actor_name + "_uci_wireless.txt");
 	save("uci show network", actor_name + "_uci_network.txt");
 }
+
 void OpenWrtConn::disable_actor(const ActorPtr &a) {
 	if(!is_connected()) {
 		log(LogLevel::WARNING, "disable_actor: not connected, skipping (actor {})", a.get(SK::actor_name));
@@ -650,6 +680,7 @@ void OpenWrtConn::disable_actor(const ActorPtr &a) {
 	exec("wifi down " + radio + " 2>/dev/null; true");
 	log(LogLevel::INFO, "delete_actor: wifi down {} (actor {})", radio, a.get(SK::actor_name));
 }
+
 void OpenWrtConn::disable_all_aps() {
 	if(!is_connected()) { return; }
 	// no radio argument: OpenWrt's wifi script takes down every radio/hostapd instance on this whitebox
@@ -657,6 +688,7 @@ void OpenWrtConn::disable_all_aps() {
 	exec("wifi down 2>/dev/null; true");
 	log(LogLevel::INFO, "disable_all_aps: wifi down (all radios)");
 }
+
 void OpenWrtConn::parse_hw_capabilities(const ActorPtr &actor, const string &output) {
 	auto has = [&](const string &tag) { return output.find(tag) != string::npos; };
 	actor->set(BK::GHz2_4, has("Band 1:"));

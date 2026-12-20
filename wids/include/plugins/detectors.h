@@ -6,18 +6,33 @@
 #include "types.h"
 
 namespace wpa3_tester {
+class AuthSpoofDetector {
+public:
+	void on_frame(int64_t ts, const Dot11Frame &f);
+	std::vector<Alert> finish();
+private:
+	// src MAC -> first Alert seen for that source
+	std::map<std::string, Alert> seen_;
+	// src key -> destination, used to suppress per-source alerts in aggregates
+	std::map<std::string, std::string> alert_dst_;
+	// dst MAC -> (source MAC -> first timestamp) for SAE Auth rejections
+	std::map<std::string, std::map<std::string, int64_t>> sources_;
+};
 
 class AssocSpoofDetector {
 public:
 	void on_frame(int64_t ts, const Dot11Frame &f);
 	std::vector<Alert> finish();
 private:
-	// key: "src|type" -> first Alert seen for that source and frame type
-	std::map<std::string, Alert> seen_;
-	// first destination for each auth alert key, used to suppress per-source alerts in aggregates
-	std::map<std::string, std::string> auth_alert_dst_;
-	// dst MAC -> (source MAC -> first timestamp) for SAE Auth rejections
-	std::map<std::string, std::map<std::string, int64_t>> auth_sources_;
+	struct Stats {
+		std::string src;
+		std::string dst;
+		uint16_t status = 0;
+		std::vector<int64_t> timestamps;
+	};
+
+	// "src|dst" -> timestamps of non-retry AssocResp errors
+	std::map<std::string, Stats> frames_;
 };
 
 class SaeFloodDetector {
@@ -91,5 +106,4 @@ private:
 	std::map<std::string, BssidState> states_;
 	std::map<std::string, Alert> alerts_;
 };
-
 }

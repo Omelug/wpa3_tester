@@ -36,10 +36,9 @@ const char *pwd_opcode_name(const uint8_t opcode) {
 	}
 }
 
-// Detects EAP-PWD reflection attack without needing the network password:
-// the attacker reflects the AP's EAP-PWD Commit/Confirm Request payload
-// verbatim as an EAP-PWD Response. EAP-PWD runs before encryption keys are
-// established, so Request and Response payloads are visible in plaintext.
+// detects EAP-PWD reflection attack without needing the network password:
+// the attacker reflects the AP's EAP-PWD Commit/Confirm Request payload verbatim as an EAP-PWD Response.
+// EAP-PWD runs before encryption keys are established -> Request and Response payloads are visible in plaintext
 void ReflectionAttackDetector::on_frame(const int64_t ts, const Dot11Frame &f) {
 	if(f.fc.type() != TYPE_DATA || f.fc.is_set(FC1_PROTECTED)) { return; }
 	const size_t qos_extra = f.fc.is_qos() ? QOS_CONTROL_SIZE : 0u;
@@ -49,7 +48,6 @@ void ReflectionAttackDetector::on_frame(const int64_t ts, const Dot11Frame &f) {
 	const auto pwd = eap::parse_eap_pwd(llc->payload);
 	if(!pwd || pwd->pwd_payload.empty()) { return; }
 	if(pwd->opcode != eap::PWD_OPCODE_COMMIT && pwd->opcode != eap::PWD_OPCODE_CONFIRM) { return; }
-
 	const string src = f.addr2.to_string();
 	const string dst = f.addr1.to_string();
 	if(pwd->code == eap::CODE_REQUEST) {
@@ -57,11 +55,9 @@ void ReflectionAttackDetector::on_frame(const int64_t ts, const Dot11Frame &f) {
 		return;
 	}
 	if(pwd->code != eap::CODE_RESPONSE) { return; }
-
 	// Response must be sent in the reverse direction of the stored Request.
 	const string request_key = make_key(pwd->identifier, pwd->opcode, dst, src, pwd->pwd_payload);
 	if(!requests_.contains(request_key)) { return; }
-
 	const string pair_key = src + "|" + dst;
 	if(alerts_.contains(pair_key)) { return; }
 	Alert a;

@@ -24,7 +24,6 @@
 #include <utility>
 #include <vector>
 #include "plugins/frame.h"
-
 using namespace std;
 using namespace filesystem;
 using namespace wpa3_tester;
@@ -184,10 +183,8 @@ static string add_pcap_source(const int port, const path &pcap) {
 	const string body = R"({"definition":")" + p + "\"}";
 	string resp = http_post(port, "/datasource/add_source.cmd", body);
 	if(resp.empty()) { return {}; }
-	try {
-		const auto j = json::parse(resp);
-		return j.value("kismet.datasource.uuid", string{});
-	} catch(...) { return {}; }
+	const auto j = json::parse(resp);
+	return j.value("kismet.datasource.uuid", string{});
 }
 
 // Poll a specific source until its packet count stops growing.
@@ -524,7 +521,6 @@ void filter_protected_deauth_alerts(const path &pcap, vector<Alert> &alerts) {
 		});
 	});
 	if(protected_frames.empty()) { return; }
-
 	erase_if(alerts, [&](const Alert &a) {
 		if(a.header != "DEAUTHCODEINVALID") { return false; }
 		const auto code = parse_deauth_code(a.text);

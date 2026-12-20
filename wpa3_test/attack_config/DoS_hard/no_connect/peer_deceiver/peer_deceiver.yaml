@@ -29,6 +29,6 @@ attack_config:
   burst_size: 3
   flood_interval_ms: 20
   sleep_before_sec: 2
-  sleep_after_sec: 2
+  sleep_after_sec: 40
 rewrite: errors
 delete_old: true

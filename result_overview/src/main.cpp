@@ -3,13 +3,14 @@
 #include <sstream>
 #include <string>
 #include <unistd.h>
+#include "attacks/DoS_hard/no_connect.h"
+#include "attacks/DoS_hard/vendor_specific.h"
 #include "attacks/DoS_soft/bl0ck.h"
 #include "attacks/DoS_soft/channel_switch.h"
 #include "attacks/DoS_soft/deauth.h"
 #include "attacks/DoS_soft/expected_vht_beacon.h"
 #include "attacks/DoS_soft/malformed_eapol1.h"
 #include "attacks/DoS_soft/sa_query_dos.h"
-#include "attacks/DoS_hard/vendor_specific.h"
 #include "attacks/downgrade/owe_trans.h"
 #include "attacks/downgrade/wpa3_trans_downgrade.h"
 #include "attacks/enterprise/invalid_curve.h"
@@ -25,12 +26,14 @@
 #include "target.h"
 using namespace std;
 using namespace filesystem;
+
 static path project_root() {
 	char buf[4096]{};
 	const ssize_t len = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
-	if(len <= 0) return current_path();
+	if(len <= 0) { return current_path(); }
 	return path(buf).parent_path().parent_path().parent_path();
 }
+
 static void print_usage(const char *argv0) {
 	fprintf(stderr,
 		"Usage: %s [--data_dir <path>] [--output_dir <path>]\n"
@@ -38,10 +41,12 @@ static void print_usage(const char *argv0) {
 		"  --output_dir  path to output directory (default: <project_root>/build/result_overview)\n",
 		argv0);
 }
+
 struct Args {
 	path data_dir;
 	path output_dir;
 };
+
 static Args parse_args(const int argc, char *argv[]) {
 	const path root = project_root();
 	Args a{ root / DATA_DIR, root / "build" / "result_overview" };
@@ -61,6 +66,7 @@ static Args parse_args(const int argc, char *argv[]) {
 	}
 	return a;
 }
+
 static string html_page(const vector<string> &targets) { //FIXME move html to separate files ?
 	ostringstream out;
 	out << R"html(<!DOCTYPE html>
@@ -77,7 +83,6 @@ static string html_page(const vector<string> &targets) { //FIXME move html to se
 		These attacks are not approved any config is working, just for testing purposes, I want links onn one place
 		<ul>
 			<li><a href="attacks/downgrade/owe_trans/index.html">OWE Transition Probe Leak</a></li>
-			<li><a href="attacks/DoS_soft/sa_query_dos/index.html">SA Query / power-save DoS</a></li>
 			<li><a href="attacks/DoS_hard/vendor_specific/index.html">WPA3-SAE vendor-specific</a></li>
 		</ul>
 	</div>
@@ -89,6 +94,7 @@ static string html_page(const vector<string> &targets) { //FIXME move html to se
 			<li><a href="attacks/DoS_soft/bl0ck/index.html">bl0ck attacks</a></li>
 			<li><a href="attacks/DoS_soft/malformed_eapol1/index.html">malformed EAPOL-1</a></li>
 			<li><a href="attacks/DoS_soft/expected_vht_beacon/index.html">fake legacy(no HT/VHT) beacon DoS </a></li>
+			<li><a href="attacks/DoS_soft/sa_query_dos/index.html">SA Query / power-save DoS</a></li>
 		</ul>
 		<h3>downgrade</h3>
 		<ul>
@@ -96,6 +102,7 @@ static string html_page(const vector<string> &targets) { //FIXME move html to se
 		</ul>
 		<h3>DoS_hard</h3>
 		<ul>
+			<li><a href="attacks/DoS_hard/no_connect/index.html">No-connect: Bad-Token, Ghost Attack, Peer Deceiver</a></li>
 			TODO check Devices  Dlink for now
 		</ul>
 		<h3>enterprise</h3>
@@ -125,8 +132,7 @@ static string html_page(const vector<string> &targets) { //FIXME move html to se
 		<h2>Targets</h2>
 		<ul>
 )html";
-	for(const auto &t: targets)
-		out << "\t\t\t<li><a href=\"target/" << t << "/index.html\">" << t << "</a></li>\n";
+	for(const auto &t: targets) { out << "\t\t\t<li><a href=\"target/" << t << "/index.html\">" << t << "</a></li>\n"; }
 	out << R"html(		</ul>
 	</div>
 	<hr style="margin: 32px 0; border: none; border-top: 2px solid #3498db;">
@@ -141,6 +147,7 @@ static string html_page(const vector<string> &targets) { //FIXME move html to se
 )html";
 	return out.str();
 }
+
 int main(int argc, char *argv[]) {
 	const Args args = parse_args(argc, argv);
 	const path output_dir = args.output_dir;
@@ -148,7 +155,7 @@ int main(int argc, char *argv[]) {
 	const path attacks_dir = project_root() / DATA_TEST / "src" / "attacks";
 	wpa3_tester::create_public_dirs(output_dir);
 	const path static_src = project_root() / "result_overview" / "static";
-	if(exists(static_src)) copy(static_src, output_dir, copy_options::recursive | copy_options::overwrite_existing);
+	if(exists(static_src)) { copy(static_src, output_dir, copy_options::recursive | copy_options::overwrite_existing); }
 	wpa3_tester::overview::generate_devices(output_dir, data_dir); // before for device links
 	wpa3_tester::overview::generate_channel_switch(output_dir, data_dir);
 	wpa3_tester::overview::generate_bl0ck(output_dir, data_dir);
@@ -159,6 +166,7 @@ int main(int argc, char *argv[]) {
 	wpa3_tester::overview::generate_owe_trans(output_dir, data_dir);
 	wpa3_tester::overview::generate_wpa3_trans_downgrade(output_dir, data_dir);
 	wpa3_tester::overview::generate_vendor_specific(output_dir, data_dir);
+	wpa3_tester::overview::generate_no_connect(output_dir, data_dir);
 	const auto targets = wpa3_tester::overview::generate_targets(output_dir, data_dir);
 	wpa3_tester::overview::generate_invalid_curve_attack(output_dir, data_dir);
 	const path index = output_dir / "index.html";

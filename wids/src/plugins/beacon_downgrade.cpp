@@ -1,4 +1,3 @@
-#include <cstdint>
 #include <map>
 #include <ranges>
 #include <string>
@@ -9,15 +8,12 @@
 #include "plugins/detectors.h"
 #include "plugins/frame.h"
 #include "types.h"
-
 using namespace std;
 using namespace wpa3_tester;
 using namespace dot11;
 
-// Detects beacon mode downgrade (expected HT/VHT, found legacy).
-// Tracks HT/VHT IEs previously advertised by each BSSID; a later beacon from
-// the same BSSID missing HT or VHT capability indicates a spoofed/legacy
-// beacon (expected_vht_beacon attack).
+// tracks HT/VHT IEs advertised by each BSSID
+// the same BSSID missing HT or VHT capability indicates a spoofed/legacy beacon (expected_vht_beacon attack)
 void BeaconDowngradeDetector::on_frame(const int64_t ts, const Dot11Frame &f) {
 	if(f.fc.type() != TYPE_MGMT || f.fc.subtype() != MGMT_BEACON) { return; }
 	if(f.body.size() < BEACON_FIXED) { return; }
@@ -41,7 +37,7 @@ void BeaconDowngradeDetector::on_frame(const int64_t ts, const Dot11Frame &f) {
 		pos += IE_HDR_SIZE + len;
 	}
 	if(pos != ies_len) { return; } // trailing garbage / truncated IE header
-	// Ignore truncated/tagless fake beacons; real AP beacons have the basic IEs.
+	// ignore truncated/tagless fake beacons
 	if(!has_ssid || !has_rates || !has_tim) { return; }
 	const string bssid = f.addr3.to_string();
 	auto &st = states_[bssid];

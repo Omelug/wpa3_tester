@@ -1,1 +1,1 @@
-Spoofed SAE Auth rejection (bad_status_code)
+Spoofed AssocResp error (ghost_attack)

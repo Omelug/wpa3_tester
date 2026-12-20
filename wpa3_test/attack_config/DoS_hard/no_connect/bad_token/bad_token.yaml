@@ -33,6 +33,6 @@ attack_config:
   attack_time_sec: 60
   burst_size: 3
   sleep_before_sec: 2
-  sleep_after_sec: 2
+  sleep_after_sec: 40
 rewrite: errors
 delete_old: true

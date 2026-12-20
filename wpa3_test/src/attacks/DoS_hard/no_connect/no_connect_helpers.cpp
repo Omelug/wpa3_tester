@@ -35,17 +35,27 @@ void setup_or_prompt_client(RunStatus &rs, const ActorPtr &client, const ActorPt
 	components::setup_STA(rs, "client");
 }
 
-static bool wait_for_connection_after_attack(RunStatus &rs, const int timeout_sec) {
-	// external WB APs have no local process in ProcessManager
-	// fall back to the internal client's wpa_supplicant log
-	if(rs.process_manager.process_exists("ap")) {
-		return rs.process_manager.wait_for("ap", "AP-STA-CONNECTED", seconds(timeout_sec), false);
-	}
-	if(rs.process_manager.process_exists("client")) {
-		return rs.process_manager.wait_for("client", "CTRL-EVENT-CONNECTED", seconds(timeout_sec), false);
-	}
-	interruptible_sleep(seconds(timeout_sec));
-	return false;
+frame_raw_t with_tx_radiotap(const frame_raw_t &frame) {
+	frame_raw_t out;
+	out.reserve(radiotap::TX_HDR_LEN + frame.size());
+	out.insert(out.end(), radiotap::TX_INJECT_HDR.begin(), radiotap::TX_INJECT_HDR.end());
+	out.insert(out.end(), frame.begin(), frame.end());
+	return out;
+}
+
+static bool has_connection_event(
+	const RunStatus &rs, const string &actor_name, const string &pattern, const TimeWindow &window) {
+	const filesystem::path log_path = rs.run_folder() / "logger" / (actor_name + ".log");
+	if(!filesystem::exists(log_path)) { return false; }
+	return !get_time_logs(rs, actor_name, pattern, window).empty();
+}
+
+static bool client_connected_in_window(const RunStatus &rs, const TimeWindow &window) {
+	// External OpenWrt APs do not have an AP log while running (it is downloaded on
+	// disconnect), so also check the internal client's wpa_supplicant log. Conversely,
+	// an external client has no client.log and is detected through the AP log.
+	return has_connection_event(rs, "ap", "AP-STA-CONNECTED", window) ||
+		has_connection_event(rs, "client", "CTRL-EVENT-CONNECTED", window);
 }
 
 void run_attack(RunStatus &rs, const string &filter, const string &log_msg, const InjectFn &inject_fn) {
@@ -74,8 +84,7 @@ void run_attack(RunStatus &rs, const string &filter, const string &log_msg, cons
 		throw interrupted_err("no_connect loop");
 	}
 	rs.process_manager.write_log_all(ATTACK_STOP_tag);
-	const bool connected_after = wait_for_connection_after_attack(rs, att_cfg.at("sleep_after_sec"));
-	rs.save_result({ { "client_connected_after", connected_after } });
+	interruptible_sleep(seconds(att_cfg.at("sleep_after_sec")));
 	rs.get_actor("client")->disconnect();
 	ap->disconnect();
 }
@@ -120,21 +129,30 @@ int run_flood_attack(RunStatus &rs, const string &log_msg, const FloodFrameFn &m
 		interruptible_sleep(milliseconds(interval_ms));
 	}
 	rs.process_manager.write_log_all(ATTACK_STOP_tag);
-	// wait for connection during the sleep window; flood may leave buffered frames so give it the full timeout
-	const bool connected_after = wait_for_connection_after_attack(rs, att_cfg.at("sleep_after_sec"));
-	rs.save_result({ { "client_connected_after", connected_after } });
+	interruptible_sleep(seconds(att_cfg.at("sleep_after_sec")));
 	rs.get_actor("client")->disconnect();
 	ap->disconnect();
 	return injections;
 }
 
 void stats_attack(const RunStatus &rs) {
-	nlohmann::json result;
-	try {
-		result = rs.load_result();
-	} catch(...) {}
-	result["client_connected"] =
-		!get_time_logs(rs, "ap", "AP-STA-CONNECTED", visual::helper::get_run_window(rs)).empty();
+	nlohmann::json result = rs.load_result();
+	const filesystem::path log_path = rs.combined_log();
+	const LogTimePoint attack_start_tp = get_tag_time(log_path, ATTACK_START_tag);
+	const LogTimePoint attack_stop_tp = get_tag_time(log_path, ATTACK_STOP_tag);
+	const TimeWindow attack_window{ attack_start_tp, attack_stop_tp };
+	const TimeWindow window = attack_window.has_start() ? attack_window : visual::helper::get_run_window(rs);
+	const bool connected_during_attack = client_connected_in_window(rs, window);
+	result["client_connected"] = connected_during_attack;
+	// Recompute after all logs have been downloaded (external AP logs are only
+	// fetched on disconnect). There is no tag for the end of the post-attack
+	// window, so derive it from attack_stop + sleep_after_sec.
+	if(attack_stop_tp.time_since_epoch().count() != 0 && rs.config().contains("attack_config") &&
+		rs.config().at("attack_config").contains("sleep_after_sec")) {
+		const int sleep_after_sec = rs.config().at("attack_config").at("sleep_after_sec").get<int>();
+		const TimeWindow after_window{ attack_stop_tp, attack_stop_tp + seconds(sleep_after_sec) };
+		result["client_connected_after"] = !connected_during_attack && client_connected_in_window(rs, after_window);
+	}
 	rs.save_result(result);
 	vector<unique_ptr<GraphElements>> elements;
 	rs.log_events(elements, { DISCONNECT, CONNECT, TESTER_TAGS });

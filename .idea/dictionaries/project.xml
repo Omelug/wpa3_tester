@@ -4,8 +4,10 @@
       <w>ANTNOISE</w>
       <w>ANTSIGNAL</w>
       <w>ASSOCSPOOF</w>
+      <w>AUTHSPOOF</w>
       <w>Addrs</w>
       <w>BADFCS</w>
+      <w>BEACONDOWNGRADE</w>
       <w>CALLGRAPH</w>
       <w>DEAUTHCODEINVALID</w>
       <w>DEAUTHFLOOD</w>

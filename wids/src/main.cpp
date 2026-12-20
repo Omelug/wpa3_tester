@@ -21,15 +21,14 @@ using namespace std::chrono;
 using namespace std::filesystem;
 using namespace wpa3_tester;
 
-// Return {attack_start_sec, attack_stop_sec} from the combined.log next to pcap.
+// return {attack_start_sec, attack_stop_sec} from the combined.log next to pcap.
 // Finds combined.log by walking up to the parent of "observer/", then logger/.
 static pair<int64_t, int64_t> attack_window(const path &pcap) {
 	path p = pcap.parent_path();
 	while(!p.empty() && p.filename() != "observer") { p = p.parent_path(); }
 	if(p.empty()) { return {}; }
-	path log = p.parent_path() / "logger" / "combined.log";
+	const path log = p.parent_path() / "logger" / "combined.log";
 	if(!exists(log)) { return {}; }
-
 	const TimeWindow w{ get_tag_time(log, ATTACK_START_tag), get_tag_time(log, ATTACK_STOP_tag) };
 	auto to_sec = [](const LogTimePoint tp) -> int64_t {
 		return duration_cast<seconds>(tp.time_since_epoch()).count();
@@ -39,7 +38,7 @@ static pair<int64_t, int64_t> attack_window(const path &pcap) {
 
 // trim pcap to [start_sec, stop_sec] using editcap
 // return temp path on success, empty path on failure (caller uses original)
-// caller must unlink the returned path when done.
+// caller must unlink the returned path when done
 static path trim_pcap(const path &pcap, const int64_t start_sec, const int64_t stop_sec) {
 	if(!start_sec && !stop_sec) { return {}; }
 	char tmpl[] = "/tmp/wids_trimXXXXXX.pcap";

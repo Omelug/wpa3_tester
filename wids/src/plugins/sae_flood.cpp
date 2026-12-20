@@ -29,7 +29,7 @@ vector<Alert> SaeFloodDetector::finish() {
 	vector<Alert> out;
 	for(auto &[bssid, ts_vec]: commits_) {
 		int64_t peak_ts = 0;
-		int count = max_per_second(ts_vec, peak_ts);
+		const int count = max_per_second(ts_vec, peak_ts);
 		if(count < SAE_FLOOD_THRESHOLD) { continue; }
 		Alert a;
 		a.ts_sec = peak_ts;

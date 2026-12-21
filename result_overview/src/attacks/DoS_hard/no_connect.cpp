@@ -29,31 +29,25 @@ void generate_no_connect(const path &output_dir, const path &data_dir) {
 	<a href="../../../index.html" class="back-link"><= Overview</a>
 	<h1>WPA3-SAE no-connect DoS attacks</h1>
 	<div class="card">
-		<p><b>Source:</b> K. Lounis, M. Zulkernine -
-		   <i>Bad-token: Denial of service attacks on WPA3</i>;
-		   see also E. Chatzoglou, G. Kambourakis, C. Kolias,
-		   <i>How is your Wi-Fi connection today? DoS attacks on WPA3-SAE</i>,
-		   Journal of Information Security and Applications 64 (2022) 103058, Sec. 7.</p>
+		<p><b>Source:</b>
+			Bad-token: Denial of service attacks on WPA3 - https://dl.acm.org/doi/epdf/10.1145/3357613.3357629
+			How is your Wi-Fi connection today? DoS attacks on WPA3-SAE, Sec. 7 - https://www.sciencedirect.com/science/article/pii/S221421262100243X
+		</p>
 		<p>All three attacks prevent a WPA3-SAE client from connecting to the AP
 		   without knowing the passphrase.</p>
 		<ul>
 			<li><b>Peer Deceiver</b> - sniffs the STA SAE Commit and injects a spoofed AP
-			    rejection (<code>STATUS_UNSUPPORTED_GROUP</code>) before the real AP responds;
+			    rejection (STATUS_UNSUPPORTED_GROUP) before the real AP responds;
 			    the STA drops the handshake.</li>
 			<li><b>Bad-Token</b> - sniffs the AP SAE Commit reply and injects a fake STA SAE
 			    Confirm with a bad token before the legitimate STA can send its Confirm;
-			    the AP rejects the STA with <code>Unspecified Failure</code>.</li>
+			    the AP rejects the STA with Unspecified Failure</li>
 			<li><b>Ghost Attack</b> - floods the client with fake Association Responses
-			    (<code>STATUS_INVALID_AKMP</code>) before the real AP responds;
+			    (STATUS_INVALID_AKMP) before the real AP responds;
 			    the STA aborts the connection.</li>
 		</ul>
 		<p><b>Result columns:</b>
-		   <code>Client connected?</code> - client connected during the attack window;
-		   <code>Connected after?</code> - client connected again during the post-attack
-		   <code>sleep_after_sec</code> window.
-		   A successful no-connect attack keeps the client disconnected during the attack
-		   (<code>false</code>) and the client can reconnect after the attack
-		   (<code>true</code> for <code>Connected after?</code>).</p>
+		   A successful no-connect attack keeps the client disconnected during the attack and the client can reconnect after the attack </p>
 	</div>
 )html";
 
@@ -62,7 +56,7 @@ void generate_no_connect(const path &output_dir, const path &data_dir) {
 		const char *module;
 	};
 
-	const array<AttackTable, 3> attacks = { {
+	constexpr array<AttackTable, 3> attacks = { {
 		{ "Peer Deceiver", "peer_deceiver" },
 		{ "Bad-Token", "bad_token" },
 		{ "Ghost Attack", "ghost_attack" },

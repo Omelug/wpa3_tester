@@ -9,6 +9,10 @@ namespace wpa3_tester::visual::no_connect {
 struct NoConnectEntry {
 	std::string test_folder;
 	std::string name;
+	std::string ap_mac;
+	std::string ap_source;
+	std::string client_mac;
+	std::string client_source;
 	std::filesystem::path ap_res_png;
 	std::optional<bool> client_connected;
 	std::optional<bool> client_connected_after; // connected again during the sleep_after_sec window after the attack

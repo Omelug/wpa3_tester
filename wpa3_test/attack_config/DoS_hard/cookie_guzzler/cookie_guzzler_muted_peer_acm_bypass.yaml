@@ -1,0 +1,4 @@
+name: cookie_guzzler_muted_peer_acm_bypass_Dlink
+$extends: ./cookie_guzzler_muted_peer.yaml
+attack_config:
+  acm_bypass: true

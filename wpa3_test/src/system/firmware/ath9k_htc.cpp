@@ -13,14 +13,23 @@
 using namespace std;
 
 namespace wpa3_tester::firmware {
-string get_rotating_ath_masker_mac(const string &attacker_mac) {
-	static atomic<uint32_t> counter = 0;
-	const uint32_t c = counter++ & 0xFFFFFF;
+static string format_ath_masker_mac(const string &attacker_mac, const uint32_t c) {
 	stringstream ss;
 	ss << attacker_mac.substr(0, 9) // keep first 3 octets, ath_masker masks last 3
 	   << hex << setw(2) << setfill('0') << ((c >> 16) & 0xFF) << ':' << setw(2) << setfill('0') << ((c >> 8) & 0xFF)
 	   << ':' << setw(2) << setfill('0') << (c & 0xFF);
 	return ss.str();
+}
+
+string get_rotating_ath_masker_mac(const string &attacker_mac) {
+	static atomic<uint32_t> counter = 0;
+	return format_ath_masker_mac(attacker_mac, counter++ & 0xFFFFFF);
+}
+
+string get_rotating_ath_masker_mac(const string &attacker_mac, const uint32_t pool_size, const uint64_t index) {
+	const uint32_t c =
+		pool_size > 0 ? static_cast<uint32_t>(index % pool_size) : static_cast<uint32_t>(index & 0xFFFFFF);
+	return format_ath_masker_mac(attacker_mac, c);
 }
 
 bool is_ath_masker_loaded() {

@@ -41,6 +41,7 @@ attack_config:
   sleep_after_sec: 60
   burst_size: 8
   frames_per_second_limit: 200
-  mac_pool_size: 5
+  mac_pool_size: 0
+  acm_bypass: false
   variant: muted_peer
 rewrite: errors

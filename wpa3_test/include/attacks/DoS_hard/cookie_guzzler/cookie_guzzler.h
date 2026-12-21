@@ -3,7 +3,6 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
-
 #include "attacks/sae_helper.h"
 #include "config/RunStatus.h"
 
@@ -13,7 +12,7 @@ void stats_attack(const RunStatus &rs);
 std::optional<sae_helper::SAEPair> get_commit_values(RunStatus &rs, const std::string &iface,
 	const std::string &sniff_iface, const std::string &ssid, const MacAddr &ap_mac, int timeout,
 	uint16_t sae_group = 0);
-std::unordered_map<uint16_t, sae_helper::SAEPair> get_commit_values_all_groups(RunStatus &rs,
-	const std::string &sniff_iface, const MacAddr &ap_mac);
-sae_helper::SAEPair make_probe_pair(uint16_t gid);
+std::unordered_map<uint16_t, sae_helper::SAEPair> get_commit_values_all_groups(
+	RunStatus &rs, const std::string &sniff_iface, const MacAddr &ap_mac);
+sae_helper::SAEPair make_probe_pair(sae_defs::SaeGroup gid);
 }

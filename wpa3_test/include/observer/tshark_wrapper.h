@@ -8,10 +8,12 @@
 #include "net_parser/dot11/ie.h"
 #include "net_parser/kde_defs.h"
 #include "overview/described.h"
+
 namespace wpa3_tester::observer::tshark {
 // Transition Disable KDE hex prefix for tshark hex-string search: Type(dd)+Len(05)+OUI(506f9a)+DataType(20)
 constexpr std::string_view TD_KDE_HEX_PREFIX = "dd05506f9a20";
 std::string or_filter(const std::vector<std::string> &mac_filters);
+std::string epoch_str(LogTimePoint tp);
 std::string masked_mac_filter_5(const RunStatus &rs);
 std::string all_actors_mac_filter(const RunStatus &rs, bool broadcast = false);
 std::pair<std::vector<LogTimePoint>, std::vector<double>> times_pdu_sizes_from_csv(
@@ -57,14 +59,14 @@ std::optional<bool> addba_seen_from_pcap(const std::filesystem::path &pcap_path)
 // bit0=WPA3-Personal, bit1=SAE-PK, bit2=WPA3-Enterprise, bit3=Enhanced Open (802.11-2024 / WPA3 spec)
 // return decimal bitmap string (e.g. "1")
 // return empty if element absent or pcap missing
-std::string ap_trans_disable_from_beacon_pcap(const std::filesystem::path &pcap_path,
-    const std::string &ap_mac = {}, TimeWindow window = {});
+std::string ap_trans_disable_from_beacon_pcap(
+	const std::filesystem::path &pcap_path, const std::string &ap_mac = {}, TimeWindow window = {});
 // Transition Disable KDE (OUI 50:6f:9a type 0x20) from EAPOL Message 3 key data
 // M3 is identified by keyinfo.install=1 && keyinfo.key_ack=1
 // key data is encrypted with PTK so password required
 // return hex bitmap string (e.g. "0x01"), empty if not found or decryption fails
-std::string ap_trans_disable_from_eapol_pcap(const std::filesystem::path &pcap_path,
-    const std::string &ssid, const std::string &password, const std::string &ap_mac = {}, TimeWindow window = {});
+std::string ap_trans_disable_from_eapol_pcap(const std::filesystem::path &pcap_path, const std::string &ssid,
+	const std::string &password, const std::string &ap_mac = {}, TimeWindow window = {});
 // ---- PBAC (Protected Block Ack Agreement Capable, RSN caps bit 12)
 // from AP Beacon / Probe Response
 described_bool pbac_from_pcap_ap(const std::filesystem::path &pcap_path, const std::string &ap_mac = {});

@@ -1,6 +1,5 @@
 #include "attacks/sae_helper.h"
 #include <array>
-#include <cstring>
 #include "attacks/DoS_hard/dos_helpers.h"
 #include "logger/error_log.h"
 #include "net_parser/byte_order.h"
@@ -114,9 +113,11 @@ frame_raw_t make_sae_commit(const MacAddr &ap_mac, const MacAddr &sta_mac, const
 	const sae_defs::SaeCommitFixed fixed{
 		.group_id = sae_params.group_id,
 	};
-	vector<uint8_t> payload(
-		sizeof(fixed) + sae_params.token.size() + sae_params.scalar.size() + sae_params.element.size());
-	memcpy(payload.data(), &fixed, sizeof(fixed));
+	vector<uint8_t> payload;
+	payload.reserve(sizeof(fixed) + sae_params.token.size() + sae_params.scalar.size() + sae_params.element.size());
+	payload.insert(payload.end(),
+		reinterpret_cast<const uint8_t *>(&fixed),
+		reinterpret_cast<const uint8_t *>(&fixed) + sizeof(fixed));
 	payload.insert(payload.end(), sae_params.token.begin(), sae_params.token.end());
 	payload.insert(payload.end(), sae_params.scalar.begin(), sae_params.scalar.end());
 	payload.insert(payload.end(), sae_params.element.begin(), sae_params.element.end());
@@ -1421,10 +1422,15 @@ static constexpr uint8_t MODP_G24_ELEMENT[256] = {
 	0x91,
 };
 
-frame_raw_t make_sae_confirm(const MacAddr &ap_mac, const MacAddr &sta_mac) {
-	// Send-Confirm (2 bytes) + Confirm token (zeros - AP will reject but still process)
-	const size_t conf_size = sizeof(sae_defs::SaeConfirmFixed) + sae_defs::group_params.at(sae_defs::P256).scalar_len;
-	const vector<uint8_t> payload(conf_size, 0);
+frame_raw_t make_sae_confirm(const MacAddr &ap_mac, const MacAddr &sta_mac, const vector<uint8_t> &confirm_token) {
+	// Send-Confirm (2 bytes) + Confirm token (zeros by default - AP will reject but still process)
+	const size_t token_len = sae_defs::group_params.at(sae_defs::P256).scalar_len;
+	if(!confirm_token.empty() && confirm_token.size() != token_len) {
+		throw run_err("make_sae_confirm: invalid token length {} (expected {})", confirm_token.size(), token_len);
+	}
+	const size_t conf_size = sizeof(sae_defs::SaeConfirmFixed) + token_len;
+	vector<uint8_t> payload(conf_size, 0);
+	if(!confirm_token.empty()) { ranges::copy(confirm_token, payload.begin() + sizeof(sae_defs::SaeConfirmFixed)); }
 	return build_auth_frame(ap_mac, sta_mac, sae_defs::SAE_CONFIRM_SEQ, dot11::STATUS_SUCCESS, payload);
 }
 

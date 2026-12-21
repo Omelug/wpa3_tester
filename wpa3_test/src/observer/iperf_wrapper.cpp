@@ -6,6 +6,8 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <memory>
+#include <mutex>
 #include <optional>
 #include <thread>
 #include <utility>
@@ -262,7 +264,40 @@ void start_iperf3(
 	rs.process_manager.run(actor_name, command, obs, obs);
 }
 
+struct RemoteIperfServerCleanup {
+	shared_ptr<ExternalConn> conn;
+	path remote_log;
+	path local_log;
+	mutex mtx;
+	bool finished = false;
+
+	RemoteIperfServerCleanup(shared_ptr<ExternalConn> conn, path remote_log, path local_log):
+		conn(std::move(conn)),
+		remote_log(std::move(remote_log)),
+		local_log(std::move(local_log)) {}
+
+	void run() {
+		lock_guard lock(mtx);
+		if(finished) { return; }
+		finished = true;
+		if(!conn) { return; }
+		try {
+			conn->exec("killall iperf3 2>/dev/null");
+		} catch(const exception &e) { log(LogLevel::WARNING, "iperf3 server cleanup failed: {}", e.what()); }
+		try {
+			conn->download_file(remote_log, local_log);
+			set_public_perms(local_log);
+		} catch(const exception &e) { log(LogLevel::WARNING, "iperf3 server log download failed: {}", e.what()); }
+	}
+};
+
 void start_iperf3_server(RunStatus &rs, const string &actor_name, const string &server_name) {
+	// multiple iperf3 observers can share the same target actor
+	// server accepts multiple clients, so start (and clean up) it only once
+	if(rs.process_manager.process_exists(actor_name)) {
+		log(LogLevel::DEBUG, "iperf3 server {} is already running, skipping duplicate start", actor_name);
+		return;
+	}
 	const auto server_actor = rs.get_actor(server_name);
 	if(server_actor->is_external_WB()) {
 		// process_manager is local-only; start iperf3 daemon on remote via
@@ -271,15 +306,14 @@ void start_iperf3_server(RunStatus &rs, const string &actor_name, const string &
 								 "iperf3 -s -p 5201 -D --timestamps --logfile "
 								 "/tmp/iperf3_ap_server.log 2>&1");
 		log(LogLevel::DEBUG, "iperf3 server daemon started on {} via SSH", server_name);
+		const path remote_log = "/tmp/iperf3_ap_server.log";
 		const path log_file = get_observer_folder(rs, program_name) / (actor_name + ".log");
 		auto conn = server_actor->conn;
-		// Register dummy so stop_all() triggers after_stop while SSH is still
-		// alive
+		auto cleanup = make_shared<RemoteIperfServerCleanup>(conn, remote_log, log_file);
+		// clean up while SSH is still alive when the actor is disconnected early
+		conn->on_disconnect([cleanup] { cleanup->run(); });
 		rs.process_manager.run_dummy(actor_name);
-		rs.process_manager.after_stop(actor_name, [conn, log_file] {
-			conn->exec("killall iperf3 2>/dev/null");
-			conn->download_file("/tmp/iperf3_ap_server.log", log_file);
-		});
+		rs.process_manager.after_stop(actor_name, [cleanup] { cleanup->run(); });
 		return;
 	}
 	kill_iperf3_port(rs, server_name);

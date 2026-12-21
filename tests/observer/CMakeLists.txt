@@ -8,3 +8,4 @@ target_compile_definitions(run_observer_tests PRIVATE
 )
 
 add_doctest_exe(run_iperf_tests SOURCES test_iperf.cpp TEST_NAME IperfTests)
+add_doctest_exe(run_ping_tests SOURCES test_ping.cpp TEST_NAME PingTests)

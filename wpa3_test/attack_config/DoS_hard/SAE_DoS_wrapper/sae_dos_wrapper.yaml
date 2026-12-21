@@ -38,6 +38,11 @@ actors:
       condition: [ managed, 2_4GHz ]
       channel: 6
 observers:
+  client_ping:
+    actor: client
+    program: ping
+    program_config:
+      target_actor: ap
   tshark_attacker:
     actor: attacker
     program: tshark

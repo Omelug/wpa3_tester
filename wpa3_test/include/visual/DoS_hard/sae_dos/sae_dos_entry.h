@@ -4,12 +4,13 @@
 #include <vector>
 #include "overview/described.h"
 #include "overview/html_guard.h"
+
 namespace wpa3_tester::visual::sae_dos {
 struct SaeDosFolderEntry {
 	std::string test_folder;
 	std::string name;
-	described_str iperf;
-	std::filesystem::path iperf_png;
+	described_str ping;
+	std::filesystem::path ping_png;
 	std::filesystem::path ap_res_png;
 	std::filesystem::path sta_count_png;
 	static SaeDosFolderEntry parse(const std::filesystem::path &test_folder);

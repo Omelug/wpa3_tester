@@ -16,8 +16,8 @@ struct IperfData {
 
 void iperf3_graph(const std::filesystem::path &log_path, const std::string &actor_tag, const std::string &output_png);
 
-void start_iperf3(
-	RunStatus &rs, const std::string &actor_name, const std::string &src_name, const std::string &dst_name);
+void start_iperf3(RunStatus &rs, const std::string &actor_name, const std::string &src_name,
+	const std::string &dst_name, const std::string &bitrate = "10M");
 
 void start_iperf3_server(RunStatus &rs, const std::string &actor_name, const std::string &server_name);
 described_str iperf_was_down(RunStatus &rs, const std::filesystem::path &test_folder);

@@ -9,8 +9,9 @@ BEGIN {
 
     #print "DEBUG: Monitoring started..." > "/deProcessManager.cppv/stderr";
     while (1) {
-        "date +%s" | getline now; close("date +%s")
-        Out = now
+        # BusyBox awk on OpenWrt supports systime(); avoid spawning date every second.
+        Now = systime()
+        Out = Now
 
         # CPU staty
         while ((getline < "/proc/stat") > 0) {
@@ -53,13 +54,24 @@ BEGIN {
         Active = 0; Busy = 0; InUse = 0
         while ((Cmd | getline line) > 0) {
             if (line ~ /\[in use\]/) InUse = 1
-            if (InUse && line ~ /active time:/) { split(line, a, ":"); split(a[2], b, " "); Active = b[2] }
-            if (InUse && line ~ /busy time:/) { split(line, a, ":"); split(a[2], b, " "); Busy = b[2]; InUse = 0 }
+            if (InUse && line ~ /active time:/) {
+                Val = line
+                sub(/^.*active time:[[:space:]]*/, "", Val)
+                Active = Val + 0
+            }
+            if (InUse && line ~ /busy time:/) {
+                Val = line
+                sub(/^.*busy time:[[:space:]]*/, "", Val)
+                Busy = Val + 0
+                InUse = 0
+            }
         } close(Cmd)
 
         if (PrevActive != "") {
             Da = Active - PrevActive; Db = Busy - PrevBusy
             Airtime = Da ? (Db * 100) / Da : 0
+            if (Airtime < 0) Airtime = 0
+            if (Airtime > 100) Airtime = 100
         }
         PrevActive = Active; PrevBusy = Busy
 

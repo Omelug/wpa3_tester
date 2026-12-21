@@ -155,14 +155,14 @@ vector<sae_helper::SAEPair> make_sae_commit_pairs(const sae_defs::SaeGroup gid, 
 	static const map<sae_defs::SaeGroup, int> nids = { { sae_defs::SaeGroup::P256, NID_X9_62_prime256v1 },
 		{ sae_defs::SaeGroup::P384, NID_secp384r1 },
 		{ sae_defs::SaeGroup::P521, NID_secp521r1 } };
-	unique_ptr<EC_GROUP, decltype(&EC_GROUP_free)> grp(EC_GROUP_new_by_curve_name(nids.at(gid)), EC_GROUP_free);
+	const unique_ptr<EC_GROUP, decltype(&EC_GROUP_free)> grp(EC_GROUP_new_by_curve_name(nids.at(gid)), EC_GROUP_free);
 	if(!grp) { throw run_err("EC_GROUP_new_by_curve_name failed"); }
 	const size_t len = (EC_GROUP_get_degree(grp.get()) + 7) / 8;
-	unique_ptr<BIGNUM, decltype(&BN_free)> order(BN_new(), BN_free);
-	unique_ptr<BIGNUM, decltype(&BN_free)> scalar(BN_new(), BN_free);
-	unique_ptr<BIGNUM, decltype(&BN_free)> x(BN_new(), BN_free);
-	unique_ptr<BIGNUM, decltype(&BN_free)> y(BN_new(), BN_free);
-	unique_ptr<EC_POINT, decltype(&EC_POINT_free)> point(EC_POINT_new(grp.get()), EC_POINT_free);
+	const unique_ptr<BIGNUM, decltype(&BN_free)> order(BN_new(), BN_free);
+	const unique_ptr<BIGNUM, decltype(&BN_free)> scalar(BN_new(), BN_free);
+	const unique_ptr<BIGNUM, decltype(&BN_free)> x(BN_new(), BN_free);
+	const unique_ptr<BIGNUM, decltype(&BN_free)> y(BN_new(), BN_free);
+	const unique_ptr<EC_POINT, decltype(&EC_POINT_free)> point(EC_POINT_new(grp.get()), EC_POINT_free);
 	if(!order || !scalar || !x || !y || !point || !EC_GROUP_get_order(grp.get(), order.get(), nullptr)) {
 		throw run_err("Failed to initialize SAE commit pair generator");
 	}
@@ -192,7 +192,7 @@ vector<sae_helper::SAEPair> make_sae_commit_pairs(const sae_defs::SaeGroup gid, 
 static unordered_map<uint16_t, sae_helper::SAEPair> probe_supported_groups(
 	const MacAddr &ap_mac, const MacAddr &att_mac, const string &mon_iface) {
 	unordered_map<uint16_t, sae_helper::SAEPair> result;
-	auto sock = bl0ck_attack::get_unblocking_socket(mon_iface);
+	const auto sock = bl0ck_attack::get_unblocking_socket(mon_iface);
 	for(const sae_defs::SaeGroup gid:
 		{ sae_defs::SaeGroup::P256, sae_defs::SaeGroup::P384, sae_defs::SaeGroup::P521 }) {
 		char errbuf[PCAP_ERRBUF_SIZE];
@@ -211,7 +211,7 @@ static unordered_map<uint16_t, sae_helper::SAEPair> probe_supported_groups(
 			MSG_DONTWAIT,
 			reinterpret_cast<const sockaddr *>(&sock.addr),
 			sizeof(sock.addr));
-		auto resp = capture_sae_commit(ap_mac, 2, handle, mon_iface);
+		const auto resp = capture_sae_commit(ap_mac, 2, handle, mon_iface);
 		pcap_close(handle);
 		if(resp && resp->status == 0 && !resp->scalar.empty()) {
 			log(LogLevel::INFO, "Group {} supported", gid);

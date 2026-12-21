@@ -91,6 +91,33 @@ tests:
           selection:
             permanent_mac: var_client_mac
 
+  bl0ck_BA_ex_client:
+    config:
+      name: bl0ck_BA_ex_client_var_client_name
+      $extends: [ ../../../DoS_soft/bl0ck/bl0ck_BA.yaml, ../bl0ck_external_client.comp.yaml ]
+      actors:
+        client:
+          selection:
+            permanent_mac: var_client_mac
+
+  bl0ck_BAR_ex_client:
+    config:
+      name: bl0ck_BAR_ex_client_var_client_name
+      $extends: [ ../../../DoS_soft/bl0ck/bl0ck_BAR.yaml, ../bl0ck_external_client.comp.yaml ]
+      actors:
+        client:
+          selection:
+            permanent_mac: var_client_mac
+
+  bl0ck_BARS_ex_client:
+    config:
+      name: bl0ck_BARS_ex_client_var_client_name
+      $extends: [ ../../../DoS_soft/bl0ck/bl0ck_BARS.yaml, ../bl0ck_external_client.comp.yaml ]
+      actors:
+        client:
+          selection:
+            permanent_mac: var_client_mac
+
   #mc_mitm_ex_client:
   #  config:
   #    name: mc_mitm_ex_client_var_client_name

@@ -1,11 +1,14 @@
 name: memory_omnivore_Dlink
-attacker_module: memory_omnivore
 $validator: memory_omniverse.schema.yaml
+requirements:
+  simple: [ ath_masker ]
+attacker_module: memory_omnivore
 actors:
   ap:
     $extends: ../../comp/Dlink/Dlink_wb.comp.yaml
     setup:
-      sae_groups: "19 20 21" #TODO not sure if appliend correctly (check in logs)
+      program_config:
+        sae_groups: "19 20 21"
   client:
     $extends: ../../comp/Dlink/mixed_client_2_4.comp.yaml
     setup:
@@ -31,7 +34,7 @@ actors:
       channel: 6
 $extends: [ ../observers_DoS_ext.comp.yaml ]
 attack_config:
-  attack_time_sec: 60
+  attack_time_sec: 300
   burst_size: 1
   frames_per_second_limit: 1000 # by DoS today paper
   acm_threshold: 5 # defualt openwrt value

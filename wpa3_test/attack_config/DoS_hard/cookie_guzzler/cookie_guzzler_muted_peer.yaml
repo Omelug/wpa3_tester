@@ -1,4 +1,5 @@
 name: cookie_guzzler_muted_peer_Dlink
 $extends: ./cookie_guzzler.yaml
 attack_config:
+  attack_time_sec: 300
   variant: muted_peer

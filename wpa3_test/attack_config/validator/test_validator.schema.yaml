@@ -526,10 +526,9 @@ $defs:
             program:
               const: iperf3
         then:
-          #FIXME
           properties:
             program_config:
-              $ref: './programs/observer/mausezahn.yaml'
+              $ref: './programs/observer/iperf3.yaml'
       - if:
           properties:
             program:

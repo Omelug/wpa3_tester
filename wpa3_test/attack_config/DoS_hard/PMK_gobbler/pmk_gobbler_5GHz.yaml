@@ -1,0 +1,27 @@
+name: pmk_gobbler_Dlink_5GHz
+$extends: ./pmk_gobbler.yaml
+actors:
+  ap:
+    $extends: ../../comp/Dlink/Dlink_wb_5Ghz.comp.yaml
+  client:
+    selection:
+      permanent_mac: "90:de:80:de:ff:7b"
+      driver: [ mt76x2u, mt76x2u_git ]
+      condition: [ managed, 5GHz, netns_change ]
+      channel: 36
+    setup:
+      program_config:
+        ssid: test_wpa3_tester_Dlink_5GHz
+        scan_freq: 5180
+  attacker:
+    selection:
+      permanent_mac: "90:de:80:6c:90:92"
+      driver: [ mt76x2u, mt76x2u_git ]
+      condition: [ monitor, 5GHz ]
+      channel: 36
+  get_commit:
+    selection:
+      permanent_mac: "90:de:80:de:fd:b2"
+      driver: [ mt76x2u, mt76x2u_git ]
+      condition: [ managed, 5GHz ]
+      channel: 36

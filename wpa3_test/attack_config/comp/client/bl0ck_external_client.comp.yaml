@@ -1,0 +1,16 @@
+actors:
+  client:
+    $DELETE: [ setup, netns, ip_addr ]
+    source: external
+    scan_ignore: yes
+    selection:
+      condition: [ STA, 80211ac, 5GHz ]
+      channel: 36
+
+observers:
+  $DELETE: [ ap_iperf3, client_tshark ]
+  ap_mausezahn:
+    actor: ap
+    program: mausezahn
+    program_config:
+      target_actor: client

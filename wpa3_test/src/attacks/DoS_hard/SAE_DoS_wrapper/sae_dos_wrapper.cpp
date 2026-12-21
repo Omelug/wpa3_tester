@@ -7,6 +7,7 @@
 #include <vector>
 #include "attacks/DoS_hard/cookie_guzzler/cookie_guzzler.h"
 #include "attacks/DoS_hard/dos_helpers.h"
+#include "attacks/DoS_hard/dos_results.h"
 #include "attacks/components/setup_connections.h"
 #include "config/RunStatus.h"
 #include "config/global_config.h"
@@ -20,10 +21,12 @@
 using namespace std;
 using namespace filesystem;
 using namespace chrono;
+
 namespace wpa3_tester::sae_dos_wrapper {
 static string get_suite_path() {
 	return get_global_config().at("paths").at("WPA3_SAE_DoS_Research_Suite").get<string>();
 }
+
 void setup_attack(RunStatus &rs) {
 	components::client_ap_setup_t(rs);
 	const string suite = get_suite_path();
@@ -40,6 +43,7 @@ void setup_attack(RunStatus &rs) {
 	}
 	log(LogLevel::INFO, "SAE DoS Research Suite ready at {}", suite);
 }
+
 static void write_run_config(const string &config_path, const sae_helper::SAEPair &sae, const string &ap_mac,
 	const string &client_mac, const string &channel, const string &att_iface, const nlohmann::json &att_cfg) {
 	const string scalar_hex = sae_helper::bytes_to_hex_plain(sae.scalar);
@@ -76,6 +80,7 @@ static void write_run_config(const string &config_path, const sae_helper::SAEPai
 	  << "max_restarts: " << restarts << "\n";
 	set_public_perms(config_path);
 }
+
 void run_attack(RunStatus &rs) {
 	const ActorPtr attacker = rs.get_actor("attacker");
 	const ActorPtr ap = rs.get_actor("ap");
@@ -84,7 +89,7 @@ void run_attack(RunStatus &rs) {
 	log(LogLevel::INFO, "Capturing SAE commit values...");
 	const auto sae = cookie_guzzler::get_commit_values(
 		rs, gc.get(SK::iface), attacker.get(SK::iface), ap.get(SK::ssid), ap.get(SK::mac), 30);
-	if(!sae.has_value()) throw run_err("Failed to capture SAE commit values");
+	if(!sae.has_value()) { throw run_err("Failed to capture SAE commit values"); }
 	const auto &att_cfg = rs.config().at("attack_config");
 	const string config_path = rs.run_folder() / "config.yaml";
 	write_run_config(config_path,
@@ -103,9 +108,11 @@ void run_attack(RunStatus &rs) {
 	interruptible_sleep(seconds(attack_time));
 	ap->disconnect();
 }
+
 void stats_attack(const RunStatus &rs) {
 	vector<unique_ptr<GraphElements>> elements;
 	rs.log_events(elements, { DISCONNECT, CONNECT, TESTER_TAGS });
 	observer::resource_checker::create_graph(rs, rs.get_actor("ap").get(SK::source), elements);
+	dos_results::add_ack_fail_stats(rs);
 }
 }

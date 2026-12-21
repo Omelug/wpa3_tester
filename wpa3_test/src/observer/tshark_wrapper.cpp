@@ -11,21 +11,28 @@
 #include "logger/log.h"
 #include "observer/observers.h"
 #include "system/hw_capabilities.h"
-#include "net_parser/kde_defs.h"
 #include "system/utils.h"
+
 namespace wpa3_tester::observer::tshark {
 using namespace std;
 using namespace filesystem;
 constexpr string program_name = "tshark";
+
 string or_filter(const vector<string> &mac_filters) {
-	if(mac_filters.empty()) return "";
+	if(mac_filters.empty()) { return ""; }
 	return "(" + join(mac_filters, " or ") + ")";
 }
+
+string epoch_str(const LogTimePoint tp) {
+	const auto ns = chrono::duration_cast<chrono::nanoseconds>(tp.time_since_epoch()).count();
+	return format("{:.6f}", static_cast<double>(ns) / 1e9);
+}
+
 string masked_mac_filter_5(const RunStatus &rs) {
 	vector<string> mac_filters;
 	for(const auto &actor: rs.actors | views::values) {
 		string clean_mac = actor.get(SK::mac);
-		if(clean_mac.length() < 10) continue;
+		if(clean_mac.length() < 10) { continue; }
 		erase(clean_mac, ':');
 		string pre = clean_mac.substr(0, 10);
 		string filter = "("; //addr1 (receiver)
@@ -37,16 +44,19 @@ string masked_mac_filter_5(const RunStatus &rs) {
 	}
 	return or_filter(mac_filters);
 }
+
 string all_actors_mac_filter(const RunStatus &rs, const bool broadcast) {
 	vector<string> mac_filters;
 	for(const auto &actor: rs.actors | views::values) { mac_filters.push_back("wlan host " + actor.get(SK::mac)); }
-	if(broadcast) mac_filters.emplace_back("wlan host ff:ff:ff:ff:ff:ff");
+	if(broadcast) { mac_filters.emplace_back("wlan host ff:ff:ff:ff:ff:ff"); }
 	return or_filter(mac_filters);
 }
+
 static string resolve_filter(const RunStatus &rs, string f) {
 	auto replace_all = [&](const string &token, const string &value) {
-		for(size_t pos = 0; (pos = f.find(token, pos)) != string::npos; pos += value.size())
+		for(size_t pos = 0; (pos = f.find(token, pos)) != string::npos; pos += value.size()) {
 			f.replace(pos, token.size(), value);
+		}
 	};
 	// longest tokens first so "actors" doesn't swallow "actors_with_broadcast"
 	replace_all("special_filter:actors_with_broadcast", all_actors_mac_filter(rs, true));
@@ -54,12 +64,13 @@ static string resolve_filter(const RunStatus &rs, string f) {
 	replace_all("special_filter:actors", all_actors_mac_filter(rs, false));
 	return f;
 }
+
 void start_tshark_remote(RunStatus &rs, const string &actor_name, const string &filter) {
 	auto &actor = rs.get_actor(actor_name);
 	const string remote_pcap = "/tmp/" + actor_name + "_capture.pcap";
 	const string iface_str = actor.get(SK::iface);
 	string tshark_cmd = "tshark -i " + iface_str + " -w " + remote_pcap;
-	if(!filter.empty()) tshark_cmd += " -f " + resolve_filter(rs, filter);
+	if(!filter.empty()) { tshark_cmd += " -f " + resolve_filter(rs, filter); }
 	const vector<string> command = { "sshpass",
 		"-p",
 		actor.get(SK::ssh_password),
@@ -79,10 +90,11 @@ void start_tshark_remote(RunStatus &rs, const string &actor_name, const string &
 			actor.get(SK::ssh_user) + "@" + actor.get(SK::whitebox_ip) + ":" + remote_pcap,
 			local_pcap };
 		hw_capabilities::run_cmd(scp_cmd);
-		if(exists(local_pcap)) set_public_perms(local_pcap);
+		if(exists(local_pcap)) { set_public_perms(local_pcap); }
 	});
 	actor->conn->on_disconnect([remote_pcap, actor] { actor->conn->exec("rm " + remote_pcap); });
 }
+
 void start_tshark(RunStatus &rs, const string &node_name, const string &filter) {
 	const auto actor = rs.get_actor(node_name);
 	if(actor->conn != nullptr) {
@@ -110,11 +122,12 @@ void start_tshark(RunStatus &rs, const string &node_name, const string &filter) 
 			filesystem::copy(temp_pcap_path, pcap_path, copy_options::overwrite_existing);
 			remove(temp_pcap_path);
 		}
-		if(exists(pcap_path)) set_public_perms(pcap_path);
+		if(exists(pcap_path)) { set_public_perms(pcap_path); }
 	});
 }
+
 static LogTimePoint epoch_str_to_tp(const string &s) {
-	if(s.empty()) return LogTimePoint{};
+	if(s.empty()) { return LogTimePoint{}; }
 	try {
 		const auto dot = s.find('.');
 		const int64_t sec_ns = stoll(s) * 1'000'000'000LL;
@@ -125,11 +138,12 @@ static LogTimePoint epoch_str_to_tp(const string &s) {
 			frac_ns = stoll(frac);
 		}
 		return LogTimePoint(chrono::nanoseconds(sec_ns + frac_ns));
-	} catch(const std::exception& e) {
+	} catch(const std::exception &e) {
 		log(LogLevel::WARNING, "Time parsing error {}", e.what());
 		return LogTimePoint{};
 	}
 }
+
 pair<vector<LogTimePoint>, vector<double>> times_pdu_sizes_from_csv(const path &csv_path) {
 	vector<LogTimePoint> times;
 	vector<double> sizes;
@@ -140,7 +154,7 @@ pair<vector<LogTimePoint>, vector<double>> times_pdu_sizes_from_csv(const path &
 		string frame_num_str, t_str, s_str;
 		if(getline(ss, frame_num_str, '|') && getline(ss, t_str, '|') && getline(ss, s_str, '|')) {
 			const LogTimePoint tp = epoch_str_to_tp(trim(t_str));
-			if(tp.time_since_epoch().count() == 0) continue;
+			if(tp.time_since_epoch().count() == 0) { continue; }
 			try {
 				sizes.push_back(stod(s_str));
 			} catch(const std::exception &e) {
@@ -152,11 +166,13 @@ pair<vector<LogTimePoint>, vector<double>> times_pdu_sizes_from_csv(const path &
 	}
 	return { times, sizes };
 }
+
 LogTimePoint get_pcap_start_time(const string &pcap_path) {
 	const string s = trim(hw_capabilities::run_cmd_output(
 		{ "tshark", "-r", pcap_path, "-T", "fields", "-e", "frame.time_epoch", "-c", "1" }));
 	return epoch_str_to_tp(s);
 }
+
 path extract_pcap_to_csv(const string &actor_name, const path &real_folder, const string &tshark_filter) {
 	const path pcap_path = real_folder / (actor_name + "_capture.pcap");
 	const path csv_path = real_folder / (actor_name + ".csv");
@@ -182,10 +198,11 @@ path extract_pcap_to_csv(const string &actor_name, const path &real_folder, cons
 	if(!csv_file.is_open()) { throw run_err("Failed to write CSV: {}", csv_path.string()); }
 	csv_file << csv_output;
 	csv_file.close();
-	if(!csv_file.good()) throw run_err("Failed to write CSV {}: {}", csv_path.string(), strerror(errno));
+	if(!csv_file.good()) { throw run_err("Failed to write CSV {}: {}", csv_path.string(), strerror(errno)); }
 	set_public_perms(csv_path);
 	return csv_path;
 }
+
 vector<LogTimePoint> get_tshark_events(const RunStatus &rs, const string &process_name, const string &tshark_filter,
 	const string &event_name, optional<TimeWindow> window) {
 	vector<LogTimePoint> timestamps;
@@ -211,26 +228,31 @@ vector<LogTimePoint> get_tshark_events(const RunStatus &rs, const string &proces
 	if(csv_file.is_open()) {
 		csv_file << csv_output;
 		csv_file.close();
-		if(!csv_file.good()) log(LogLevel::ERROR, "Failed to write {}: {}", csv_path.string(), strerror(errno));
-		else set_public_perms(csv_path);
+		if(!csv_file.good()) {
+			log(LogLevel::ERROR, "Failed to write {}: {}", csv_path.string(), strerror(errno));
+		} else {
+			set_public_perms(csv_path);
+		}
 	}
 	istringstream stream(csv_output);
 	string line;
 	while(getline(stream, line)) {
 		line = trim(line);
-		if(line.empty()) continue;
+		if(line.empty()) { continue; }
 		stringstream ss(line);
 		string frame_num_str, time_str;
 		if(getline(ss, frame_num_str, '\t') && getline(ss, time_str)) {
 			const LogTimePoint tp = epoch_str_to_tp(trim(time_str));
 			if(tp.time_since_epoch().count() != 0 &&
-				(window == nullopt || window == TimeWindow{} || window->contains(tp)))
+				(window == nullopt || window == TimeWindow{} || window->contains(tp))) {
 				timestamps.push_back(tp);
+			}
 		}
 	}
 	log(LogLevel::INFO, "Extracted {} timestamps matching filter '{}'", timestamps.size(), tshark_filter);
 	return timestamps;
 }
+
 path tshark_graph(const RunStatus &rs, const string &actor_name, const vector<unique_ptr<GraphElements>> &elements,
 	const path &folder, const string &tshark_filter) {
 	const path real_folder = folder.empty() ? get_observer_folder(rs, program_name) : folder;
@@ -249,7 +271,7 @@ path tshark_graph(const RunStatus &rs, const string &actor_name, const vector<un
 	g.axis = TimeAxis::RELATIVE;
 	g.start_time = start_time;
 	g.file = popen("gnuplot", "w");
-	if(!g.file) throw run_err("Failed to start gnuplot");
+	if(!g.file) { throw run_err("Failed to start gnuplot"); }
 	g.gpcmd("set terminal pngcairo size 1600,900 enhanced font 'Arial,10'");
 	string out_cmd = "set output '";
 	out_cmd.append(output_path.string());
@@ -267,7 +289,9 @@ path tshark_graph(const RunStatus &rs, const string &actor_name, const vector<un
 		g.ymax = *max_it;
 	}
 	double pad = (g.ymax - g.ymin) * 0.5;
-	if(pad == 0) pad = 1.0; // all sizes identical: use unit padding so gnuplot has a visible Y range
+	if(pad == 0) {
+		pad = 1.0; // all sizes identical: use unit padding so gnuplot has a visible Y range
+	}
 	g.ymin = max(0.0, g.ymin - pad); // packet sizes can't be negative
 	g.ymax += pad;
 	g.gpcmd("set tmargin 5");
@@ -280,6 +304,7 @@ path tshark_graph(const RunStatus &rs, const string &actor_name, const vector<un
 	set_public_perms(output_path);
 	return output_path;
 }
+
 // ------------ retransmission graph ---------------
 void generate_time_series_retry_graph(const RunStatus &rs, const string &actor_name, const path &folder) {
 	const path real_folder = folder.empty() ? get_observer_folder(rs, program_name) : folder;
@@ -292,7 +317,7 @@ void generate_time_series_retry_graph(const RunStatus &rs, const string &actor_n
 	cmd.append(" -T fields -e frame.time_relative -e wlan.fc.retry");
 	// parse tshark
 	FILE *pipe = popen(cmd.c_str(), "r");
-	if(!pipe) return;
+	if(!pipe) { return; }
 	// second -> {all_frames, retries}
 	// rounded for  0.1s
 	map<double, pair<int, int>> stats_map;
@@ -304,7 +329,7 @@ void generate_time_series_retry_graph(const RunStatus &rs, const string &actor_n
 			const int is_retry = strcmp(retry_buf, "True") == 0 ? 1 : 0;
 			double bin = floor(timestamp * 10.0) / 10.0;
 			stats_map[bin].first++;
-			if(is_retry) stats_map[bin].second++;
+			if(is_retry) { stats_map[bin].second++; }
 		}
 	}
 	pclose(pipe);
@@ -337,6 +362,7 @@ void generate_time_series_retry_graph(const RunStatus &rs, const string &actor_n
 	g.render();
 	set_public_perms(output_path);
 }
+
 void pcap_events(const RunStatus &rs, vector<unique_ptr<GraphElements>> &elements,
 	// { actor, filter, label, color }
 	initializer_list<tuple<string, string, string, string>> event_def) {
@@ -344,9 +370,10 @@ void pcap_events(const RunStatus &rs, vector<unique_ptr<GraphElements>> &element
 		elements.push_back(make_unique<EventLines>(get_tshark_events(rs, actor, filter, label), label, color));
 	}
 }
+
 // RSN Capabilities bit 14 = OCVC (Operating Channel Validation Capable), 802.11-2024 Table 9-258
 static optional<bool> ocv_from_pcap(const path &pcap_path, const string &frame_filter) {
-	if(!exists(pcap_path)) return nullopt;
+	if(!exists(pcap_path)) { return nullopt; }
 	const string full_filter = "(" + frame_filter + ") && wlan.rsn.capabilities && !_ws.malformed";
 	const string caps_raw = hw_capabilities::run_cmd_output(
 		{ "tshark", "-r", pcap_path.string(), "-Y", full_filter, "-T", "fields", "-e", "wlan.rsn.capabilities" },
@@ -359,11 +386,11 @@ static optional<bool> ocv_from_pcap(const path &pcap_path, const string &frame_f
 		string token;
 		while(getline(ls, token, ',')) {
 			token = trim(token);
-			if(token.empty()) continue;
+			if(token.empty()) { continue; }
 			try {
 				const auto val = stoul(token, nullptr, 0);
 				found = true;
-				if(val & dot11::RSN_CAPS_OCVC) return true;
+				if(val & dot11::RSN_CAPS_OCVC) { return true; }
 			} catch(const std::exception &e) {
 				log(LogLevel::WARNING, "Invalid RSN capabilities token '{}': {}", token, e.what());
 			}
@@ -371,9 +398,10 @@ static optional<bool> ocv_from_pcap(const path &pcap_path, const string &frame_f
 	}
 	return found ? optional(false) : nullopt;
 }
+
 //TODO tests for these functions  with real pcap/logs
 string akm_from_pcap(const path &pcap_path) {
-	if(!exists(pcap_path)) return {};
+	if(!exists(pcap_path)) { return {}; }
 	// Association Request (wlan.fc.type_subtype == 0x0000)
 	// tshark need to filtered for actors mac only
 	const string output = hw_capabilities::run_cmd_output({ "tshark",
@@ -389,25 +417,29 @@ string akm_from_pcap(const path &pcap_path) {
 															  "1" },
 		nullopt);
 	const string type = trim(output);
-	if(type == "8") return "00-0F-AC:8(WPA3)";
-	if(type == "2") return "00-0F-AC:2(WPA2)";
-	if(type == "6") return "00-0F-AC:6(WPA2-SHA256)";
-	if(!type.empty()) return "00-0F-AC:" + type;
+	if(type == "8") { return "00-0F-AC:8(WPA3)"; }
+	if(type == "2") { return "00-0F-AC:2(WPA2)"; }
+	if(type == "6") { return "00-0F-AC:6(WPA2-SHA256)"; }
+	if(!type.empty()) { return "00-0F-AC:" + type; }
 	return {};
 }
+
 optional<bool> client_ocv_from_pcap(const path &pcap_path) {
 	// Probe Request (0x0004), Reassociation (0x0002) or Association Request (0x0000) carry client's RSN Capabilities
-	return ocv_from_pcap(pcap_path, "wlan.fc.type_subtype == 0x0004 || wlan.fc.type_subtype == 0x0002 || wlan.fc.type_subtype == 0x0000");
+	return ocv_from_pcap(pcap_path,
+		"wlan.fc.type_subtype == 0x0004 || wlan.fc.type_subtype == 0x0002 || wlan.fc.type_subtype == 0x0000");
 }
+
 optional<bool> ap_ocv_from_pcap(const path &pcap_path, const string &ap_mac) {
 	// Beacon (0x0008) or Probe Response (0x0005) carry AP's RSN Capabilities
 	const string mac_filter = ap_mac.empty() ? "" : " && wlan.bssid == " + ap_mac;
 	return ocv_from_pcap(pcap_path, "wlan.fc.type_subtype == 0x0008 || wlan.fc.type_subtype == 0x0005" + mac_filter);
 }
+
 // ----- ADDBA / PBAC -----
 //TODO tests
 optional<bool> addba_seen_from_pcap(const path &pcap_path) {
-	if(!exists(pcap_path)) return nullopt;
+	if(!exists(pcap_path)) { return nullopt; }
 	const string out = trim(hw_capabilities::run_cmd_output(
 		{ "tshark",
 			"-r",
@@ -423,10 +455,11 @@ optional<bool> addba_seen_from_pcap(const path &pcap_path) {
 		nullopt));
 	return !out.empty();
 }
+
 //TODO tests for parsing with al packets
 // RSN Capabilities bit 12 = PBAC (Protected Block Ack Agreement Capable), 802.11-2024 Table 9-264
 static optional<bool> pbac_from_pcap(const path &pcap_path, const string &frame_filter) {
-	if(!exists(pcap_path)) return nullopt;
+	if(!exists(pcap_path)) { return nullopt; }
 	const string full_filter = "(" + frame_filter + ") && wlan.rsn.capabilities";
 	const string caps_raw = hw_capabilities::run_cmd_output(
 		{ "tshark", "-r", pcap_path.string(), "-Y", full_filter, "-T", "fields", "-e", "wlan.rsn.capabilities" },
@@ -439,11 +472,11 @@ static optional<bool> pbac_from_pcap(const path &pcap_path, const string &frame_
 		string token;
 		while(getline(ls, token, ',')) {
 			token = trim(token);
-			if(token.empty()) continue;
+			if(token.empty()) { continue; }
 			try {
 				const auto val = stoul(token, nullptr, 0);
 				found = true;
-				if(val & dot11::RSN_CAPS_PBAC) return true;
+				if(val & dot11::RSN_CAPS_PBAC) { return true; }
 			} catch(const std::exception &e) {
 				log(LogLevel::WARNING, "Invalid RSN capabilities token '{}': {}", token, e.what());
 			}
@@ -451,13 +484,10 @@ static optional<bool> pbac_from_pcap(const path &pcap_path, const string &frame_
 	}
 	return found ? optional(false) : nullopt;
 }
+
 // ----- scanning -----
 string client_scanning_from_pcap(const path &pcap_path, const string &client_mac, TimeWindow window) {
 	if(!exists(pcap_path)) { return {}; }
-	auto epoch_str = [](const LogTimePoint tp) -> string {
-		const auto ns = chrono::duration_cast<chrono::nanoseconds>(tp.time_since_epoch()).count();
-		return format("{:.6f}", static_cast<double>(ns) / 1e9);
-	};
 	string filter = "wlan.fc.type_subtype == 0x0004"; //probe request
 	if(!client_mac.empty()) { filter += " && wlan.sa == " + client_mac; }
 	if(window.start_tp.time_since_epoch().count() != 0) {
@@ -500,16 +530,13 @@ string client_scanning_from_pcap(const path &pcap_path, const string &client_mac
 	if(channels.empty()) { return "yes"; }
 	return "ch: " + join(channels, " ", [](const int ch) { return to_string(ch); });
 }
+
 // ----- Transition Disable -----
 string ap_trans_disable_from_beacon_pcap(const path &pcap_path, const string &ap_mac, const TimeWindow window) {
 	if(!exists(pcap_path)) { return {}; }
 	// Beacon (0x0008) or Probe Response (0x0005): Transition Disable is extended element (IE 255), extension tag 35
 	string filter = "(wlan.fc.type_subtype == 0x0008 || wlan.fc.type_subtype == 0x0005) && wlan.ext_tag.number == 35";
 	if(!ap_mac.empty()) { filter += " && wlan.sa == " + ap_mac; }
-	auto epoch_str = [](const LogTimePoint tp) -> string {
-		const auto ns = chrono::duration_cast<chrono::nanoseconds>(tp.time_since_epoch()).count();
-		return format("{:.6f}", static_cast<double>(ns) / 1e9);
-	};
 	if(window.start_tp.time_since_epoch().count() != 0) {
 		filter += " && frame.time_epoch >= " + epoch_str(window.start_tp);
 	}
@@ -529,16 +556,13 @@ string ap_trans_disable_from_beacon_pcap(const path &pcap_path, const string &ap
 													"1" },
 		nullopt));
 }
+
 string ap_trans_disable_from_eapol_pcap(
 	const path &pcap_path, const string &ssid, const string &password, const string &ap_mac, const TimeWindow window) {
 	if(!exists(pcap_path) || ssid.empty() || password.empty()) { return {}; }
 	// EAPOL M3: keyinfo.install=1 && keyinfo.key_ack=1 (sent AP->STA); key data encrypted with PTK
 	string filter = "wlan_rsna_eapol.keydes.keyinfo.install == 1 && wlan_rsna_eapol.keydes.keyinfo.key_ack == 1";
 	if(!ap_mac.empty()) { filter += " && wlan.sa == " + ap_mac; }
-	auto epoch_str = [](const LogTimePoint tp) -> string {
-		const auto ns = chrono::duration_cast<chrono::nanoseconds>(tp.time_since_epoch()).count();
-		return format("{:.6f}", static_cast<double>(ns) / 1e9);
-	};
 	if(window.start_tp.time_since_epoch().count() != 0) {
 		filter += " && frame.time_epoch >= " + epoch_str(window.start_tp);
 	}
@@ -577,6 +601,7 @@ string ap_trans_disable_from_eapol_pcap(
 	if(bitmap.size() < 2) { return {}; }
 	return "0x" + bitmap;
 }
+
 described_bool pbac_from_pcap_ap(const path &pcap_path, const string &ap_mac) {
 	string filter = "wlan.fc.type_subtype == 0x0008 || wlan.fc.type_subtype == 0x0005";
 	if(!ap_mac.empty()) { filter = "(" + filter + ") && wlan.sa == " + ap_mac; }
@@ -584,6 +609,7 @@ described_bool pbac_from_pcap_ap(const path &pcap_path, const string &ap_mac) {
 	result += { pbac_from_pcap(pcap_path, filter), "client_pcap" };
 	return result;
 }
+
 described_bool pbac_from_pcap_client(const path &pcap_path, const string &client_mac) {
 	string filter = "wlan.fc.type_subtype == 0x0000 || wlan.fc.type_subtype == 0x0004";
 	if(!client_mac.empty()) { filter = "(" + filter + ") && wlan.sa == " + client_mac; }
@@ -591,6 +617,7 @@ described_bool pbac_from_pcap_client(const path &pcap_path, const string &client
 	result += { pbac_from_pcap(pcap_path, filter), "client_pcap" };
 	return result;
 }
+
 // RSN Capabilities: RSN_CAPS_MFP_REQUIRED (bit 6), RSN_CAPS_MFP_CAPABLE (bit 7), 802.11-2024 Table 9-264
 string client_mfp_from_pcap(const path &pcap_path, const string &client_mac) {
 	if(!exists(pcap_path)) { return {}; }

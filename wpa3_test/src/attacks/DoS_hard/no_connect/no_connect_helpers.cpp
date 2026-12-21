@@ -2,6 +2,7 @@
 #include <chrono>
 #include <memory>
 #include <vector>
+#include "attacks/DoS_hard/dos_results.h"
 #include "attacks/DoS_soft/bl0ck/bl0ck.h"
 #include "attacks/components/setup_connections.h"
 #include "attacks/components/sniffer_helper.h"
@@ -136,7 +137,13 @@ int run_flood_attack(RunStatus &rs, const string &log_msg, const FloodFrameFn &m
 }
 
 void stats_attack(const RunStatus &rs) {
-	nlohmann::json result = rs.load_result();
+	// run_attack no longer writes result.json before stats; all fields are derived from logs here.
+	nlohmann::json result;
+	if(filesystem::exists(rs.run_folder() / RESULT_NAME)) {
+		result = rs.load_result();
+	} else {
+		log(LogLevel::DEBUG, "{} not found, computing from logs", RESULT_NAME);
+	}
 	const filesystem::path log_path = rs.combined_log();
 	const LogTimePoint attack_start_tp = get_tag_time(log_path, ATTACK_START_tag);
 	const LogTimePoint attack_stop_tp = get_tag_time(log_path, ATTACK_STOP_tag);
@@ -157,5 +164,6 @@ void stats_attack(const RunStatus &rs) {
 	vector<unique_ptr<GraphElements>> elements;
 	rs.log_events(elements, { DISCONNECT, CONNECT, TESTER_TAGS });
 	observer::resource_checker::create_graph(rs, rs.get_actor("ap").get(SK::source), elements);
+	dos_results::add_ack_fail_stats(rs);
 }
 }

@@ -9,6 +9,7 @@
 #include <vector>
 #include "attacks/DoS_hard/cookie_guzzler/cookie_guzzler.h"
 #include "attacks/DoS_hard/dos_helpers.h"
+#include "attacks/DoS_hard/dos_results.h"
 #include "attacks/DoS_soft/bl0ck/bl0ck.h"
 #include "attacks/components/setup_connections.h"
 #include "config/RunStatus.h"
@@ -603,5 +604,6 @@ void stats_attack(const RunStatus &rs) {
 	vector<unique_ptr<GraphElements>> elements;
 	rs.log_events(elements, { DISCONNECT, CONNECT, TESTER_TAGS });
 	observer::resource_checker::create_graph(rs, rs.get_actor("ap").get(SK::source), elements);
+	dos_results::add_ack_fail_stats(rs);
 }
 }

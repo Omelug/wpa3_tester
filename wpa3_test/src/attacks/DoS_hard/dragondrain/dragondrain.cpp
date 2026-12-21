@@ -1,8 +1,9 @@
+#include "attacks/DoS_hard/dos_results.h"
 #include "attacks/DoS_soft/channel_switch/channel_switch.h"
 #include "attacks/components/setup_connections.h"
-#include "interrupt.h"
 #include "config/global_config.h"
 #include "ex_program/external_actors/ExternalConn.h"
+#include "interrupt.h"
 #include "observer/observers.h"
 #include "observer/resource_checker.h"
 #include "system/hw_capabilities.h"
@@ -38,11 +39,13 @@ void start_dragondrain(RunStatus &rs, const string &actor_name, const string &if
 			to_string(r) });
 	rs.process_manager.run(actor_name, command, dragondrain_folder);
 }
+
 void setup_attack(RunStatus &rs) {
 	const string dragondrain_folder = get_global_config().at("paths").at("dragondrain").at("dragondrain_folder");
-	if(!exists(dragondrain_folder)) throw setup_err("dragondrain not found at: " + dragondrain_folder);
+	if(!exists(dragondrain_folder)) { throw setup_err("dragondrain not found at: " + dragondrain_folder); }
 	components::client_ap_setup_t(rs);
 }
+
 void run_attack(RunStatus &rs) {
 	rs.start_observers();
 	const auto &att_cfg = rs.config().at("attack_config");
@@ -58,9 +61,11 @@ void run_attack(RunStatus &rs) {
 	interruptible_sleep(seconds(att_cfg.at("sleep_after_sec")));
 	ap->disconnect();
 }
+
 void stats_attack(const RunStatus &rs) {
 	vector<unique_ptr<GraphElements>> elements;
 	rs.log_events(elements, { DISCONNECT, CONNECT, TESTER_TAGS });
 	observer::resource_checker::create_graph(rs, rs.get_actor("ap").get(SK::source), elements);
+	dos_results::add_ack_fail_stats(rs);
 }
 }

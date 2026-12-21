@@ -53,9 +53,10 @@ void Observer_config::start(RunStatus &rs) const {
 	}
 	if(program == "iperf3") {
 		const auto target_actor = program_config.at("target_actor").get<string>();
-		if(rs.get_actor(target_actor)[SK::ip_addr]) ip::set_ip(rs, target_actor);
+		const auto bitrate = program_config.value("bitrate", "10M");
+		if(rs.get_actor(target_actor)[SK::ip_addr]) { ip::set_ip(rs, target_actor); }
 		start_iperf3_server(rs, target_actor + "_iperf3_server", target_actor);
-		start_iperf3(rs, actor_name + "_iperf3_gen", actor_name, target_actor);
+		start_iperf3(rs, actor_name + "_iperf3_gen", actor_name, target_actor, bitrate);
 		return;
 	}
 	if(program == "resource_checker") {

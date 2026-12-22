@@ -169,8 +169,9 @@ void InvalidCurveDetector::on_frame(const int64_t ts, const Dot11Frame &f) {
 	a.devmac = src;
 	a.header = "EAPPWDINVALIDCURVE";
 	a.text = "EAP-PWD invalid curve: " + *reason + " in " +
-		(pwd->code == eap::CODE_REQUEST ? "Commit Request" : "Commit Response") + " (group=" + to_string(curve->group) +
-		"/" + curve->name + ", eap_id=" + to_string(pwd->identifier) + ") from=" + src + " to=" + dst;
+		(pwd->code == eap::CODE_REQUEST ? "Commit Request" : "Commit Response") +
+		" (group=" + string(to_string(curve->group)) + "/" + curve->name + ", eap_id=" + to_string(pwd->identifier) +
+		") from=" + src + " to=" + dst;
 	alerts_.emplace(pair, std::move(a));
 }
 

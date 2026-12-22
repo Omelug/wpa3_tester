@@ -85,8 +85,15 @@ TEST_CASE("SaeDosFolderEntry::parse - detects existing png") {
 }
 
 TEST_CASE("NoConnectEntry::parse - reads client_connected") {
+	const test_helpers::IsolatedRootDir iso("ep_no_connect_client_connected");
 	const auto d = setup_dir("no_connect_client_connected");
 	write_result(d, { { "client_connected", true } });
+	write_config(d, { "ap", "client" });
+	write_mapping(d,
+		{
+			{ "ap", "ath9k", "aa:11:00:00:00:01" },
+			{ "client", "rt2800", "aa:11:00:00:00:02" },
+		});
 	const auto e = visual::no_connect::NoConnectEntry::parse(d);
 	CHECK_EQ(e.name, d.filename().string());
 	REQUIRE(e.client_connected.has_value());

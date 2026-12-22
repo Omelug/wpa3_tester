@@ -183,6 +183,7 @@ static_assert(sizeof(AuthFixed) == sizeof(AuthAlg) + sizeof(AuthSeq) + sizeof(St
 static_assert(offsetof(AuthFixed, algorithm) == 0);
 static_assert(offsetof(AuthFixed, sequence) == sizeof(AuthAlg));
 static_assert(offsetof(AuthFixed, status) == sizeof(AuthAlg) + sizeof(AuthSeq));
+constexpr size_t AUTH_FIXED_SIZE = sizeof(AuthFixed);
 
 // Action frame fixed fields: Category(1)+Action(1)
 // IEEE 802.11-2024, Section 9.3.3.3, Figure 9-102

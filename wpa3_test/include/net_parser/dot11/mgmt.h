@@ -56,6 +56,7 @@ static_assert(sizeof(AssocRespFixed) == sizeof(CapInfo) + sizeof(Status) + sizeo
 static_assert(offsetof(AssocRespFixed, capabilities) == 0);
 static_assert(offsetof(AssocRespFixed, status) == sizeof(CapInfo));
 static_assert(offsetof(AssocRespFixed, aid) == sizeof(CapInfo) + sizeof(Status));
+constexpr size_t ASSOC_RESP_FIXED = sizeof(AssocRespFixed);
 
 // Deauthentication/Disassociation fixed field: Reason Code(2)
 // IEEE 802.11-2024, Section 9.3.3.13, Figure 9-136

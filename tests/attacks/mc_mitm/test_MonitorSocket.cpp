@@ -99,7 +99,7 @@ TEST_SUITE("MonitorSocket::build_inject_frame") {
 		CHECK_EQ(old_payload, new_payload);
 	}
 
-// -- Sequence test: multiple frames from a single pcap file ---
+	// -- Sequence test: multiple frames from a single pcap file ---
 
 	TEST_SUITE("MonitorSocket::parse_frame sequence") {
 
@@ -112,7 +112,7 @@ TEST_SUITE("MonitorSocket::build_inject_frame") {
 				CHECK_UNARY(static_cast<bool>(result));
 			}
 		}
-}
+	}
 }
 
 // -----------------
@@ -124,18 +124,18 @@ static vector<uint8_t> make_assoc_req_raw(const string &ssid) {
 static size_t rt_offset(const frame_raw_t &raw) {
 	if(raw.size() >= radiotap::RT_HDR_SIZE && raw[0] == radiotap::VERSION) {
 		const uint16_t rt_len = radiotap::get_rt_len(raw);
-		if(rt_len >= radiotap::RT_HDR_SIZE && rt_len <= raw.size()) return rt_len;
+		if(rt_len >= radiotap::RT_HDR_SIZE && rt_len <= raw.size()) { return rt_len; }
 	}
 	return 0;
 }
 
 static string ssid_from_frame(const frame_raw_t &raw) {
 	const size_t rt_off = rt_offset(raw);
-	if(raw.size() < rt_off + sizeof(dot11::MgmtHdr)) return "";
+	if(raw.size() < rt_off + sizeof(dot11::MgmtHdr)) { return ""; }
 	const auto *hdr = reinterpret_cast<const dot11::MgmtHdr *>(raw.data() + rt_off);
 	const size_t fixed = hdr->subtype() == dot11::MGMT_BEACON ? dot11::BEACON_FIXED : dot11::ASSOC_REQ_FIXED;
 	const size_t ie_start = rt_off + sizeof(dot11::MgmtHdr) + fixed;
-	if(raw.size() < ie_start + dot11::IE_HDR_SIZE) return "";
+	if(raw.size() < ie_start + dot11::IE_HDR_SIZE) { return ""; }
 	const auto opt = dot11::find_ie(raw.data() + ie_start, raw.size() - ie_start, dot11::IE_SSID);
 	return { reinterpret_cast<const char *>(opt.data()), opt.size() };
 }
@@ -143,12 +143,11 @@ static string ssid_from_frame(const frame_raw_t &raw) {
 static frame_raw_t make_beacon_raw(const string &ssid) {
 	frame_raw_t raw(sizeof(dot11::MgmtHdr) + sizeof(dot11::BeaconFixed), 0);
 	auto *hdr = reinterpret_cast<dot11::MgmtHdr *>(raw.data());
-	hdr->fc = {dot11::make_fc0(dot11::TYPE_MGMT, dot11::MGMT_BEACON), 0};
+	hdr->fc = { dot11::make_fc0(dot11::TYPE_MGMT, dot11::MGMT_BEACON), 0 };
 	hdr->addr1 = MacAddr::broadcast();
 	hdr->addr2 = MacAddr("aa:bb:cc:dd:ee:ff");
 	hdr->addr3 = MacAddr("aa:bb:cc:dd:ee:ff");
-	dot11::push_ie(raw, dot11::IE_SSID,
-		span<const uint8_t>(reinterpret_cast<const uint8_t *>(ssid.data()), ssid.size()));
+	dot11::push_ie(raw, dot11::IE_SSID, span(reinterpret_cast<const uint8_t *>(ssid.data()), ssid.size()));
 	return raw;
 }
 
@@ -178,9 +177,21 @@ TEST_SUITE("rewrite_ssid_in_frame") {
 		// IEs: SupportedRates(valid) + VendorIE(len=200, only 1 byte present) + SSID(unreachable)
 		vector<uint8_t> frame(28, 0x00); // FC=0x00 (AssocRequest subtype 0)
 		const vector<uint8_t> ies = {
-			0x01, 0x01, 0x82,                            // SupportedRates: ok
-			0xDD, 200, 0xAA,                             // VendorIE: len=200, only 1 byte (malformed)
-			0x00, 0x07, 'S','a','f','e','N','e','t',     // SSID: unreachable
+			0x01,
+			0x01,
+			0x82, // SupportedRates: ok
+			0xDD,
+			200,
+			0xAA, // VendorIE: len=200, only 1 byte (malformed)
+			0x00,
+			0x07,
+			'S',
+			'a',
+			'f',
+			'e',
+			'N',
+			'e',
+			't', // SSID: unreachable
 		};
 		frame.insert(frame.end(), ies.begin(), ies.end());
 		const auto orig = frame;
@@ -225,7 +236,5 @@ TEST_SUITE("ensure_radiotap") {
 		CHECK_EQ(ensure_radiotap(with_rt), with_rt);
 	}
 
-	TEST_CASE("invalid frame type (FC type=3) throws") {
-		CHECK_THROWS(ensure_radiotap({ 0xFF, 0xFF, 0xFF, 0xFF }));
-	}
+	TEST_CASE("invalid frame type (FC type=3) throws") { CHECK_THROWS(ensure_radiotap({ 0xFF, 0xFF, 0xFF, 0xFF })); }
 }

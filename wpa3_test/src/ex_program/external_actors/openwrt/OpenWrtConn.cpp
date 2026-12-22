@@ -7,10 +7,12 @@
 #include "config/Actor_Config/Actor_Config_external.h"
 #include "config/global_config.h"
 #include "default.h"
+#include "ex_program/external_actors/openwrt/openwrt_helper.h"
 #include "interrupt.h"
 #include "logger/error_log.h"
 #include "observer/observers.h"
 #include "system/hw_capabilities.h"
+#include "system/utils.h"
 
 namespace wpa3_tester {
 using namespace std;
@@ -422,9 +424,52 @@ string OpenWrtConn::get_wifi_iface_section(const string &iface) const {
 	throw ex_conn_err("No section found for iface: " + iface);
 }
 
+void OpenWrtConn::ensure_hostapd_sae_groups_support(const RunStatus &rs, const string &actor_name) const {
+	constexpr string_view remote_hostapd_sh = "/lib/netifd/hostapd.sh";
+	const path local_copy = rs.run_folder() / (actor_name + "_hostapd.sh");
+	download_file(remote_hostapd_sh, local_copy);
+	set_public_perms(local_copy);
+	string script;
+	{
+		ifstream in(local_copy, ios::binary);
+		if(!in) { throw ex_conn_err("Cannot read downloaded {}", remote_hostapd_sh); }
+		script.assign(istreambuf_iterator(in), istreambuf_iterator<char>());
+	}
+	const auto result = openwrt::patch_hostapd_sae_groups(script);
+	if(result == openwrt::SaeGroupsPatchResult::AlreadySupported) {
+		log(LogLevel::DEBUG, "OpenWrt hostapd.sh already supports sae_groups");
+		return;
+	}
+	if(result == openwrt::SaeGroupsPatchResult::Unsupported) {
+		throw ex_conn_err("Cannot enable sae_groups: unsupported OpenWrt {} layout (downloaded copy: {})",
+			remote_hostapd_sh,
+			local_copy);
+	}
+	{
+		ofstream out(local_copy, ios::binary | ios::trunc);
+		out << script;
+		if(!out) { throw ex_conn_err("Cannot write patched local hostapd.sh: {}", local_copy); }
+	}
+	const string remote_tmp = "/tmp/hostapd.sh.wpa3_tester";
+	upload_file(local_copy, remote_tmp);
+	int ret = 0;
+	const string cmd = format("sh -n {0} && {{ [ -f {1} ] || cp -a {2} {1}; }} && cat {0} > {2} && rm -f {0}",
+		remote_tmp,
+		string(remote_hostapd_sh) + ".bak-wpa3-tester",
+		remote_hostapd_sh);
+	const string output = exec(cmd, false, &ret, true);
+	if(ret != 0) {
+		exec("rm -f " + remote_tmp, false);
+		throw ex_conn_err("Failed to patch OpenWrt hostapd.sh (rc={}): {}", ret, output);
+	}
+	log(LogLevel::INFO, "Patched OpenWrt hostapd.sh for sae_groups passthrough ({})", remote_hostapd_sh);
+}
+
 void OpenWrtConn::setup_ap(const RunStatus &rs, ActorPtr &actor) {
 	nlohmann::json program_config =
 		rs.config().at("actors").at(actor.get(SK::actor_name)).at("setup").at("program_config");
+	const string sae_groups = program_config.value("sae_groups", "");
+	if(!sae_groups.empty()) { ensure_hostapd_sae_groups_support(rs, actor.get(SK::actor_name)); }
 	const string ssid_key = program_config.value("owe_transition_mode", false) ? "owe_ssid" : "ssid";
 	actor->set(SK::ssid, program_config.at(ssid_key).get<string>());
 	actor->set(SK::channel, to_string(program_config.at("channel").get<int>()));
@@ -439,6 +484,21 @@ void OpenWrtConn::setup_ap(const RunStatus &rs, ActorPtr &actor) {
 		return s;
 	}());
 	log(LogLevel::DEBUG, "setup_ap: configuring UCI section '{}' for iface '{}'", section, wifi_iface);
+	// netifd caches the wireless config schema at startup
+	// -> netifd need restart
+	// pass sae_groups through a per-interface file that our patched hostapd.sh reads as a fallback
+	const string sae_groups_file = "/tmp/wpa3_tester_sae_groups_" + wifi_iface;
+	if(!sae_groups.empty()) {
+		int write_ret = 0;
+		const string write_out = exec("echo " + sae_groups + " > " + sae_groups_file, false, &write_ret);
+		if(write_ret != 0) {
+			throw ex_conn_err(
+				"Failed to write sae_groups override {} (rc={}): {}", sae_groups_file, write_ret, write_out);
+		}
+		log(LogLevel::DEBUG, "Wrote sae_groups override {} -> {}", sae_groups_file, sae_groups);
+	} else {
+		exec("rm -f " + sae_groups_file, false);
+	}
 	// delete stale WPA3/PMF options from previous tests that aren't in this config
 	for(const auto &opt:
 		{ "ieee80211w", "ocv", "transition_disable", "sae_require_mfp", "sae_groups", "sae_password" }) {
@@ -484,12 +544,14 @@ void OpenWrtConn::setup_ap(const RunStatus &rs, ActorPtr &actor) {
 }
 
 void OpenWrtConn::apply_ap_config(const RunStatus &rs, const ActorPtr &actor) {
+	// netifd ignores UCI options added/removed while it is running (notably sae_groups)
+	// so a plain reload can be a no-op; reconf always regenerates hostapd config.
 	int ret = 0;
-	const string out = exec("wifi reload 2>&1", false, &ret);
+	const string out = exec("wifi reconf 2>&1", false, &ret);
 	if(ret != 0) {
-		log(LogLevel::WARNING, "wifi reload failed (rc={}): {}", ret, out);
+		log(LogLevel::WARNING, "wifi reconf failed (rc={}): {}", ret, out);
 	} else {
-		log(LogLevel::INFO, "Applied AP wifi config (wifi reload)");
+		log(LogLevel::INFO, "Applied AP wifi config (wifi reconf)");
 	}
 	wait_ap_settled(actor);
 	save_ap_config(rs, actor);
@@ -617,16 +679,23 @@ void OpenWrtConn::logger(RunStatus &rs, const string &actor_name) {
 	create_directories(rs.run_folder() / "logger");
 	const string remote_log = "/tmp/logread_" + actor_name + ".log";
 	const string remote_pid = "/tmp/logread_" + actor_name + ".pid";
+	const string remote_tz_offset = normalize_timezone_offset(exec("date +%z"));
+	if(remote_tz_offset.empty()) {
+		log(LogLevel::WARNING, "Could not determine AP timezone offset for {}", actor_name);
+	}
 	exec("kill $(pidof logread) 2>/dev/null; logread -f -l 100 2>&1 | tee " + remote_log + " >/dev/null & echo $! >" +
 		remote_pid);
 	// Resolve the local log path on disconnect: actor_filler renames the run folder
 	// after setup, so a path captured here would point to the old hash folder.
 	RunStatus *run_status = &rs;
-	ap->conn->on_disconnect([this, remote_log, remote_pid, run_status, actor_name]() {
+	ap->conn->on_disconnect([this, remote_log, remote_pid, run_status, actor_name, remote_tz_offset]() {
 		exec("kill $(cat " + remote_pid + ") 2>/dev/null; rm " + remote_pid);
 		const path log_dir = run_status->run_folder() / "logger";
 		create_directories(log_dir);
-		download_file(remote_log, log_dir / (actor_name + ".log"));
+		const path local_log = log_dir / (actor_name + ".log");
+		download_file(remote_log, local_log);
+		normalize_openwrt_syslog(local_log, remote_tz_offset);
+		set_public_perms(local_log);
 		exec("rm " + remote_log + " 2>/dev/null");
 	});
 }

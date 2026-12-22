@@ -91,15 +91,15 @@ void start_wpa_supplicant(RunStatus &rs, const string &iface, const string &conf
 		"get_commit", { hostapd::get_wpa_supplicant("2.11"), "-B", "-i", iface, "-c", conf_path, "-P", pid_file });
 }
 
-static string create_wpa_supplicant_config(const string &ssid, const uint16_t sae_group = 0) {
+static string create_wpa_supplicant_config(const string &ssid, const optional<sae_defs::SaeGroup> sae_group = nullopt) {
 	string conf_path = "/tmp/wpa3_guzzler_temp" + ssid;
-	if(sae_group) { conf_path += "_g" + to_string(sae_group); }
+	if(sae_group) { conf_path += "_g" + to_string(static_cast<uint16_t>(*sae_group)); }
 	conf_path += ".conf";
 	ofstream conf(conf_path);
 	if(conf.is_open()) {
 		conf << "ctrl_interface=/var/run/wpa_supplicant\n";
 		conf << "update_config=1\n";
-		if(sae_group) { conf << "sae_groups=" << sae_group << "\n"; }
+		if(sae_group) { conf << "sae_groups=" << *sae_group << "\n"; }
 		conf << "network={\n";
 		conf << "    ssid=\"" << ssid << "\"\n";
 		conf << "    key_mgmt=SAE\n";
@@ -113,7 +113,7 @@ static string create_wpa_supplicant_config(const string &ssid, const uint16_t sa
 }
 
 optional<sae_helper::SAEPair> get_commit_values(RunStatus &rs, const string &iface, const string &sniff_iface,
-	const string &ssid, const MacAddr &ap_mac, const int timeout, const sae_defs::SaeGroup sae_group) {
+	const string &ssid, const MacAddr &ap_mac, const int timeout, const optional<sae_defs::SaeGroup> sae_group) {
 	if(iface == sniff_iface) { throw invalid_argument("Interface names cant be same"); }
 	const string pid_file = "/tmp/wpa_supplicant_get_commit_values.pid";
 	const string conf_path = create_wpa_supplicant_config(ssid, sae_group);
@@ -227,11 +227,12 @@ static unordered_map<sae_defs::SaeGroup, sae_helper::SAEPair> probe_supported_gr
 }
 
 unordered_map<sae_defs::SaeGroup, sae_helper::SAEPair> get_commit_values_all_groups(
-	RunStatus &rs, const string &sniff_iface, const MacAddr &ap_mac) {
+	RunStatus &rs, const string &sniff_iface) {
 	const ActorPtr att = rs.get_actor("attacker");
-	const Channel ch = rs.get_actor("ap")->get_channel();
+	const ActorPtr ap = rs.get_actor("ap");
+	const Channel ch = ap->get_channel();
 	att->set_mon_channel(ch);
-	auto result = probe_supported_groups(ap_mac, att.get(SK::mac), sniff_iface);
+	auto result = probe_supported_groups(ap.get(SK::mac), att.get(SK::mac), sniff_iface);
 	att->set_iface_up();
 	// set_iface_up() lets mac80211 reset the PHY channel
 	// re-pin before returning

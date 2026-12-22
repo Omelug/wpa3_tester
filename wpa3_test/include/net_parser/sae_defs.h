@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <format>
 #include <map>
+#include <string_view>
 
 // IEEE 802.11-2024, SAE (Simultaneous Authentication of Equals) constants
 namespace wpa3_tester::sae_defs {
@@ -30,6 +31,20 @@ enum SaeGroup : uint16_t {
 	MODP_2048 = 23,		// RFC 5114 MODP 2048-bit
 	MODP_2048_256 = 24, // RFC 5114 MODP 2048-bit 256-bit subgroup
 };
+
+inline const std::map<SaeGroup, std::string_view> sae_group_names = {
+	{ P256, "P-256" },
+	{ P384, "P-384" },
+	{ P521, "P-521" },
+	{ MODP_1024, "MODP-1024" },
+	{ MODP_2048, "MODP-2048" },
+	{ MODP_2048_256, "MODP-2048-256" },
+};
+
+inline std::string_view to_string(const SaeGroup group) {
+	const auto it = sae_group_names.find(group);
+	return it != sae_group_names.end() ? it->second : "<unknown SaeGroup>";
+}
 
 // Finite cyclic group parameters - IEEE 802.11-2024, Section 12.4.4.2
 struct GroupParams {

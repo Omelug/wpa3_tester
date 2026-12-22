@@ -1,5 +1,4 @@
 #include "config/Observer_config.h"
-
 #include "config/RunStatus.h"
 #include "logger/error_log.h"
 #include "observer/client_health.h"
@@ -14,7 +13,6 @@
 #include "observer/tshark_wrapper.h"
 #include "observer/wpa_cli_poller.h"
 #include "system/ip.h"
-
 using namespace std;
 
 namespace wpa3_tester::observer {
@@ -28,7 +26,6 @@ void Observer_config::start(RunStatus &rs) const {
 		dmesg::start_dmesg(rs, observer_name, level, actor_name);
 		return;
 	}
-
 	// ---- observers needs actor_name
 	const auto actor_name = observer_config.at("actor").get<string>();
 	if(program == "tshark") {
@@ -47,8 +44,12 @@ void Observer_config::start(RunStatus &rs) const {
 		return;
 	}
 	if(program == "ping") {
-		const auto target_actor = program_config.at("target_actor").get<string>();
-		ping::start_ping(rs, actor_name + "_ping", actor_name, target_actor);
+		const auto target_actor = program_config.value("target_actor", "");
+		const auto external_target = program_config.value("external_target", "");
+		if(target_actor.empty() && external_target.empty()) {
+			throw config_err("ping observer {} requires target_actor or external_target", observer_name);
+		}
+		ping::start_ping(rs, observer_name, actor_name, target_actor, external_target);
 		return;
 	}
 	if(program == "iperf3") {

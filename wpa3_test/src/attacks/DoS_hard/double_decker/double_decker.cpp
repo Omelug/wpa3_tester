@@ -114,9 +114,9 @@ void run_attack(RunStatus &rs) {
 	const MacAddr ap_mac = ap.get(SK::mac);
 	const string att_iface = att.get(SK::iface);
 	log(LogLevel::INFO, "Probing supported DH groups...");
-	auto sae_per_group = cookie_guzzler::get_commit_values_all_groups(rs, att_iface, ap_mac);
+	auto sae_per_group = cookie_guzzler::get_commit_values_all_groups(rs, att_iface);
 	if(sae_per_group.empty()) { throw run_err("No supported DH groups found"); }
-	vector<uint16_t> available_groups;
+	vector<sae_defs::SaeGroup> available_groups;
 	for(const auto &gid: sae_per_group | views::keys) { available_groups.push_back(gid); }
 	ranges::sort(available_groups);
 	log(LogLevel::INFO, "Supported groups: {}", available_groups.size());

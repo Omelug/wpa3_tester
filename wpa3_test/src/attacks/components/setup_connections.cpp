@@ -22,8 +22,18 @@ void setup_AP(RunStatus &rs, const string &ap_actor_name, const bool apply_wifi)
 	// rs.process_manager.wait_for(actor_name, "AP-ENABLED", chrono::seconds(40));
 	interruptible_sleep(seconds(2)); //FIXME magic number
 	log(LogLevel::INFO, "{} is running", ap_actor_name);
-	if(rs.get_actor(ap_actor_name)[SK::ip_addr]) { ip::set_ip(rs, ap_actor_name); }
-	if(rs.get_actor(ap_actor_name).is(SK::source, "internal")) {
+	const auto &ap = rs.get_actor(ap_actor_name);
+	if(ap[SK::ip_addr]) {
+		ip::set_ip(rs, ap_actor_name);
+		if(ap.is(SK::source, "external") && ap[SK::whitebox_ip] && get_global_config().contains("internet_interface")) {
+			const string router_ip = ap.get(SK::whitebox_ip);
+			ip::setup_router_nat(ap.get(SK::ip_addr),
+				router_ip,
+				hw_capabilities::get_iface(router_ip, nullopt),
+				get_global_config().at("internet_interface").get<string>());
+		}
+	}
+	if(ap.is(SK::source, "internal")) {
 		//FIXME openwrt dont need set up?
 		rs.get_actor(ap_actor_name)->set_iface_up();
 		if(get_global_config().contains("internet_interface")) {
@@ -134,6 +144,7 @@ void client_ap_setup(RunStatus &rs, const bool check_way_eapol) {
 		setup_STA(rs, "client");
 		rs.process_manager.wait_for("client", "EVENT-CONNECTED", seconds(80)); //FIXME hardcoded timeout
 		if(rs.get_actor("client")[SK::ip_addr]) { ip::set_ip(rs, "client"); }
+		if(const auto gateway = rs.get_actor("ap")[SK::ip_addr]) { ip::set_default_route(rs, "client", *gateway); }
 	} else if(rs.get_actor("client").is(SK::source, "external") && rs.get_actor("ap").is(SK::source, "internal")) {
 		log(LogLevel::INFO,
 			"Connect external client to AP - ssid='{}' password='{}'",
@@ -204,6 +215,7 @@ void client_ap_attacker_setup_enterprise(RunStatus &rs) {
 	setup_STA(rs, "client");
 	rs.process_manager.wait_for("client", "EVENT-CONNECTED", seconds(40)); //TODO hardcoded
 	if(rs.get_actor("client")[SK::ip_addr]) { ip::set_ip(rs, "client"); }
+	if(const auto gateway = rs.get_actor("ap")[SK::ip_addr]) { ip::set_default_route(rs, "client", *gateway); }
 	log(LogLevel::INFO, "client is connected");
 }
 }

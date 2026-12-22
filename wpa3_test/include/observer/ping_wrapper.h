@@ -8,7 +8,8 @@
 #include "overview/described.h"
 
 namespace wpa3_tester::observer::ping {
-void start_ping(RunStatus &rs, const std::string &actor_name, const std::string &src_name, const std::string &dst_name);
+void start_ping(RunStatus &rs, const std::string &actor_name, const std::string &src_name, const std::string &dst_name,
+	const std::string &external_target = "");
 // PNG graph with RTT values parsed from the ping log
 void ping_graph(const std::filesystem::path &log_path, const std::string &actor_tag, const std::string &output_png);
 // return "down" if >=5 consecutive pings were lost

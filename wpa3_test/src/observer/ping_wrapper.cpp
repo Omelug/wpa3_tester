@@ -173,8 +173,13 @@ void render_ping_graph(const vector<RttPoint> &points, const string &label, cons
 	pclose(gp);
 }
 
-void start_ping(RunStatus &rs, const string &actor_name, const string &src_name, const string &dst_name) {
-	const string dst_ip = rs.config().at("actors").at(dst_name).at("ip_addr");
+void start_ping(RunStatus &rs, const string &actor_name, const string &src_name, const string &dst_name,
+	const string &external_target) {
+	string dst_ip = external_target;
+	if(dst_ip.empty()) {
+		if(dst_name.empty()) { throw config_err("ping observer requires target_actor or external_target"); }
+		dst_ip = rs.config().at("actors").at(dst_name).at("ip_addr");
+	}
 	vector<string> command;
 	add_nets_header(rs, command, src_name);
 	command.insert(command.end(),

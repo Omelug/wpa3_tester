@@ -5,6 +5,11 @@ properties:
     type: string
   target_actor:
     type: string
-    description: Target actor to ping
-required: [ target_actor ]
+    description: Target actor to ping (uses its ip_addr when external_target is not set)
+  external_target:
+    type: string
+    description: Optional literal IP/hostname to ping instead of target_actor (e.g. public Internet target)
+anyOf:
+  - required: [ target_actor ]
+  - required: [ external_target ]
 additionalProperties: false

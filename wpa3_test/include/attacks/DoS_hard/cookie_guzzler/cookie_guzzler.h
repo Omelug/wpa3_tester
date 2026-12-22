@@ -12,8 +12,8 @@ void run_attack(RunStatus &rs);
 void stats_attack(const RunStatus &rs);
 std::optional<sae_helper::SAEPair> get_commit_values(RunStatus &rs, const std::string &iface,
 	const std::string &sniff_iface, const std::string &ssid, const MacAddr &ap_mac, int timeout,
-	uint16_t sae_group = 0);
-std::unordered_map<uint16_t, sae_helper::SAEPair> get_commit_values_all_groups(
+	sae_defs::SaeGroup sae_group = 0);
+std::unordered_map<sae_defs::SaeGroup, sae_helper::SAEPair> get_commit_values_all_groups(
 	RunStatus &rs, const std::string &sniff_iface, const MacAddr &ap_mac);
 sae_helper::SAEPair make_probe_pair(sae_defs::SaeGroup gid);
 std::vector<sae_helper::SAEPair> make_sae_commit_pairs(sae_defs::SaeGroup gid, size_t count);

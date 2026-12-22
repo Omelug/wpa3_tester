@@ -33,7 +33,7 @@ actors:
         rsn_pairwise: CCMP
         sae_password: password123
         ssid: wpa3_tester_AP
-        version: 2_10
+        version: 2_11
         vht_oper_chwidth: 0
         wpa: 2
         wpa_key_mgmt: SAE

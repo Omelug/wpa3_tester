@@ -113,7 +113,7 @@ static string create_wpa_supplicant_config(const string &ssid, const uint16_t sa
 }
 
 optional<sae_helper::SAEPair> get_commit_values(RunStatus &rs, const string &iface, const string &sniff_iface,
-	const string &ssid, const MacAddr &ap_mac, const int timeout, const uint16_t sae_group) {
+	const string &ssid, const MacAddr &ap_mac, const int timeout, const sae_defs::SaeGroup sae_group) {
 	if(iface == sniff_iface) { throw invalid_argument("Interface names cant be same"); }
 	const string pid_file = "/tmp/wpa_supplicant_get_commit_values.pid";
 	const string conf_path = create_wpa_supplicant_config(ssid, sae_group);
@@ -189,9 +189,9 @@ vector<sae_helper::SAEPair> make_sae_commit_pairs(const sae_defs::SaeGroup gid, 
 	return pairs;
 }
 
-static unordered_map<uint16_t, sae_helper::SAEPair> probe_supported_groups(
+static unordered_map<sae_defs::SaeGroup, sae_helper::SAEPair> probe_supported_groups(
 	const MacAddr &ap_mac, const MacAddr &att_mac, const string &mon_iface) {
-	unordered_map<uint16_t, sae_helper::SAEPair> result;
+	unordered_map<sae_defs::SaeGroup, sae_helper::SAEPair> result;
 	const auto sock = bl0ck_attack::get_unblocking_socket(mon_iface);
 	for(const sae_defs::SaeGroup gid:
 		{ sae_defs::SaeGroup::P256, sae_defs::SaeGroup::P384, sae_defs::SaeGroup::P521 }) {
@@ -215,7 +215,7 @@ static unordered_map<uint16_t, sae_helper::SAEPair> probe_supported_groups(
 		pcap_close(handle);
 		if(resp && resp->status == 0 && !resp->scalar.empty()) {
 			log(LogLevel::INFO, "Group {} supported", gid);
-			result[static_cast<uint16_t>(gid)] = pair;
+			result[static_cast<sae_defs::SaeGroup>(gid)] = pair;
 		} else {
 			log(LogLevel::WARNING,
 				"Group {} not supported (status {})",
@@ -226,7 +226,7 @@ static unordered_map<uint16_t, sae_helper::SAEPair> probe_supported_groups(
 	return result;
 }
 
-unordered_map<uint16_t, sae_helper::SAEPair> get_commit_values_all_groups(
+unordered_map<sae_defs::SaeGroup, sae_helper::SAEPair> get_commit_values_all_groups(
 	RunStatus &rs, const string &sniff_iface, const MacAddr &ap_mac) {
 	const ActorPtr att = rs.get_actor("attacker");
 	const Channel ch = rs.get_actor("ap")->get_channel();

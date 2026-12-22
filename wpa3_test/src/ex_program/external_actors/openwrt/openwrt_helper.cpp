@@ -1,16 +1,30 @@
 #include "ex_program/external_actors/openwrt/openwrt_helper.h"
+#include <algorithm>
 #include <cctype>
 #include <ctime>
 #include <fstream>
 #include <optional>
+#include "ex_program/external_actors/ExternalConn.h"
 #include "logger/log.h"
 #include "overview/described.h"
+#include "system/utils.h"
 
 namespace wpa3_tester::openwrt {
 using namespace std;
 using namespace filesystem;
 
 static constexpr auto SYSLOG_TIME_FORMAT = "%a %b %d %H:%M:%S %Y";
+
+optional<int> get_sae_anti_clogging_threshold(const ExternalConn &conn, const string_view section) {
+	const string value =
+		trim(conn.exec("uci -q get wireless." + string(section) + ".sae_anti_clogging_threshold 2>/dev/null", false));
+	if(value.empty() || !all_of(value.begin(), value.end(), [](const unsigned char c) { return isdigit(c); })) {
+		return nullopt;
+	}
+	try {
+		return stoi(value);
+	} catch(const exception &) { return nullopt; }
+}
 
 void normalize_openwrt_syslog(const path &log_path, const string &tz_offset) {
 	if(!exists(log_path)) { return; }

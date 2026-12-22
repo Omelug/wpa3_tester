@@ -71,9 +71,8 @@ tests:
     test_name: cookie_guzzler_hasty_peer_acm_bypass_Dlink
   cookie_guzzler_muted_peer_acm_bypass:
     test_name: cookie_guzzler_muted_peer_acm_bypass_Dlink
-  #FXIME 
-  #memory_omnivore_Dlink:
-  #  test_name: memory_omnivore_Dlink
+  memory_omnivore_Dlink:
+    test_name: memory_omnivore_Dlink
   pmk_gobbler_Dlink:
     test_name: pmk_gobbler_Dlink
   pmk_gobbler_Dlink_5GHz:

@@ -169,7 +169,7 @@ vector<sae_helper::SAEPair> make_sae_commit_pairs(const sae_defs::SaeGroup gid, 
 	vector<sae_helper::SAEPair> pairs;
 	pairs.reserve(count);
 	for(size_t i = 0; i < count; ++i) {
-		// Hostapd requires 1 < scalar < order.
+		// hostapd requires 1 < scalar < order.
 		do {
 			if(!BN_rand_range(scalar.get(), order.get())) { throw run_err("BN_rand_range failed"); }
 		} while(BN_is_zero(scalar.get()) || BN_is_one(scalar.get()));

@@ -694,7 +694,7 @@ void OpenWrtConn::logger(RunStatus &rs, const string &actor_name) {
 		create_directories(log_dir);
 		const path local_log = log_dir / (actor_name + ".log");
 		download_file(remote_log, local_log);
-		normalize_openwrt_syslog(local_log, remote_tz_offset);
+		openwrt::normalize_openwrt_syslog(local_log, remote_tz_offset);
 		set_public_perms(local_log);
 		exec("rm " + remote_log + " 2>/dev/null");
 	});

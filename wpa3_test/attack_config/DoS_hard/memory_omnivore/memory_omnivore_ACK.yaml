@@ -1,9 +1,14 @@
 name: memory_omnivore_Dlink_ACK
 attacker_module: memory_omnivore
 $validator: memory_omniverse.schema.yaml
+requirements:
+  simple: [ ath_masker ]
 actors:
   ap:
     $extends: ../../comp/Dlink/Dlink_wb.comp.yaml
+    setup:
+      program_config:
+        sae_groups: "19 20 21"
   client:
     source: internal
     selection:
@@ -56,5 +61,5 @@ attack_config:
   attack_time_sec: 30
   burst_size: 128
   acm_threshold: 5 # defualt openwrt value
-  random_dh_groups: true
+  rotate_dh_groups: true
   use_connected_stas: true

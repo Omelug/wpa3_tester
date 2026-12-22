@@ -5,7 +5,7 @@ properties:
   attack_config:
     type: object
     required:
-      $UNION: [ burst_size, frames_per_second_limit, acm_threshold, random_dh_groups, use_connected_stas ]
+      $UNION: [ burst_size, frames_per_second_limit, acm_threshold, rotate_dh_groups, use_connected_stas ]
     properties:
       burst_size:
         type: integer
@@ -16,7 +16,7 @@ properties:
       acm_threshold:
         type: integer
         minimum: 0
-      random_dh_groups:
+      rotate_dh_groups:
         type: boolean
       use_connected_stas:
         type: boolean

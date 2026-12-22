@@ -35,9 +35,9 @@ actors:
 $extends: [ ../observers_DoS_ext.comp.yaml ]
 attack_config:
   attack_time_sec: 300
-  burst_size: 1
+  burst_size: 128 # paper burst: 128 identical SAE Commits per burst
   frames_per_second_limit: 1000 # by DoS today paper
   acm_threshold: 5 # defualt openwrt value
-  random_dh_groups: true
-  use_connected_stas: true
+  rotate_dh_groups: true # keep rotating ath_masker MAC pool
+  use_connected_stas: true 
 rewrite: errors

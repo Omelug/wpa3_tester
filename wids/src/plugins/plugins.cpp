@@ -1,5 +1,6 @@
 #include "plugins/plugins.h"
 #include <filesystem>
+#include <iterator>
 #include <string_view>
 #include <vector>
 #include "plugins/detectors.h"
@@ -39,13 +40,16 @@ std::vector<Alert> run_plugins(const std::filesystem::path &pcap, const std::str
 		if(run_beacon_downgrade) { beacon_downgrade.on_frame(ts, f); }
 	});
 	std::vector<Alert> out;
-	if(run_auth_spoof) { out.append_range(auth_spoof.finish()); }
-	if(run_assoc_spoof) { out.append_range(assoc_spoof.finish()); }
-	if(run_sae_flood) { out.append_range(sae_flood.finish()); }
-	if(run_sa_query_dos) { out.append_range(sa_query_dos.finish()); }
-	if(run_malformed_eapol1) { out.append_range(malformed_eapol1.finish()); }
-	if(run_reflection_attack) { out.append_range(reflection_attack.finish()); }
-	if(run_invalid_curve) { out.append_range(invalid_curve.finish()); }
-	if(run_beacon_downgrade) { out.append_range(beacon_downgrade.finish()); }
+	const auto append = [&out](std::vector<Alert> &&alerts) {
+		out.insert(out.end(), std::make_move_iterator(alerts.begin()), std::make_move_iterator(alerts.end()));
+	};
+	if(run_auth_spoof) { append(auth_spoof.finish()); }
+	if(run_assoc_spoof) { append(assoc_spoof.finish()); }
+	if(run_sae_flood) { append(sae_flood.finish()); }
+	if(run_sa_query_dos) { append(sa_query_dos.finish()); }
+	if(run_malformed_eapol1) { append(malformed_eapol1.finish()); }
+	if(run_reflection_attack) { append(reflection_attack.finish()); }
+	if(run_invalid_curve) { append(invalid_curve.finish()); }
+	if(run_beacon_downgrade) { append(beacon_downgrade.finish()); }
 	return out;
 }

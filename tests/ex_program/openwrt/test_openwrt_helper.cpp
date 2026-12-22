@@ -241,16 +241,16 @@ TEST_CASE("patch_hostapd_sae_groups - patches OpenWrt hostapd.sh idempotently") 
 					"\t[ -n \"$sae_require_mfp\" ] && append bss_conf \"sae_require_mfp=$sae_require_mfp\" \"$N\"\n"
 					"\t[ -n \"$sae_pwe\" ] && append bss_conf \"sae_pwe=$sae_pwe\" \"$N\"\n"
 					"}\n";
-	CHECK(openwrt::patch_hostapd_sae_groups(script) == openwrt::SaeGroupsPatchResult::Patched);
-	CHECK(script.find("\tconfig_add_string sae_groups\n") != string::npos);
-	CHECK(script.find("sae_require_mfp sae_pwe sae_groups \\") != string::npos);
-	CHECK(script.find("[ -n \"$sae_groups\" ] && append bss_conf \"sae_groups=$sae_groups\" \"$N\"") != string::npos);
-	CHECK(script.find("sae_groups=\"$(cat \"/tmp/wpa3_tester_sae_groups_$_wpa3_ifname\")\"") != string::npos);
+	CHECK_EQ(openwrt::patch_hostapd_sae_groups(script), openwrt::SaeGroupsPatchResult::Patched);
+	CHECK_NE(script.find("\tconfig_add_string sae_groups\n"), string::npos);
+	CHECK_NE(script.find("sae_require_mfp sae_pwe sae_groups \\"), string::npos);
+	CHECK_NE(script.find("[ -n \"$sae_groups\" ] && append bss_conf \"sae_groups=$sae_groups\" \"$N\""), string::npos);
+	CHECK_NE(script.find("sae_groups=\"$(cat \"/tmp/wpa3_tester_sae_groups_$_wpa3_ifname\")\""), string::npos);
 	const auto fallback_pos = script.find("sae_groups=\"$(cat \"/tmp/wpa3_tester_sae_groups_$_wpa3_ifname\")\"");
 	const auto append_pos = script.find("[ -n \"$sae_groups\" ] && append bss_conf");
-	CHECK(fallback_pos < append_pos);
+	CHECK_LT(fallback_pos, append_pos);
 	string second = script;
-	CHECK(openwrt::patch_hostapd_sae_groups(second) == openwrt::SaeGroupsPatchResult::AlreadySupported);
+	CHECK_EQ(openwrt::patch_hostapd_sae_groups(second), openwrt::SaeGroupsPatchResult::AlreadySupported);
 	CHECK_EQ(second, script);
 }
 
@@ -268,14 +268,14 @@ TEST_CASE("patch_hostapd_sae_groups - adds UCI fallback to script patched by old
 					"\t[ -n \"$sae_pwe\" ] && append bss_conf \"sae_pwe=$sae_pwe\" \"$N\"\n"
 					"\t[ -n \"$sae_groups\" ] && append bss_conf \"sae_groups=$sae_groups\" \"$N\"\n"
 					"}\n";
-	CHECK(openwrt::patch_hostapd_sae_groups(script) == openwrt::SaeGroupsPatchResult::Patched);
-	CHECK(script.find("sae_groups=\"$(cat \"/tmp/wpa3_tester_sae_groups_$_wpa3_ifname\")\"") != string::npos);
-	CHECK(openwrt::patch_hostapd_sae_groups(script) == openwrt::SaeGroupsPatchResult::AlreadySupported);
+	CHECK_EQ(openwrt::patch_hostapd_sae_groups(script), openwrt::SaeGroupsPatchResult::Patched);
+	CHECK_NE(script.find("sae_groups=\"$(cat \"/tmp/wpa3_tester_sae_groups_$_wpa3_ifname\")\""), string::npos);
+	CHECK_EQ(openwrt::patch_hostapd_sae_groups(script), openwrt::SaeGroupsPatchResult::AlreadySupported);
 }
 
 TEST_CASE("patch_hostapd_sae_groups - leaves unsupported script unchanged") {
 	string script = "hostapd_set_bss_options() {\n\tjson_get_vars sae_pwe\n}\n";
 	const string original = script;
-	CHECK(openwrt::patch_hostapd_sae_groups(script) == openwrt::SaeGroupsPatchResult::Unsupported);
+	CHECK_EQ(openwrt::patch_hostapd_sae_groups(script), openwrt::SaeGroupsPatchResult::Unsupported);
 	CHECK_EQ(script, original);
 }

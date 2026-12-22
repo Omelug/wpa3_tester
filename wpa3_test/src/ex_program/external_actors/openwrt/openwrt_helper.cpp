@@ -1,5 +1,6 @@
 #include "ex_program/external_actors/openwrt/openwrt_helper.h"
 #include <cctype>
+#include <ctime>
 #include <fstream>
 #include <optional>
 #include "logger/log.h"
@@ -8,6 +9,46 @@
 namespace wpa3_tester::openwrt {
 using namespace std;
 using namespace filesystem;
+
+static constexpr auto SYSLOG_TIME_FORMAT = "%a %b %d %H:%M:%S %Y";
+
+void normalize_openwrt_syslog(const path &log_path, const string &tz_offset) {
+	if(!exists(log_path)) { return; }
+	if(tz_offset.empty()) {
+		log(LogLevel::WARNING,
+			"AP timezone offset unavailable, leaving syslog timestamps without offset: {}",
+			log_path);
+		return;
+	}
+	const path tmp_path = log_path.string() + ".normalize.tmp";
+	ifstream in(log_path);
+	ofstream out(tmp_path, ios::binary | ios::trunc);
+	if(!in || !out) {
+		log(LogLevel::WARNING, "Cannot normalize AP syslog timestamps: {}", log_path);
+		error_code ec;
+		remove(tmp_path, ec);
+		return;
+	}
+	for(string line; getline(in, line);) {
+		tm t{};
+		const char *end = strptime(line.c_str(), SYSLOG_TIME_FORMAT, &t);
+		if(end != nullptr && (*end == ' ' || *end == '\0')) {
+			char date_buf[32]{};
+			strftime(date_buf, sizeof(date_buf), DEFAULT_TIME_FORMAT, &t);
+			out << date_buf << tz_offset << end << '\n';
+		} else {
+			out << line << '\n';
+		}
+	}
+	out.close();
+	in.close();
+	error_code ec;
+	rename(tmp_path, log_path, ec);
+	if(ec) {
+		log(LogLevel::WARNING, "Cannot replace normalized AP log {}: {}", log_path, ec.message());
+		remove(tmp_path, ec);
+	}
+}
 
 bool is_script_word_char(const char c) { return isalnum(static_cast<unsigned char>(c)) || c == '_'; }
 

@@ -5,6 +5,9 @@
 #include "net_parser/mac_addr.h"
 
 namespace wpa3_tester::openwrt {
+// rewrites OpenWrt syslog timestamps to ISO 8601 with an explicit timezone offset
+// -> epoch conversion does not depend on the timezone of the parsing machine.
+void normalize_openwrt_syslog(const std::filesystem::path &log_path, const std::string &tz_offset);
 // return value of <key> from the first block of <block_type> with name <block_name>
 std::string uci_get_option(const std::filesystem::path &uci_file, std::string_view block_type,
 	std::string_view block_name, std::string_view key);

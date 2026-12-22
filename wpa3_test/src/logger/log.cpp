@@ -63,6 +63,8 @@ void log_actor_map(const string &name, const ActorMap &m) {
 	log(LogLevel::DEBUG, "{}:{}", name, keys_str);
 }
 
+static constexpr const char *SYSLOG_TIME_FORMAT = "%a %b %d %H:%M:%S %Y";
+
 // return a nanosecond-precision time_point (epoch == error sentinel)
 LogTimePoint log_time_to_epoch_ns(const string &time_str) {
 	tm t = {};
@@ -70,8 +72,8 @@ LogTimePoint log_time_to_epoch_ns(const string &time_str) {
 	const char *p = strptime(time_str.c_str(), DEFAULT_TIME_FORMAT, &t);
 	if(p == nullptr) { p = strptime(time_str.c_str(), "%Y-%m-%d %H:%M:%S", &t); }
 	if(p == nullptr) {
-		p = strptime(time_str.c_str(), "%a %b %d %H:%M:%S %Y", &t); // OpenWrt syslog (local time, no TZ)
-		syslog_local = p != nullptr;								//
+		p = strptime(time_str.c_str(), SYSLOG_TIME_FORMAT, &t); // OpenWrt syslog (local time, no TZ)
+		syslog_local = p != nullptr;
 	}
 	if(p == nullptr) { return LogTimePoint{}; }
 	// parse fractional seconds ".310201504" -> nanoseconds
@@ -128,6 +130,15 @@ LogTimePoint get_tag_time(const path &log_path, const string &tag) {
 		if(line.contains(tag)) { return log_time_to_epoch_ns(line); }
 	}
 	return LogTimePoint{};
+}
+
+string normalize_timezone_offset(string offset) {
+	offset = trim(std::move(offset));
+	// some date implementations return +01:00 instead of +0100.
+	if(offset.size() == 6 && offset[3] == ':') { offset.erase(3, 1); }
+	const bool valid = offset.size() == 5 && (offset[0] == '+' || offset[0] == '-') &&
+		offset.find_first_not_of("0123456789", 1) == string::npos;
+	return valid ? offset : string{};
 }
 
 string escape_tex(string text) {

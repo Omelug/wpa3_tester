@@ -46,7 +46,9 @@ attack_config:
   attack_time_sec: 600
   acm_pause_millisec: 5
   acm_trigger_count: 2560
-  burst_size: 32
+  burst_size: 1
   frames_per_second_limit: 100
-  cookie_wait_ms: 50
+  cookie_wait_ms: 4000
+  round_frames: 50
+  harvest_interval_ms: 200
 rewrite: errors

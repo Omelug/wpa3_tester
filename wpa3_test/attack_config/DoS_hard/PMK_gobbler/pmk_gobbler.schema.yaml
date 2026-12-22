@@ -23,7 +23,18 @@ properties:
       cookie_wait_ms:
         type: integer
         minimum: 0
+        default: 2000
       frames_per_second_limit:
         type: integer
         minimum: 1
+      round_frames:
+        description: number of trigger Commits harvested per round
+        type: integer
+        minimum: 1
+        default: 50
+      harvest_interval_ms:
+        description: pacing between harvest Commits in one round
+        type: integer
+        minimum: 1
+        default: 200
 

@@ -16,16 +16,20 @@
 #include "visual/DoS_soft/bl0ck/bl0ck_test_suites.h"
 #include "visual/result_helper.h"
 #include "visual/suite_helper.h"
+
 namespace wpa3_tester::visual::bl0ck_test_suites {
 using namespace std;
 using namespace filesystem;
 using namespace nlohmann;
+
 Bl0ckTestEntry Bl0ckTestEntry::parse(const path &test_folder) {
 	auto e = helper::load_result_default<Bl0ckTestEntry>(test_folder);
 	e.name = test_folder.filename().string();
-	if(const auto result = helper::load_result_json(test_folder))
-		if(result->contains("reconnect_times_ms"))
+	if(const auto result = helper::load_result_json(test_folder)) {
+		if(result->contains("reconnect_times_ms")) {
 			e.reconnection = result->at("reconnect_times_ms").get<std::vector<double>>();
+		}
+	}
 	const auto cfg_path = test_folder / TEST_CONFIG_NAME;
 	RunStatus rs{};
 	rs.config_path(cfg_path);
@@ -42,8 +46,8 @@ Bl0ckTestEntry Bl0ckTestEntry::parse(const path &test_folder) {
 	e.attacker_driver = att[SK::driver_name];
 	if(const auto cfg = YAML::LoadFile(cfg_path); cfg["attack_config"]) {
 		const auto &ac = cfg["attack_config"];
-		if(ac["attack_variant"]) e.attack_variant = ac["attack_variant"].as<string>();
-		if(ac["random_MAC"]) e.random_MAC = ac["random_MAC"].as<bool>();
+		if(ac["attack_variant"]) { e.attack_variant = ac["attack_variant"].as<string>(); }
+		if(ac["random_MAC"]) { e.random_MAC = ac["random_MAC"].as<bool>(); }
 	}
 	e.bl0ck_iperf = observer::iperf_was_down(rs, test_folder);
 	// attacker pcap not good decode, bl0ck consume all sources of adapter (at least on mt76x2u)
@@ -55,6 +59,7 @@ Bl0ckTestEntry Bl0ckTestEntry::parse(const path &test_folder) {
 	e.client_PBAC += observer::tshark::pbac_from_pcap_client(client_pcap, client->get(SK::mac));
 	return e;
 }
+
 vector<Bl0ckTestEntry> Bl0ckTestEntry::collect_results(const path &run_dir) {
 	auto entries = helper::get_results_default<Bl0ckTestEntry>(run_dir);
 	ranges::sort(entries, [](const Bl0ckTestEntry &a, const Bl0ckTestEntry &b) {
@@ -62,12 +67,14 @@ vector<Bl0ckTestEntry> Bl0ckTestEntry::collect_results(const path &run_dir) {
 	});
 	return entries;
 }
+
 void Bl0ckTestEntry::render_table(overview::HtmlGuard &f, const string &title, const path &suite_data_dir,
 	const path &page_dir, const string &t_name) {
 	helper::div_card<Bl0ckTestEntry>(
 		f, title, suite_data_dir, [&](overview::HtmlGuard &hg, const std::vector<Bl0ckTestEntry> &entries) {
 			HtmlPathTable t(hg, entries, t_name);
-#define COL(name, body) col((name), [&]([[maybe_unused]] const auto &e) { hg << body; }) // NOLINT(bugprone-macro-parentheses)
+#define COL(name, body)                                                                                                \
+	col((name), [&]([[maybe_unused]] const auto &e) { hg << body; }) // NOLINT(bugprone-macro-parentheses)
 			t.build([&](auto col) {
 				 COL("Test", e.name);
 				 COL("AP MAC (source)", overview::device(e.ap_mac, page_dir) << " (" << e.ap_source << ")");
@@ -86,12 +93,13 @@ void Bl0ckTestEntry::render_table(overview::HtmlGuard &f, const string &title, c
 #undef COL
 		});
 }
+
 void Bl0ckTestEntry::generate_report(RunSuiteStatus &rss) {
 	log(LogLevel::INFO, "Generating bl0ck mac_gen test suite report");
 	auto run_dir = rss.run_folder();
 	auto entries = helper::get_results_default<Bl0ckTestEntry>(run_dir);
 	report::ReportGuard report(run_dir);
-	if(!report) return;
+	if(!report) { return; }
 	report << "# Bl0ck MAC Generator Test Suite Report\n\n";
 	report << "Summary of Bl0ck attack tests across different driver combinations.\n\n";
 	if(entries.empty()) {
@@ -103,10 +111,10 @@ void Bl0ckTestEntry::generate_report(RunSuiteStatus &rss) {
 	report << "|------|--------|------------|-------------------|---------|--------|\n";
 	ulong passed_count = 0;
 	for(const auto &e: entries) {
-		const bool passed = !e.bl0ck_iperf.empty() && e.bl0ck_iperf.value() == "down";
-		if(passed) ++passed_count;
-		const string result_link =
-			"[" + string(passed ? "PASSED" : "FAILED") + "](" + e.name + "/" + RESULT_NAME + ")";
+		const bool passed = !e.bl0ck_iperf.empty() &&
+			(e.bl0ck_iperf.value() == "down" || e.bl0ck_iperf.value().find("_down") != string::npos);
+		if(passed) { ++passed_count; }
+		const string result_link = "[" + string(passed ? "PASSED" : "FAILED") + "](" + e.name + "/" + RESULT_NAME + ")";
 		report << "| " << report::link(e.name, path(e.name) / REPORT_NAME) << " | " << e.ap_mac << " | " << e.client_mac
 			   << " | " << e.attacker_mac << " (" << e.attacker_driver << ") | " << e.attack_variant << " | "
 			   << result_link << " |\n";

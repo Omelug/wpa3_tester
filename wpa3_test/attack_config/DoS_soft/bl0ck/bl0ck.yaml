@@ -64,13 +64,14 @@ actors:
                    80211ac, 5GHz, netns_change ]
     netns: sta
     ip_addr: "172.16.100.2"
-   # FIXME this disconnect client before attack? after s=tshaek start?  sniff_iface: true
+   # FIXME this disconnect client before attack? after tshark start?
+    sniff_iface: true
   attacker:
     source: internal
     selection:
       channel: 36
-      condition: [ #injection, #TODO má tu být injection?
-        #NOT use control_monitor here (probably chek own bl0ck frames -> no resources ) ???????
+      condition: [
+        #NOT use control_monitor here (probably check own bl0ck frames -> no resources ) ???????
         monitor, control_monitor,
         5GHz
       ]
@@ -81,21 +82,21 @@ observers:
     program: mausezahn
     program_config:
       target_actor: ap
-  ap_iperf3:
+  ap_iperf3: # iperf need to generate traffic to trigger QoS data
     actor: client
     program: iperf3
     program_config:
       target_actor: ap
-  att_tshark:
-    actor: attacker
-    program: tshark
-    program_config:
-      filter: "special_filter:actors && wlan type control"
+  #att_tshark:
+  #  actor: attacker
+  #  program: tshark
+  #  program_config:
+  #    filter: "special_filter:actors && wlan type control"
   client_tshark:
     actor: client
     program: tshark
     program_config:
-      filter: "special_filter:actors"
+      filter: "wlan type control"
   tracer:
     program: trace_cmd
     actor: ap

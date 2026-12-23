@@ -7,6 +7,9 @@
       <w>AUTHSPOOF</w>
       <w>Addrs</w>
       <w>BADFCS</w>
+      <w>BARSFLOOD</w>
+      <w>BARSPOOF</w>
+      <w>BASPOOF</w>
       <w>BEACONDOWNGRADE</w>
       <w>CALLGRAPH</w>
       <w>Cwnd</w>

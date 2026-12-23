@@ -96,7 +96,7 @@ observers:
     actor: client
     program: tshark
     program_config:
-      filter: "wlan type control"
+      filter: "special_filter:actors || wlan type control"
   tracer:
     program: trace_cmd
     actor: ap

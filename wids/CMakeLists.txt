@@ -35,6 +35,7 @@ add_library(wids_core STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/reflection_attack.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/invalid_curve.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/beacon_downgrade.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/bl0ck.cpp
 )
 target_include_directories(wids_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include

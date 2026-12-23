@@ -81,7 +81,16 @@ static vector<PcapRecord> run_batch(const path &data_root, const path &out_dir, 
 	Cache cache = force ? Cache{} : load_cache(cache_file);
 	vector<path> pcaps;
 	for(const auto &e: recursive_directory_iterator(data_root)) {
-		if(e.path().filename() == "attacker_capture.pcap") { pcaps.push_back(e.path()); }
+		const auto &ep = e.path();
+		if(ep.filename() == "attacker_capture.pcap") {
+			pcaps.push_back(ep);
+		} else if(ep.filename() == "client_capture.pcap") {
+			// bl0ck attacks have no attacker_capture (injected frames don't loopback);
+			// use the client's monitor-mode pcap instead when test name contains "bl0ck"
+			string tn, obs, att;
+			parse_pcap_path(ep, data_root, tn, obs, att);
+			if(tn.find("bl0ck") != string::npos) { pcaps.push_back(ep); }
+		}
 	}
 	ranges::sort(pcaps);
 	// Split into cached and uncached; run Kismet once for all uncached.

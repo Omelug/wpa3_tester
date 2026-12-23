@@ -18,8 +18,8 @@ void generate_report(const RunStatus &rs, const Bl0ckResult &result, /*const pat
 	if(!report) { return; }
 	const string variant = rs.config().at("attack_config").value("attack_variant", "?");
 	report << "# Bl0ck DoS Attack (" << variant << ")\n\n";
-	report << "Bl0ck injects spoofed Block Ack control frames (BAR for Attack I, BA for Attack II, BARS with a sniffed "
-			  "sequence number) to shift the recipient's Block Ack reorder window / SSN."
+	report << "Bl0ck injects spoofed Block Ack control frames (BAR, BA, BARS with a sniffed sequence number)"
+			  " to shift the recipient's Block Ack reorder window / SSN."
 			  "Legitimate QoS Data is then dropped while the client usually stays associated0."
 			  "Impact is QoS paralysis measured by iperf3 connectivity rather than a deauthentication.\n";
 	report << "Rewrite of python PoC: https://github.com/efchatz/Bl0ck/tree/main?tab=readme-ov-file\n";

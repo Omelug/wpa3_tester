@@ -106,4 +106,12 @@ private:
 	std::map<std::string, BssidState> states_;
 	std::map<std::string, Alert> alerts_;
 };
+
+// Bl0ck (802.11 BAR/BA DoS, arXiv:2302.05899).
+// Opens pcap directly to process TYPE_CTRL frames skipped by for_each_dot11.
+// Alerts: BARSPOOF (FN!=0 BAR), BARSFLOOD (FN=0 BAR flood), BASPOOF (FN!=0 BA).
+class Bl0ckDetector {
+public:
+	static std::vector<Alert> run(const std::filesystem::path &pcap);
+};
 }

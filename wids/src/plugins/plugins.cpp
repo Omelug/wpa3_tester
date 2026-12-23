@@ -21,6 +21,7 @@ std::vector<Alert> run_plugins(const std::filesystem::path &pcap, const std::str
 	const bool run_reflection_attack = has("reflection_attack") || has("reflection") || has("pwd_reflect");
 	const bool run_invalid_curve = has("invalid_curve") || has("invalid_curve_attack") || has("pwd_invalid_curve");
 	const bool run_beacon_downgrade = has("expected_vht_beacon") || has("vht_beacon") || has("beacon_downgrade");
+	const bool run_bl0ck = has("bl0ck") || has("bar_filler") || has("ba_filler");
 	AuthSpoofDetector auth_spoof;
 	AssocSpoofDetector assoc_spoof;
 	SaeFloodDetector sae_flood;
@@ -51,5 +52,6 @@ std::vector<Alert> run_plugins(const std::filesystem::path &pcap, const std::str
 	if(run_reflection_attack) { append(reflection_attack.finish()); }
 	if(run_invalid_curve) { append(invalid_curve.finish()); }
 	if(run_beacon_downgrade) { append(beacon_downgrade.finish()); }
+	if(run_bl0ck) { append(Bl0ckDetector::run(pcap)); }
 	return out;
 }

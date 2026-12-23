@@ -23,7 +23,8 @@ actors:
       channel: 6
 $extends: [ ../observers_DoS.comp.yaml ]
 attack_config:
-  sleep_before_sec: 30
+  sleep_before_sec: 10
+  sleep_after_sec: 5
   # Case XII - Bursty auth (MediaTek MT7603/MT7615, D-Link DIR-2150 A1).
   # Auth algorithm 1..4 with the victim STA MAC, fired in bursts.
   # Paper: 50-100 bursts disconnect the STA, ~400 bursts reboot the AP.

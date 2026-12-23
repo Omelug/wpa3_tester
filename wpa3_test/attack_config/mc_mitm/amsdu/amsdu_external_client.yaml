@@ -1,5 +1,6 @@
 name: amsdu_external_client
 attacker_module: amsdu
+target_kernel: vuln-5.10
 
 requirements:
   rssi_setup:

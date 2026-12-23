@@ -30,7 +30,8 @@ actors:
       channel: 6
 $extends: [ ../observers_DoS.comp.yaml ]
 attack_config:
-  sleep_before_sec: 30
+  sleep_before_sec: 10
+  sleep_after_sec: 5
   # Case IX - Bad authentication sequence number (Qualcomm): seq 3.
   case: 9
   attack_time_sec: 30

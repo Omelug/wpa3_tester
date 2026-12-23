@@ -36,7 +36,8 @@ actors:
       channel: 6
 $extends: [ ../observers_DoS.comp.yaml ]
 attack_config:
-  sleep_before_sec: 30
+  sleep_before_sec: 10
+  sleep_after_sec: 5
   # Case XIII reverse - STAs are on 5 GHz, the injector is on 2.4 GHz and
   # sends SAE Commits addressed to the 5 GHz BSSID with the victim STA MAC.
   case: 13

@@ -23,7 +23,8 @@ actors:
       channel: 6
 $extends: [ ../observers_DoS.comp.yaml ]
 attack_config:
-  sleep_before_sec: 30
+  sleep_before_sec: 10
+  sleep_after_sec: 5
   # Case X variant "empty" - malformed auth frame with an empty body and a
   # random auth algorithm 1..65535 (Qualcomm).  Drives the STA to no-Internet.
   case: 10

@@ -1,6 +1,7 @@
 name: amsdu_26144_external_ap_filler
 config_type: test_suite
 suite_functions: amsdu_filler
+target_kernel: vuln-5.10
 tests:
   all_actors:
     type: actor_filler

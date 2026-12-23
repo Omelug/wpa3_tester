@@ -27,7 +27,8 @@ actors:
       channel: 36
 $extends: [ ../observers_DoS.comp.yaml ]
 attack_config:
-  sleep_before_sec: 30
+  sleep_before_sec: 10
+  sleep_after_sec: 5
   # Case XIII - Radio confusion revisited (MediaTek MT7603/MT7615).
   # STAs are on 2.4 GHz, the injector is on 5 GHz and sends SAE Commits
   # addressed to the 2.4 GHz BSSID with the victim STA MAC.

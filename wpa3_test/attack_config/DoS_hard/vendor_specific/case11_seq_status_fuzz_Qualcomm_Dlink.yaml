@@ -23,7 +23,8 @@ actors:
       channel: 6
 $extends: [ ../observers_DoS.comp.yaml ]
 attack_config:
-  sleep_before_sec: 30
+  sleep_before_sec: 10
+  sleep_after_sec: 5
   # Case XI - Sequence/status fuzzing (Qualcomm).  Two rounds (seq 0/1),
   # status 1..11 increments every 100 frames.
   case: 11

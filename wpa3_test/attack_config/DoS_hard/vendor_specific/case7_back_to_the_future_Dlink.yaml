@@ -42,7 +42,8 @@ actors:
       channel: 6
 $extends: [ ../observers_DoS.comp.yaml ]
 attack_config:
-  sleep_before_sec: 30
+  sleep_before_sec: 10
+  sleep_after_sec: 5
   # Case VII - Back to the future (Broadcom). WPA2-only AP, PMF required.
   # Phase 1: random-MAC SAE Commits fill the AP with junk sessions.
   # Phase 2: the same frames with the victim MAC disconnect the STA.

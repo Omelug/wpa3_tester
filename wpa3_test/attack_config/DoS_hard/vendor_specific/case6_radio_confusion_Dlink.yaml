@@ -27,7 +27,8 @@ actors:
       channel: 36
 $extends: [ ../observers_DoS.comp.yaml ]
 attack_config:
-  sleep_before_sec: 30
+  sleep_before_sec: 10
+  sleep_after_sec: 5
   # Case VI - Radio confusion (Broadcom, two-phase in the paper).
   # Phase 1 stresses the AP on its own band, phase 2 injects the same SAE
   # Commit towards the BSSID from the other band.  Set target_mac if the

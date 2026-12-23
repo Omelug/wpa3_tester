@@ -30,7 +30,8 @@ actors:
       channel: 6
 $extends: [ ../observers_DoS.comp.yaml ]
 attack_config:
-  sleep_before_sec: 30
+  sleep_before_sec: 10
+  sleep_after_sec: 5
   # Case I - Denial of Internet: one spoofed SAE Commit with the victim MAC.
   # Paper classifies it as Broadcom, kept here as a low-rate regression probe.
   case: 1

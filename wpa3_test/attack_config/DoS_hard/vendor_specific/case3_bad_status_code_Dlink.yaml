@@ -23,7 +23,8 @@ actors:
       channel: 6
 $extends: [ ../observers_DoS.comp.yaml ]
 attack_config:
-  sleep_before_sec: 30
+  sleep_before_sec: 10
+  sleep_after_sec: 5
   # Case III - Bad status code in an SAE Confirm (Broadcom).
   case: 3
   attack_time_sec: 30

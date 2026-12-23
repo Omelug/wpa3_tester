@@ -75,6 +75,11 @@ properties:
         minimum: 0
         maximum: 65535
         description: "case II/VIII: overrides the default invalid auth algorithm"
+      random_algo_frames:
+        type: integer
+        minimum: 1
+        default: 32
+        description: "cases VIII/X: number of frames with a random invalid auth algorithm generated per victim STA"
       status_code:
         type: integer
         minimum: 0

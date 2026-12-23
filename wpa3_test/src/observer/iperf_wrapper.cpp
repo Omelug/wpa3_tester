@@ -337,18 +337,12 @@ void start_iperf3_server(RunStatus &rs, const string &actor_name, const string &
 
 static constexpr int ZERO_STREAK_THRESHOLD = 5; // stable/down iperf
 
-described_str iperf_was_down(RunStatus &rs, const path &test_folder) {
+described_str iperf_was_down(const RunStatus &rs, const path &test_folder) {
 	const path dir = test_folder / "observer" / "iperf3";
 	const path ap = dir / "ap_iperf3_server.log";
 	const path cl = dir / "client_iperf3_gen.log";
 	if(!exists(ap) && !exists(cl)) { return {}; }
-	const auto sev = [](const described_str &r) -> int {
-		return r.value() == "down" ? 2 : r.value() == "unstable" ? 1 : 0;
-	};
-	// FIXME bad time parsing?
-	const auto ap_r = described_str{};
-	// const auto ap_r = iperf_log_has_zero_plain(ap,
-	// visual::helper::get_run_window(rs, rs.get_actor("ap")));
+	const auto ap_r = iperf_log_has_zero_plain(ap, visual::helper::get_run_window(rs, rs.get_actor("ap")));
 	auto cl_r = iperf_log_has_zero_plain(cl, visual::helper::get_run_window(rs, rs.get_actor("client")));
 	if(cl_r.empty() && exists(cl)) {
 		ifstream f(cl);
@@ -368,22 +362,18 @@ described_str iperf_was_down(RunStatus &rs, const path &test_folder) {
 			cl_r += { "error", "no iperf samples" };
 		}
 	}
-	described_str result;
-	if(ap_r.empty() && cl_r.empty()) {
-		result += { "ok", "iperf3 ok" };
-		return result;
-	}
-	// Label each direction: {status}_{role}_{actor_name}
-	auto tag = [](const described_str &r, const string &role, const string &name) -> described_str::pair_t {
-		if(r.empty()) { return { "ok_" + role + "_" + name, role + "/" + name + ": ok" }; }
-		return { r.last().value + "_" + role + "_" + name, r.last().description };
+	// label each side with its status
+	auto tag = [](const described_str &r, const string &side) -> pair<string, string> {
+		if(r.empty()) { return { "ok", side + ": ok" }; }
+		return { r.last().value, side + ": " + r.last().description };
 	};
-	const auto [cl_v, cl_d] = tag(cl_r, "client", "client");
-	const auto [ap_v, ap_d] = tag(ap_r, "server", "ap");
-	if(sev(cl_r) >= sev(ap_r)) {
-		result += { cl_v + "_and_" + ap_v, cl_d + "; " + ap_d };
+	const auto [cl_v, cl_d] = tag(cl_r, "client");
+	const auto [ap_v, ap_d] = tag(ap_r, "ap");
+	described_str result;
+	if(cl_v == ap_v) {
+		result += { cl_v, cl_d + "; " + ap_d };
 	} else {
-		result += { ap_v + "_and_" + cl_v, ap_d + "; " + cl_d };
+		result += { "client_" + cl_v + "_and_ap_" + ap_v, cl_d + "; " + ap_d };
 	}
 	return result;
 }
@@ -395,6 +385,10 @@ described_str iperf_log_has_zero_plain(const path &log_path, const TimeWindow &w
 	int streak = 0, max_streak = 0;
 	bool any_zero = false;
 	constexpr float NO_INTERVAL = -999.0f; // sentinel: no interval seen yet (commit checks < -900)
+	// iperf3's reporting interval is 1 s. A test stopped mid-interval can emit a
+	// truncated final interval (e.g. 1.00-1.02 sec) with 0.00 Bytes; it is not
+	// an outage and must not be counted as an unstable sample.
+	constexpr float MIN_INTERVAL_SEC = 0.9f;
 	float last_iv = NO_INTERVAL;
 	bool cur_iv_has_data = false;
 	bool cur_iv_has_zero = false;
@@ -414,7 +408,13 @@ described_str iperf_log_has_zero_plain(const path &log_path, const TimeWindow &w
 		cur_iv_has_zero = false;
 	};
 	while(get_line_in_window(f, line, window)) {
-		if(line.find("- - - -") != string::npos) { break; }
+		if(line.find("- - - -") != string::npos) {
+			// end of this test's interval table (summary follows)
+			// commit and reset -> later test session in the same log is parsed too
+			commit();
+			last_iv = NO_INTERVAL;
+			continue;
+		}
 		if(line.find("sender") != string::npos || line.find("receiver") != string::npos) { continue; }
 		if(line.find("bits/sec") == string::npos) { continue; }
 		// Use rfind(']') to skip timestamp/process-name prefix and find the
@@ -422,8 +422,13 @@ described_str iperf_log_has_zero_plain(const path &log_path, const TimeWindow &w
 		const auto bracket = line.rfind(']');
 		if(bracket == string::npos) { continue; }
 		char *iv_end = nullptr;
-		float iv = strtof(line.c_str() + bracket + 1, &iv_end);
+		const float iv = strtof(line.c_str() + bracket + 1, &iv_end);
 		if(iv_end == line.c_str() + bracket + 1 || iv < 0) { continue; }
+		const char *iv_stop_ptr = iv_end;
+		while(*iv_stop_ptr == ' ' || *iv_stop_ptr == '-') { ++iv_stop_ptr; }
+		char *iv_stop_end = nullptr;
+		const float iv_stop = strtof(iv_stop_ptr, &iv_stop_end);
+		if(iv_stop_end == iv_stop_ptr || iv_stop <= iv || iv_stop - iv < MIN_INTERVAL_SEC) { continue; }
 		if(iv != last_iv) {
 			commit();
 			last_iv = iv;

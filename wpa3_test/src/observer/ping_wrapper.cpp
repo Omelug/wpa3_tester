@@ -214,13 +214,17 @@ described_str ping_was_down(RunStatus &rs, const path &test_folder) {
 	if(!exists(log_path)) { return {}; }
 	const auto window = visual::helper::get_run_window(rs, rs.get_actor("client"));
 	const auto parsed = parse_ping_log(log_path, window);
+	described_str r;
 	if(!parsed.has_samples) {
-		described_str r;
-		r += { "error", "no ping samples" };
+		r += { "client_error", "client: no ping samples" };
 		return r;
 	}
-	described_str r = status_from_parse(parsed);
-	if(r.empty()) { r += { "ok", "ping ok" }; }
+	const auto status = status_from_parse(parsed);
+	if(status.empty()) {
+		r += { "client_ok", "client: ping ok" };
+	} else {
+		r += { "client_" + status.last().value, "client: " + status.last().description };
+	}
 	return r;
 }
 

@@ -9,6 +9,7 @@
       <w>BADFCS</w>
       <w>BEACONDOWNGRADE</w>
       <w>CALLGRAPH</w>
+      <w>Cwnd</w>
       <w>DEAUTHCODEINVALID</w>
       <w>DEAUTHFLOOD</w>
       <w>Disassoc</w>
@@ -25,6 +26,7 @@
       <w>LEDS</w>
       <w>MALEAPOL</w>
       <w>Mbits</w>
+      <w>MitM</w>
       <w>Mitm</w>
       <w>NFSD</w>
       <w>ONESHOT</w>
@@ -38,6 +40,7 @@
       <w>RSNE</w>
       <w>Realtek</w>
       <w>Reasso</w>
+      <w>Retr</w>
       <w>SAECOMMITFLOOD</w>
       <w>SAQUERYFLOOD</w>
       <w>SILABS</w>

@@ -36,7 +36,7 @@ void generate_no_connect(const path &output_dir, const path &data_dir) {
 		<p>All three attacks prevent a WPA3-SAE client from connecting to the AP
 		   without knowing the passphrase.</p>
 		<ul>
-			<li><b>Peer Deceiver</b> - sniffs the STA SAE Commit and injects a spoofed AP
+			<li><b>Peer Deceiver</b> - floods the client with spoofed AP
 			    rejection (STATUS_UNSUPPORTED_GROUP) before the real AP responds;
 			    the STA drops the handshake.</li>
 			<li><b>Bad-Token</b> - sniffs the AP SAE Commit reply and injects a fake STA SAE

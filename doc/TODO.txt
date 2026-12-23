@@ -4,21 +4,18 @@ t: test, d: documentation,  l: logging, ch: change, ?: what?
 v: visualization
 
 Version  v 0.0.0.0:
-ch: kismet čte celý file i mmimo útok - > flase positive  kůvli deauth na konci
-+: Short RX data len, dropping g na TH JAKO ZAHLCENI KANALU 
++: Short RX data len
 +: add DNS on channel switch attack for external attacks
 +: add mixed mode to deauth_filler (client - WPA2 only, AP - SAE WPA)
 +: Vendor-specific attacks from Dos today
 +: 2024 – A Security Analysis of WPA3-PK
-+: iface_info scanner - try what "version" uof radiohat is used (00:c0:ca:b5:e1:58 dont fill all flags i think)
-+: for better CPU issues  checgo to hashing-and-pesking (fixes add more CPU usage on AP side)
++: iface_info scanner - try what "version" of radiohat is used (00:c0:ca:b5:e1:58 dont fill all flags i think)
++: for better CPU issues  check hashing-and-pesking (uses more CPU usage on AP side)
 ch: pcap soubory jsou strašně velké (hlavně bl0ck)
 #TODO  Kde se nastavuje hash-to-element bit? (na jedom AKM je nastaveno jako poviné, myslím 24)
 # nejde pomocí mc_mitm odstranit a províést timming atack
 %TODO zkusit SSID vut.cz nevbo jak se to jmenuje / eduraom na VUT?
 +: TODO zkusit s tím SAE , stejný commit?
-
-d+: PMK gobbler - proč jsou rozdělena get_commit a attacker, nejspíš to bude nějakou chybou v \ref[Sec. 3.6]{2023_testing_and_imroving}.
 
 +: function called in stats to catch https://www.kernel.org/doc/html/latest/driver-api/usb/error-codes.html
 (USB timeout při -ubytku napájení apod)
@@ -89,6 +86,7 @@ r?: scan parsing is still messy (maybe do everything with libpcap)
 ch: change functions to work with HWAddress, not string
 
 //DONE
+ch: kismet čte celý file i mmimo útok - > flase positive  kůvli deauth na konci
 + : after no_connect attack try if client will connect
 f: clang_tidy v github works bere uplně n2co jiného než Clion
 +: iface info add if is adapter FullMAAC

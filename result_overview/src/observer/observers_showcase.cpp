@@ -31,8 +31,9 @@ static string tshark_showcase(RunStatus &rs, const path &page_dir) {
 		{ { "attacker", "wlan.fc.type_subtype == 0x04 && wlan.sa == " + client_mac, "client PROBE", "black" } });
 
 	const path png = tshark::tshark_graph(rs, "client", elements);
+	if(png.empty()) { return ""; }
 	copy_f(png, page_dir / png.filename().string());
-	return png.empty() ? "" : png.filename().string();
+	return png.filename().string();
 }
 
 static string resource_checker_showcase(const path &page_dir) {
@@ -59,7 +60,7 @@ static string state_log_showcase(const path &page_dir) {
 void generate_observers_showcase(const path &output_dir, const path &) {
 	const path page_dir = output_dir / "observer" / "showcase";
 	create_public_dirs(page_dir);
-	if(data_unchanged(page_dir, TEST_DATA)) return;
+	if(data_unchanged(page_dir, TEST_DATA)) { return; }
 
 	RunStatus rs;
 	rs.run_folder(TEST_DATA);
@@ -71,7 +72,7 @@ void generate_observers_showcase(const path &output_dir, const path &) {
 	const string state_log_png = state_log_showcase(page_dir);
 
 	auto img = [](const string &png, const string &alt) -> string {
-		if(png.empty()) return "<p><em>Graph not available.</em></p>";
+		if(png.empty()) { return "<p><em>Graph not available.</em></p>"; }
 		return format(R"(<img src="{}" alt="{}" style="max-width:100%">)", png, alt);
 	};
 

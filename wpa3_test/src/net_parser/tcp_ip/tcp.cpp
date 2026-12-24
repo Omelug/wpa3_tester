@@ -26,7 +26,7 @@ std::vector<uint8_t> make_segment(
 		.urgent_ptr = byte_order::to_be(fields.urgent_ptr),
 	};
 	std::memcpy(segment.data(), &header, sizeof(header));
-	std::ranges::copy(payload, segment.begin() + static_cast<ptrdiff_t>(sizeof(Header)));
+	std::ranges::copy(payload, segment.begin() + sizeof(Header));
 
 	const auto pseudo = ipv4::make_pseudo_header(
 		src, dst, ipv4::PROTO_TCP, static_cast<uint16_t>(segment_size));

@@ -23,6 +23,7 @@
       <w>ETYPE</w>
       <w>Exch</w>
       <w>Guttman</w>
+      <w>HDRINCL</w>
       <w>KMGT</w>
       <w>Kbit</w>
       <w>Kbits</w>
@@ -36,6 +37,7 @@
       <w>Omelug</w>
       <w>PTKCALCNEGOTIATING</w>
       <w>Pstore</w>
+      <w>QDCOUNT</w>
       <w>QUANTENNA</w>
       <w>REISERFS</w>
       <w>ROOTUSER</w>
@@ -46,6 +48,7 @@
       <w>Retr</w>
       <w>SAECOMMITFLOOD</w>
       <w>SAQUERYFLOOD</w>
+      <w>SETNS</w>
       <w>SILABS</w>
       <w>SIOCGIFINDEX</w>
       <w>SMACOF</w>
@@ -170,6 +173,7 @@
       <w>fpch</w>
       <w>fprintf</w>
       <w>frametype</w>
+      <w>freebind</w>
       <w>freqs</w>
       <w>fwding</w>
       <w>gcfg</w>
@@ -381,7 +385,9 @@
       <w>setcap</w>
       <w>setfilter</w>
       <w>setnonblock</w>
+      <w>setns</w>
       <w>setsid</w>
+      <w>setsockopt</w>
       <w>siocgifflags</w>
       <w>siocsifflags</w>
       <w>smacof</w>

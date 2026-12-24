@@ -127,14 +127,11 @@ attack_config:
   # where the DNS listener runs. tshark in stats captures DNS on UDP 53 inside netns:ap.
   attacker_dns_v6: "::ffff:172.16.100.1"
 
-  # CVE-2020-24588: defaults to client ip_addr; override here to use a different target
-  # watch_inner_size is auto-computed when victim_ip is set; override manually if needed
-  victim_ip: ""
+  # CVE-2020-24588
   trigger_count: 3
-  watch_inner_size: 0   # 0 = auto-compute
 
   # Delay the 26144 injection + 24588 trigger after GotMitm so tshark captures
   # are already running and the flipped frame / client reaction are recorded.
-  hook_delay_ms: 3000
+  hook_delay_ms: 8000
 
 rewrite: errors

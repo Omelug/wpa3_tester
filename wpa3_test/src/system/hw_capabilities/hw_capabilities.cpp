@@ -421,7 +421,18 @@ void hw_capabilities::set_iface_up(const string &iface, const optional<string> &
 
 void hw_capabilities::set_wifi_type(const string_view iface, const nl80211_iftype type, const optional<string> &netns,
 	const vector<string> &monitor_flags) {
-	if(netlink_helper::query_wifi_iftype(iface, netns) == type) { return; }
+	constexpr int MONITOR_INTERFACE_MTU = 2304;
+	const auto set_monitor_mtu = [&]() {
+		if(type != NL80211_IFTYPE_MONITOR) { return; }
+		const string mtu = to_string(MONITOR_INTERFACE_MTU);
+		if(run_cmd({ "ip", "link", "set", iface.data(), "mtu", mtu }, netns, RunPrint::NO_PRINT) != 0) {
+			log(LogLevel::WARNING, "Failed to set MTU {} on monitor interface {}", MONITOR_INTERFACE_MTU, iface);
+		}
+	};
+	if(netlink_helper::query_wifi_iftype(iface, netns) == type) {
+		set_monitor_mtu();
+		return;
+	}
 	const auto *type_str = [&]() -> const char * {
 		switch(type) {
 		case NL80211_IFTYPE_MONITOR: return "monitor";
@@ -456,6 +467,7 @@ void hw_capabilities::set_wifi_type(const string_view iface, const nl80211_iftyp
 		cmd.insert(cmd.end(), monitor_flags.begin(), monitor_flags.end());
 		run_cmd(cmd, netns);
 	}
+	set_monitor_mtu();
 }
 
 // TX power control

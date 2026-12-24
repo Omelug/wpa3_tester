@@ -92,8 +92,6 @@ attack_config:
   beacon_timeout_sec: 10
   inject_eapol_amsdu: true
   attacker_dns_v6: "::ffff:172.16.100.1"
-  victim_ip: ""
   trigger_count: 3
-  watch_inner_size: 0
 
 rewrite: errors

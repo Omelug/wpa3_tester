@@ -64,6 +64,9 @@ fi
 # a USB-UART adapter even during a kernel panic
 echo "enable_uart=1" >> "$BOOT/config.txt"
 
+# explicit initramfs selection so tryboot (which reuses config.txt) also loads initramfs8
+grep -q '^auto_initramfs=' "$BOOT/config.txt" || echo "auto_initramfs=1" >> "$BOOT/config.txt"
+
 # Pstore - saves the panic log into a reserved RAM region that survives a soft
 # reboot; after restart the log appears in /sys/fs/pstore/ (some drivers crashed kernel)
 echo "dtoverlay=pstore" >> "$BOOT/config.txt"
@@ -166,6 +169,7 @@ EOF
 
 install -m 755 "$SCRIPT_DIR/setup.sh"          "$ROOT/usr/local/bin/wpa3-setup.sh"
 install -m 755 "$SCRIPT_DIR/firstboot.sh"      "$ROOT/usr/local/bin/wpa3-firstboot.sh"
+install -m 755 "$SCRIPT_DIR/wpa3-kernel-switch" "$ROOT/usr/local/sbin/wpa3-kernel-switch"
 install -m 644 "$SCRIPT_DIR/firstboot.service" "$ROOT/etc/systemd/system/wpa3-firstboot.service"
 
 # enable service (equivalent to systemctl enable, but without chroot/systemctl)
@@ -181,6 +185,19 @@ fi
 if [ -n "$KERNEL_MODULES" ] && [ -d "$KERNEL_MODULES" ]; then
     echo "==> Installing debug kernel modules -> $ROOT/lib/modules/"
     cp -a "$KERNEL_MODULES"/. "$ROOT/lib/modules/"
+fi
+
+# pre-populate the 'current' kernel-profile store
+# -> wpa3-kernel-switch can switch back to current on a clean image without any host-side install
+if [ -n "$KERNEL_IMAGE" ] && [ -f "$KERNEL_IMAGE" ]; then
+    PROFILE_DIR="$ROOT/opt/wpa3-kernels/current"
+    mkdir -p "$PROFILE_DIR/modules/lib/modules"
+    cp "$KERNEL_IMAGE" "$PROFILE_DIR/Image"
+    if [ -n "$KERNEL_MODULES" ] && [ -d "$KERNEL_MODULES" ]; then
+        cp -a "$KERNEL_MODULES"/. "$PROFILE_DIR/modules/lib/modules/"
+    fi
+    printf 'options mt76_usb disable_usb_sg=1\noptions mt76_usb_git disable_usb_sg=1\nblacklist mt76x2u\nblacklist mt76x2e\ninstall mt76x2u /bin/false\ninstall mt76x2e /bin/false\n' \
+        > "$PROFILE_DIR/mt76.conf"
 fi
 if [ -n "$ATH_MASKER_KO" ] && [ -f "$ATH_MASKER_KO" ]; then
     ATH_DEST="$ROOT/home/$PI_USER/wpa3_tester/tools/ath_masker"

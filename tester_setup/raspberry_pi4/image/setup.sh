@@ -8,8 +8,10 @@ CMDLINE=${1:-/boot/firmware/cmdline.txt}
 # cmdline.txt - idempotent strip then append
 sed -i 's/ earlyprintk//g;
         s/ xhci_hcd\.quirks=[^ ]*//g;
-        s/ usbcore\.autosuspend=-\?[0-9]*//g' "$CMDLINE"
-sed -i 's/$/ earlyprintk xhci_hcd.quirks=270336 usbcore.autosuspend=-1/' "$CMDLINE"
+        s/ usbcore\.autosuspend=-\?[0-9]*//g;
+        s/ wpa3\.kernel_profile=[^ ]*//g;
+        s/ maxcpus=[^ ]*//g' "$CMDLINE"
+sed -i 's/[[:space:]]*$/ earlyprintk xhci_hcd.quirks=270336 usbcore.autosuspend=-1 wpa3.kernel_profile=current/' "$CMDLINE"
 update-initramfs -u
 
 # modprobe.d

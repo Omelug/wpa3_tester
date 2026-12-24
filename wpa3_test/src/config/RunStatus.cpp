@@ -18,9 +18,11 @@
 #include "setup/config_parser.h"
 #include "system/hw_capabilities.h"
 #include "system/utils.h"
+
 namespace wpa3_tester {
 using namespace std;
 using namespace filesystem;
+
 RunStatus::RunStatus(const path &config_path, string testName, const string &sub_folder) {
 	_config_path = config_path;
 	if(!exists(config_path)) { throw config_err("Config not found: {}", config_path); }
@@ -42,6 +44,7 @@ RunStatus::RunStatus(const path &config_path, string testName, const string &sub
 	parse_run_config(_config, _run_config);
 	_run_config.merge_from(get_global_run_config());
 }
+
 void RunStatus::clean() {
 	process_manager.stop_all();
 	// disable every AP radio while the shared whitebox SSH session is still open
@@ -50,14 +53,17 @@ void RunStatus::clean() {
 	actors.clear();
 	observers.clear();
 }
+
 void RunStatus::execute() {
 	globalRunStatus = this;
 	if(prepare_run_folder()) { return; }
 	create_public_dirs(_run_folder);
 	set_log_file(tester_log());
+
 	struct LogGuard {
 		~LogGuard() { close_log_file(); }
 	} log_guard;
+
 	if(getenv("WPA3_DEBUG_THROW")) {
 		do_run();
 	} else {
@@ -66,6 +72,7 @@ void RunStatus::execute() {
 		} catch(const exception &e) { write_error_log(e); }
 	}
 }
+
 void RunStatus::get_or_create_connection(const ActorPtr &actor) {
 	if(actor->conn && actor->conn->is_connected()) { return; }
 	shared_ptr<ExternalConn> conn;
@@ -77,6 +84,7 @@ void RunStatus::get_or_create_connection(const ActorPtr &actor) {
 	if(!conn->connect(actor)) { throw config_err("Failed to connect to external actor"); }
 	actor->conn = conn;
 }
+
 bool RunStatus::prepare_run_folder() {
 	if(!exists(_run_folder)) { return false; }
 	if(access(_run_folder.string().c_str(), W_OK) != 0) {
@@ -102,6 +110,7 @@ bool RunStatus::prepare_run_folder() {
 	}
 	return false;
 }
+
 bool RunStatus::should_skip_folder(const path &p) const {
 	if(_run_config.get_rewrite() == RewriteMode::none && (exists(p / ERROR_FILE) || exists(p / DONE_FILE))) {
 		return true;
@@ -111,6 +120,7 @@ bool RunStatus::should_skip_folder(const path &p) const {
 	}
 	return false;
 }
+
 vector<string> RunStatus::do_not_rewrite_actor_filler(const path &run_folder) const {
 	vector<string> result;
 	const path parent = run_folder.parent_path();
@@ -128,6 +138,7 @@ vector<string> RunStatus::do_not_rewrite_actor_filler(const path &run_folder) co
 	}
 	return result;
 }
+
 void RunStatus::do_run() {
 	disable_ifaces_NetworkManager(actors);
 	if(run_config().get_only_stats()) {
@@ -136,6 +147,20 @@ void RunStatus::do_run() {
 		load_actor_interface_mapping();
 		stats_test();
 		return;
+	}
+	{
+		const auto target = run_config().get_target_kernel();
+		const auto boot_profile = kernel_boot_profile();
+		const string active_profile = boot_profile.empty() ? "current" : boot_profile;
+		if(active_profile != target) {
+			throw config_err("Test requires kernel profile '{}' but running profile is '{}' ({}). Switch with: make "
+							 "kernel-switch KERNEL_PROFILE={} PI=<addr>",
+				target,
+				active_profile,
+				kernel_version(),
+				target);
+		}
+		log(LogLevel::INFO, "Kernel profile verified: {}", target);
 	}
 	_rssi_checked = false;
 	vector<string> disabled_tests_hash_filler = {};
@@ -166,6 +191,7 @@ void RunStatus::do_run() {
 	if(interrupted()) { return; }
 	write_done();
 }
+
 void RunStatus::write_error_log(const exception &e) {
 	if(g_interrupted) { log(LogLevel::WARNING, "{}:{}: Test stopped by Ctrl+C", __FILE__, __LINE__); }
 	const path error_file = run_folder() / ERROR_FILE;
@@ -202,6 +228,7 @@ void RunStatus::write_error_log(const exception &e) {
 	log(LogLevel::INFO, "Cleaning up resources before exit...");
 	clean();
 }
+
 void RunStatus::run_test() {
 	process_manager.write_log_all(START_tag);
 	const auto module_name = config().at("attacker_module");
@@ -214,6 +241,7 @@ void RunStatus::run_test() {
 	process_manager.write_log_all(END_tag);
 	process_manager.stop_all();
 }
+
 void RunStatus::stats_test() const {
 	const auto module_name = config().at("attacker_module");
 	if(const auto run_it = attack_module_maps::stats_map.find(module_name);
@@ -223,10 +251,12 @@ void RunStatus::stats_test() const {
 		log(LogLevel::DEBUG, "stats function not set for {}", module_name.get<string>());
 	}
 }
+
 void RunStatus::teardown_test() {
 	disable_external_aps();
 	for(const auto &val: actors | views::values) { val->disconnect(); }
 }
+
 void RunStatus::disable_external_aps() {
 	// whitebox may own several AP actors (ap + ap_5GHZ/ap_2_4GHZ) sharing ExternalConn
 	// disable all its AP radios once, while SSH is alive
@@ -241,22 +271,29 @@ void RunStatus::disable_external_aps() {
 		}
 	}
 }
+
 static string csv_quote(const string &s) {
 	string out;
 	out.reserve(s.size() + 2);
 	out += '"';
-	for(const char c: s) { if(c == '"') out += '"'; out += c; }
+	for(const char c: s) {
+		if(c == '"') { out += '"'; }
+		out += c;
+	}
 	out += '"';
 	return out;
 }
+
 static string csv_unquote(string s) {
 	if(s.size() >= 2 && s.front() == '"' && s.back() == '"') {
 		s = s.substr(1, s.size() - 2);
-		for(size_t i = 0; i + 1 < s.size(); ++i)
+		for(size_t i = 0; i + 1 < s.size(); ++i) {
 			if(s[i] == '"' && s[i + 1] == '"') { s.erase(i + 1, 1); }
+		}
 	}
 	return s;
 }
+
 void write_actors_csv(const ActorMap &actors, ofstream &ofs) {
 	ofs << "Type,ActorName,Interface,MAC,Driver,channel,json_obj" << endl;
 	const string none = "<none>";
@@ -267,6 +304,7 @@ void write_actors_csv(const ActorMap &actors, ofstream &ofs) {
 		ofs << csv_quote(actor->to_json().dump()) << endl;
 	}
 }
+
 bool RunStatus::should_skip(const path &p) {
 	if(p.string().ends_with(".schema.yaml")) { return true; }
 	if(p.string().ends_with(".comp.yaml")) {
@@ -281,6 +319,7 @@ bool RunStatus::should_skip(const path &p) {
 	if(rel.string().contains("/target/")) { return true; }
 	return false;
 }
+
 unordered_map<string, string> RunStatus::scan_attack_configs(const CONFIG_TYPE ct) {
 	unordered_map<string, string> t_map;
 	const path attack_config_dir = root_dir() / "attack_config";
@@ -309,30 +348,37 @@ unordered_map<string, string> RunStatus::scan_attack_configs(const CONFIG_TYPE c
 	}
 	return t_map;
 }
+
 optional<ActorPtr> RunStatus::actor(const string &actor_name) const {
 	if(const auto it = actors.find(actor_name); it != actors.end()) { return it->second; }
 	return nullopt;
 }
+
 ActorPtr &RunStatus::get_actor(const string &actor_name) {
 	if(const auto it = actors.find(actor_name); it != actors.end()) { return it->second; }
 	throw config_err("Actor {} not found in actors map", actor_name);
 }
+
 const ActorPtr &RunStatus::get_actor(const string &actor_name) const {
 	if(const auto it = actors.find(actor_name); it != actors.end()) { return it->second; }
 	throw config_err("Actor {} not found in actors map", actor_name);
 }
+
 optional<observer::ObserverPtr> RunStatus::observer(const string &observer_name) const {
 	if(const auto it = observers.find(observer_name); it != observers.end()) { return it->second; }
 	return nullopt;
 }
+
 observer::ObserverPtr &RunStatus::get_observer(const string &observer_name) {
 	if(const auto it = observers.find(observer_name); it != observers.end()) { return it->second; }
 	throw config_err("Observer {} not found in observers map", observer_name);
 }
+
 const observer::ObserverPtr &RunStatus::get_observer(const string &observer_name) const {
 	if(const auto it = observers.find(observer_name); it != observers.end()) { return it->second; }
 	throw config_err("Observer {} not found in observers map", observer_name);
 }
+
 void RunStatus::print_test_list() {
 	auto tests = scan_attack_configs(TEST);
 	if(tests.empty()) {
@@ -341,6 +387,7 @@ void RunStatus::print_test_list() {
 	}
 	for(const auto &[name, path]: tests) { cout << "Test: " << name << " -> " << path << endl; }
 }
+
 void RunStatus::start_observers(const ObserverRunPolicy policy) {
 	for(const auto &observer: observers | views::values) {
 		try {
@@ -350,10 +397,12 @@ void RunStatus::start_observers(const ObserverRunPolicy policy) {
 		}
 	}
 }
+
 string RunStatus::findConfigByTestName(const string &name) {
 	if(auto tests = scan_attack_configs(); tests.contains(name)) { return tests[name]; }
 	throw config_err("Unknown test name: " + name + ", Isn't it test suite?");
 }
+
 void RunStatus::log_events(vector<unique_ptr<GraphElements>> &elements,
 	initializer_list<tuple<actor_name_t, pattern_t, label_t, color_t>> event_d,
 	const optional<TimeWindow> &window) const {
@@ -361,6 +410,7 @@ void RunStatus::log_events(vector<unique_ptr<GraphElements>> &elements,
 		elements.push_back(make_unique<EventLines>(get_time_logs(*this, actor, pattern, window), label, color));
 	}
 }
+
 //FIXME strictly connected to actors names from config -> move actor names to some constants?
 void RunStatus::log_events(vector<unique_ptr<GraphElements>> &elements, const set<EVENT_SET> &event_sets) const {
 	const TimeWindow window{ get_tag_time(combined_log(), START_tag), get_tag_time(combined_log(), END_tag) };
@@ -397,6 +447,7 @@ void RunStatus::log_events(vector<unique_ptr<GraphElements>> &elements, const se
 			});
 	}
 }
+
 void RunStatus::save_result(const nlohmann::json &j) const {
 	const path p = run_folder() / RESULT_NAME;
 	ofstream f(p);
@@ -406,6 +457,7 @@ void RunStatus::save_result(const nlohmann::json &j) const {
 	if(!f.good()) { throw stats_err("Failed to write {}: {}", RESULT_NAME, strerror(errno)); }
 	set_public_perms(p);
 }
+
 void RunStatus::save_actor_interface_mapping() const {
 	if(_run_folder.empty()) {
 		log(LogLevel::WARNING, "save_actor_interface_mapping: run_folder not set");
@@ -422,6 +474,7 @@ void RunStatus::save_actor_interface_mapping() const {
 	set_public_perms(path);
 	log(LogLevel::INFO, "Actor/interface mapping written to CSV: {}", path);
 }
+
 void RunStatus::load_actor_interface_mapping() {
 	const string csv_path = _run_folder / MAPPING_CSV;
 	ifstream ifs(csv_path);
@@ -457,6 +510,7 @@ void RunStatus::load_actor_interface_mapping() {
 	}
 	log(LogLevel::INFO, "Loaded {} actors from {}", actors.size(), csv_path);
 }
+
 void RunStatus::write_done() const {
 	const path done_file = run_folder() / DONE_FILE;
 	ofstream done_log(done_file, ios::out | ios::trunc);
@@ -464,10 +518,14 @@ void RunStatus::write_done() const {
 	done_log << "commit: " << GIT_COMMIT_HASH << "\n";
 	done_log << "date:   " << current_timestamp() << "\n";
 	done_log << "kernel: " << kernel_version() << "\n";
+	const auto boot_profile = kernel_boot_profile();
+	done_log << "kernel_profile: " << (boot_profile.empty() ? "current" : boot_profile) << "\n";
+	done_log << "target_kernel: " << run_config().get_target_kernel() << "\n";
 	done_log.close();
 	if(!done_log.good()) { throw run_err("Failed to write {}: {}", DONE_FILE, strerror(errno)); }
 	set_public_perms(done_file);
 }
+
 nlohmann::json RunStatus::load_result() const {
 	const path p = run_folder() / RESULT_NAME;
 	ifstream f(p);

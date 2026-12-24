@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Switch the Raspberry Pi to a kernel profile
+# installed under /opt/wpa3-kernels/<profile>/ using the firmware's one-shot tryboot feature
+#
+# Usage: sudo wpa3-kernel-switch <profile>
+#        wpa3-kernel-switch --status
+set -euo pipefail
+
+KERNEL_ROOT=/opt/wpa3-kernels
+BOOT_DIR=/boot/firmware
+
+current_profile() {
+    local p
+    p=$(tr ' ' '\n' < /proc/cmdline | sed -n 's/^wpa3\.kernel_profile=//p' | tail -n1)
+    [ -n "$p" ] || p=current
+    echo "$p"
+}
+
+if [ "${1:-}" = "--status" ]; then
+    current_profile
+    exit 0
+fi
+
+PROFILE=${1:?usage: wpa3-kernel-switch <profile>}
+BASE="$KERNEL_ROOT/$PROFILE"
+IMAGE="$BASE/Image"
+SAFE_PROFILE=${PROFILE//[^A-Za-z0-9_.-]/_}
+
+if [ ! -f "$IMAGE" ]; then
+    echo "Error: kernel profile '$PROFILE' not installed ($IMAGE missing)" >&2
+    echo "Install it from the host: make kernel-install KERNEL_PROFILE=$PROFILE PI=<addr>" >&2
+    exit 1
+fi
+
+ACTIVE=$(current_profile)
+if [ "$ACTIVE" = "$PROFILE" ]; then
+    echo "Kernel profile '$PROFILE' is already running"
+    exit 0
+fi
+
+if [ ! -f "$BOOT_DIR/config.txt" ]; then
+    echo "Error: $BOOT_DIR/config.txt not found" >&2
+    exit 1
+fi
+if ! command -v reboot >/dev/null 2>&1; then
+    echo "Error: reboot command not found" >&2
+    exit 1
+fi
+
+# Install this profile's modules. Unique localversion suffixes keep directories separate.
+if [ -d "$BASE/modules/lib/modules" ]; then
+    mkdir -p /lib/modules
+    cp -a "$BASE/modules/lib/modules/." /lib/modules/
+    for rel in "$BASE"/modules/lib/modules/*; do
+        [ -d "$rel" ] && depmod -a "$(basename "$rel")" || true
+    done
+fi
+
+# Activate profile-specific mt76 modprobe configuration:
+# current uses out-of-tree *_git modules (blacklist in-kernel mt76x2u/mt76x2e),
+# old profiles use in-kernel mt76x2u (empty mt76.conf).
+if [ -f "$BASE/mt76.conf" ]; then
+    mkdir -p /etc/modprobe.d
+    cp "$BASE/mt76.conf" /etc/modprobe.d/mt76.conf
+fi
+
+# preserve the current kernel command line (root=PARTUUID=..., debug options...),
+# replacing only the wpa3 kernel-profile marker (also drop legacy maxcpus=1)
+CMDLINE=$(tr '\n' ' ' < /proc/cmdline)
+CMDLINE=$(echo "$CMDLINE" | sed -E 's/ ?wpa3\.kernel_profile=[^ ]+//g; s/ ?maxcpus=[^ ]+//g; s/[[:space:]]+/ /g; s/^ //; s/ $//')
+CMDLINE="$CMDLINE wpa3.kernel_profile=$PROFILE"
+printf '%s\n' "$CMDLINE" > "$BOOT_DIR/cmdline-${SAFE_PROFILE}.txt"
+
+# stage the selected Image and a one-shot tryboot config
+# auto_initramfs=1 in config.txt keeps using initramfs8 (both profiles boot with it)
+install -m 644 "$IMAGE" "$BOOT_DIR/kernel8-${SAFE_PROFILE}.img"
+cp "$BOOT_DIR/config.txt" "$BOOT_DIR/tryboot.txt"
+{
+    printf '\n[all]\n'
+    printf 'kernel=kernel8-%s.img\n' "$SAFE_PROFILE"
+    printf 'cmdline=cmdline-%s.txt\n' "$SAFE_PROFILE"
+} >> "$BOOT_DIR/tryboot.txt"
+
+echo "==> Staged tryboot profile '$PROFILE' (kernel8-${SAFE_PROFILE}.img, cmdline-${SAFE_PROFILE}.txt)"
+echo "==> Rebooting via firmware tryboot to kernel profile '$PROFILE'"
+sync
+
+# detach from the SSH session so the connection can close before reboot
+setsid sh -c 'sleep 1; sync; reboot "0 tryboot"' \
+    >/tmp/wpa3-tryboot-reboot.log 2>&1 < /dev/null &
+echo "    reboot scheduled; normal power cycle returns to the boot-partition kernel"

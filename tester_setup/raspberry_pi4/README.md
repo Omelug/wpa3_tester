@@ -93,6 +93,33 @@ ssh pi@10.0.0.2 'journalctl -u wpa3-firstboot -f'
 
 When it prints `[firstboot] Complete` the Pi is ready.
 
+### Kernel profiles (`target_kernel`)
+
+- test config can request a kernel profile with `target_kernel: <profile>`
+- defaults to `current`
+
+Profiles:
+- `current` - current rpi-6.18.y debug kernel + out-of-tree WiFi drivers
+- `vuln-5.10` - Raspbian 5.10.17 (pre-FragAttacks, used e.g. for A-MSDU tests), in-kernel `mt76x2u` driver
+
+- use  `tryboot` + reboot before launching the tester
+- tryboot flag clears on the next boot -> normal power cycle returns to the
+default boot kernel
+
+one-time bootstrap on an existing Pi (requires reboot once):
+```bash
+make kernel-deploy KERNEL_PROFILE=current PI=10.0.0.2
+```
+
+Build/install profiles and switch manually:
+
+```bash
+nix-shell --run 'make kernel KERNEL_PROFILE=vuln-5.10'   # build only
+make kernel-install KERNEL_PROFILE=vuln-5.10
+make kernel-switch  KERNEL_PROFILE=vuln-5.10
+ssh pi@10.0.0.2 'sudo wpa3-kernel-switch --status'
+```
+
 ### Results
 
 ```make results ``` - get results to tester_setup/raspberry_pi4/run/html

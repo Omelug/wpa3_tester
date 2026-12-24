@@ -32,6 +32,7 @@ _REAL_USER   := $(or $(SUDO_USER),$(USER))
 SSH_KEY_PRIV ?= /home/$(_REAL_USER)/.ssh/id_rsa
 _SSH_OPTS    := -o StrictHostKeyChecking=no -o ControlMaster=auto -o ControlPath=$(HOME)/.ssh/wpa3-ctl-%r@%h:%p -o ControlPersist=120s -i $(SSH_KEY_PRIV)
 SSH          = ssh $(_SSH_OPTS) $(PI_USER)@$(PI)
+SSH_RAW      = ssh -o StrictHostKeyChecking=no -o BatchMode=yes -o ConnectTimeout=5 -o ControlMaster=no -o ControlPath=none -i $(SSH_KEY_PRIV) $(PI_USER)@$(PI)
 SCP          = scp $(_SSH_OPTS)
 RSYNC        = rsync -e "ssh $(_SSH_OPTS)"
 SYSROOT     := $(CURDIR)/run/cross-sysroot
@@ -55,10 +56,33 @@ CROSS_COMPILE ?= $(shell \
 
 KERNEL_REPO  := https://github.com/raspberrypi/linux
 RASPBERRY_GIT_COMMIT = a4985478de14b3a83c8e04fed68377c1bdae735d
-KERNEL_SRC   := $(CURDIR)/run/kernel-src
-KERNEL_OUT   := $(CURDIR)/run/kernel-build
-KERNEL_MODS  := $(CURDIR)/run/kernel-modules
 DEBUG_CONFIG := $(CURDIR)/kernel/debug.config
+
+# Kernel profiles built side-by-side and switchable via firmware tryboot on the Pi:
+#   current    - current rpi-6.18.y debug kernel + out-of-tree WiFi drivers (default)
+#   vuln-5.10  - Raspbian 5.10.17 (pre-FragAttacks) for reproducing WPA3/A-MSDU bugs,
+#                uses the in-kernel mt76x2u driver
+KERNEL_PROFILE ?= current
+ifeq ($(KERNEL_PROFILE),current)
+  KERNEL_SRC           := $(CURDIR)/run/kernel-src
+  KERNEL_OUT           := $(CURDIR)/run/kernel-build
+  KERNEL_MODS          := $(CURDIR)/run/kernel-modules
+  KERNEL_FETCH_REF     := $(RASPBERRY_GIT_COMMIT)
+  KERNEL_COMMIT        := $(RASPBERRY_GIT_COMMIT)
+  KERNEL_PROFILE_CONFIG := 
+  KERNEL_BUILD_DRIVERS := 1
+else ifeq ($(KERNEL_PROFILE),vuln-5.10)
+  KERNEL_SRC           := $(CURDIR)/run/kernels/vuln-5.10/src
+  KERNEL_OUT           := $(CURDIR)/run/kernels/vuln-5.10/build
+  KERNEL_MODS          := $(CURDIR)/run/kernels/vuln-5.10/modules
+  KERNEL_FETCH_REF     := refs/tags/raspberrypi-kernel_1.20210527-1
+  KERNEL_COMMIT        := 081f560bde7188ca6f40cf297bd55c680e0179c0
+  KERNEL_PROFILE_CONFIG := $(CURDIR)/kernel/profiles/vuln-5.10.config
+  KERNEL_BUILD_DRIVERS := 0
+else
+  $(error Unknown KERNEL_PROFILE '$(KERNEL_PROFILE)' (supported: current, vuln-5.10))
+endif
+KERNEL_PACKAGE_DIR := $(CURDIR)/run/kernel-packages/$(KERNEL_PROFILE)
 
 include mk/image.mk
 include mk/internet.mk
@@ -69,6 +93,5 @@ include mk/results.mk
 include mk/tools.mk
 
 .PHONY: help
-#TODO nedát to jako file do doc abych to nemusel udržovat zvlášť (už jsou tu v2ci, co nejsou pravda)
 help:
-	@echo "Check Makefile " #TODO add link to this file
+	@echo "Check Makefile: $(CURDIR)/Makefile"

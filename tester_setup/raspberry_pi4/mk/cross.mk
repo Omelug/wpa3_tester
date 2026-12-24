@@ -37,7 +37,7 @@ deploy-cross:
 	if [ "$$_pi_commit" = "$(RASPBERRY_GIT_COMMIT)" ]; then \
 	    echo "==> ath_masker.ko up to date on Pi (commit $(RASPBERRY_GIT_COMMIT)), skipping kernel build"; \
 	else \
-	    $(MAKE) ath_masker PI=$(PI); \
+	    $(MAKE) KERNEL_PROFILE=current ath_masker PI=$(PI); \
 	fi
 	$(MAKE) tools PI=$(PI)
 	@echo "==> Binary deployed. Run: make run"

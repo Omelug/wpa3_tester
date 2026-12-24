@@ -1,13 +1,13 @@
 .PHONY: image image-deploy flash clean_image ssh_first
 
 # source files - exist in repo, no recipe needed; declared so CLion resolves them as prerequisites
-image/customize.sh image/firstboot.sh image/firstboot.service image/drivers.conf image/setup.sh: ;
+image/customize.sh image/firstboot.sh image/firstboot.service image/drivers.conf image/setup.sh image/wpa3-kernel-switch: ;
 
 image: $(CUSTOM_IMAGE)
 	@echo "==> Image ready: $(CUSTOM_IMAGE)"
 	@echo "    Flash:  make flash DISK=/dev/sdX"
 
-$(CUSTOM_IMAGE): $(IMAGE_RAW) $(KERNEL_OUT)/arch/arm64/boot/Image ath_masker image/customize.sh image/firstboot.sh image/firstboot.service image/drivers.conf image/setup.sh
+$(CUSTOM_IMAGE): $(IMAGE_RAW) $(KERNEL_OUT)/arch/arm64/boot/Image ath_masker image/customize.sh image/firstboot.sh image/firstboot.service image/drivers.conf image/setup.sh image/wpa3-kernel-switch
 	$(MAKE) -C $(KERNEL_SRC) O=$(KERNEL_OUT) ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) \
 	    INSTALL_MOD_PATH=$(KERNEL_MODS) -j$(shell nproc) modules_install
 	$(MAKE) driver-modules

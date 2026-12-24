@@ -12,9 +12,30 @@ bootstrap: ath_masker
 	$(SCP) bootstrap.sh $(PI_USER)@$(PI):/tmp/bootstrap.sh
 	$(SSH) "chmod +x /tmp/bootstrap.sh && /tmp/bootstrap.sh"
 
+# Resolve target_kernel from the deployed test/suite config via the tester
+# (canonical $extends/schema resolution) and switch the Pi kernel profile with
+# firmware tryboot when needed. Missing target_kernel defaults to current.
+# TARGET_KERNEL=<profile> overrides config.
+TARGET_KERNEL ?=
+
 run: deploy-cross internet
+	@target="$(TARGET_KERNEL)"; \
+	if [ -z "$$target" ]; then \
+		target=$$($(SSH) "sudo $(REMOTE)/build/bin/wpa3_tester --print_target_kernel --test_suite $(TEST_SUITE)" 2>/dev/null | tr -d '\r' | tail -n1); \
+	fi; \
+	[ -n "$$target" ] || target=current; \
+	echo "==> test_suite $(TEST_SUITE) kernel profile: $$target"; \
+	$(MAKE) kernel-switch KERNEL_PROFILE="$$target" PI="$(PI)" || exit 1
 	$(SSH) -t "sudo $(REMOTE)/build/bin/wpa3_tester --test_suite $(TEST_SUITE)"
+
 run_test: deploy-cross internet
+	@target="$(TARGET_KERNEL)"; \
+	if [ -z "$$target" ]; then \
+		target=$$($(SSH) "sudo $(REMOTE)/build/bin/wpa3_tester --print_target_kernel --test $(TEST)" 2>/dev/null | tr -d '\r' | tail -n1); \
+	fi; \
+	[ -n "$$target" ] || target=current; \
+	echo "==> test $(TEST) kernel profile: $$target"; \
+	$(MAKE) kernel-switch KERNEL_PROFILE="$$target" PI="$(PI)" || exit 1
 	$(SSH) -t "sudo $(REMOTE)/build/bin/wpa3_tester --test $(TEST)"
 
 # kill a stuck tester on the raspberry and drop exclusive lock file

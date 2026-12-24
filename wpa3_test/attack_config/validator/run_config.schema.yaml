@@ -20,3 +20,8 @@ properties:
 
   install_req:
     type: boolean
+
+  target_kernel:
+    type: string
+    pattern: '^[A-Za-z0-9_.-]+$'
+    description: "Kernel profile expected on the Pi (matches wpa3.kernel_profile= in /proc/cmdline; missing marker means 'current')"

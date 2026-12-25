@@ -86,10 +86,7 @@ attack_config:
   beacon_timeout_sec: 10
 
   # CVE-2020-26144: inject plaintext EAPOL-looking A-MSDU -> AP; success = dns_queried on internal client
-  inject_eapol_amsdu: true
+  variant: "26144"
   attacker_dns_v6: "::ffff:172.16.100.1"
-
-  # CVE-2020-24588 disabled: external AP SSID unknown -> trigger sizing unreliable
-  trigger_count: 0
 
 rewrite: errors

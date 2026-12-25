@@ -1,0 +1,8 @@
+name: amsdu_external_client_24588
+$extends: ./amsdu_external_client.yaml
+
+attack_config:
+  variant: "24588"
+  trigger_count: 3
+
+rewrite: errors

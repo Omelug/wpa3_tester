@@ -1,0 +1,7 @@
+name: amsdu_external_client_26144
+$extends: ./amsdu_external_client.yaml
+
+attack_config:
+  variant: "26144"
+
+rewrite: errors

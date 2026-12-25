@@ -1,4 +1,4 @@
-name: amsdu_external_client
+name: amsdu_external_client_base
 attacker_module: amsdu
 target_kernel: vuln-5.10
 
@@ -90,8 +90,7 @@ attack_config:
   beacon_interval_ms: 100
   beacon_warning_sec: 2
   beacon_timeout_sec: 10
-  inject_eapol_amsdu: true
   attacker_dns_v6: "::ffff:172.16.100.1"
-  trigger_count: 3
+  hook_delay_ms: 8000
 
 rewrite: errors

@@ -1,4 +1,4 @@
-name: amsdu_test_internal
+name: amsdu_internal_base
 attacker_module: amsdu
 target_kernel: vuln-5.10
 
@@ -120,18 +120,12 @@ attack_config:
   beacon_warning_sec: 2
   beacon_timeout_sec: 10
 
-  # CVE-2020-26144: plaintext EAPOL A-MSDU -> ICMPv6 RA broadcast (no external server needed)
-  inject_eapol_amsdu: true
-  # attacker_dns_v6: IPv6 address the client will use as DNS server after RDNSS poisoning.
+  # attacker_dns_v6: IPv6 address of the RDNSS server embedded in the injected RA.
   # Use AP's IP as IPv4-mapped IPv6 (::ffff:<ap.ip_addr>) so traffic flows through AP's netns
   # where the DNS listener runs. tshark in stats captures DNS on UDP 53 inside netns:ap.
   attacker_dns_v6: "::ffff:172.16.100.1"
 
-  # CVE-2020-24588
-  trigger_count: 3
-
-  # Delay the 26144 injection + 24588 trigger after GotMitm so tshark captures
-  # are already running and the flipped frame / client reaction are recorded.
+  # Delay the variant action after GotMitm so tshark captures are running.
   hook_delay_ms: 8000
 
 rewrite: errors

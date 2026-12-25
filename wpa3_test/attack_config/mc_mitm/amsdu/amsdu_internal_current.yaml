@@ -1,4 +1,0 @@
-name: amsdu_test_internal_current
-$extends: ./amsdu_internal.yaml
-target_kernel: current
-rewrite: errors

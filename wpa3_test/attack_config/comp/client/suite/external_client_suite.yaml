@@ -118,6 +118,24 @@ tests:
           selection:
             permanent_mac: var_client_mac
 
+  amsdu_external_client_24588:
+    config:
+      name: amsdu_external_client_24588_var_client_name
+      $extends: ../../../mc_mitm/amsdu/amsdu_external_client_24588.yaml
+      actors:
+        client:
+          selection:
+            permanent_mac: var_client_mac
+
+  amsdu_external_client_26144:
+    config:
+      name: amsdu_external_client_26144_var_client_name
+      $extends: ../../../mc_mitm/amsdu/amsdu_external_client_26144.yaml
+      actors:
+        client:
+          selection:
+            permanent_mac: var_client_mac
+
   #mc_mitm_ex_client:
   #  config:
   #    name: mc_mitm_ex_client_var_client_name

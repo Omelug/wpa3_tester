@@ -29,8 +29,8 @@ MonitorSocket::MonitorSocket(const string &iface, const optional<string> &netns)
 	handle_ = pcap_open_live(iface.c_str(), 65535, 1, 1, errbuf);
 	if(!handle_) { throw run_err("pcap_open_live failed: " + string(errbuf)); }
 	if(pcap_setnonblock(handle_, 1, errbuf) == -1) { throw run_err("pcap_setnonblock failed: " + string(errbuf)); }
-	// Give the AF_PACKET TX socket more room so sustained relay bursts do not
-	// immediately hit EAGAIN on the non-blocking monitor inject socket.
+	// give the AF_PACKET TX socket more buffer size
+	// -> bursts do not immediately hit EAGAIN on the non-blocking monitor inject socket
 	if(const int fd = pcap_get_selectable_fd(handle_); fd >= 0) {
 		constexpr int sndbuf = TX_SOCKET_SEND_BUFFER_BYTES;
 		setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &sndbuf, sizeof(sndbuf));

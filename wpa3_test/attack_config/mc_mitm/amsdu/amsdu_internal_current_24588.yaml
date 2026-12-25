@@ -1,0 +1,5 @@
+name: amsdu_test_internal_current_24588
+$extends: ./amsdu_internal_24588.yaml
+target_kernel: current
+
+rewrite: errors

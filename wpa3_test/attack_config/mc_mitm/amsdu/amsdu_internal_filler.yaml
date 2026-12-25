@@ -3,8 +3,11 @@ config_type: test_suite
 suite_functions: amsdu_filler
 target_kernel: vuln-5.10
 tests:
-  all_actors:
+  amsdu_24588:
     type: actor_filler
-    config: ./amsdu_internal.yaml
+    config: ./amsdu_internal_24588.yaml
+  amsdu_26144:
+    type: actor_filler
+    config: ./amsdu_internal_26144.yaml
 delete_old: true
 rewrite: errors

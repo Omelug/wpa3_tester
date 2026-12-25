@@ -33,14 +33,16 @@ MonitorSocket::MonitorSocket(const string &iface, const optional<string> &netns)
 	// -> bursts do not immediately hit EAGAIN on the non-blocking monitor inject socket
 	if(const int fd = pcap_get_selectable_fd(handle_); fd >= 0) {
 		constexpr int sndbuf = TX_SOCKET_SEND_BUFFER_BYTES;
-		setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &sndbuf, sizeof(sndbuf));
+		if(setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &sndbuf, sizeof(sndbuf)) != 0) {
+			log(LogLevel::WARNING, "MonitorSocket: SO_SNDBUF={} failed: {}", sndbuf, strerror(errno));
+		}
 	}
 }
 
-MonitorSocket::MonitorSocket(const ssh_channel rx_ch):
+MonitorSocket::MonitorSocket(ssh_channel rx_ch):
 	rx_ch_(rx_ch) {}
 
-MonitorSocket::MonitorSocket(const ssh_channel tx_ch, tag_tx_t):
+MonitorSocket::MonitorSocket(ssh_channel tx_ch, tag_tx_t):
 	tx_ch_(tx_ch) {}
 
 MonitorSocket::~MonitorSocket() {
@@ -113,7 +115,7 @@ void MonitorSocket::send(const frame_raw_t &raw, const Channel &ch, const uint16
 		const int written = pcap_inject(handle_, out.data(), out.size());
 		if(written >= 0) { return; }
 		const int err = errno;
-		const bool transient = err == EAGAIN || err == EWOULDBLOCK || err == ENOBUFS || err == EBUSY;
+		const bool transient = err == EAGAIN || err == ENOBUFS || err == EBUSY;
 		if(!transient) { throw run_err("pcap_inject failed: " + string(pcap_geterr(handle_))); }
 		if(attempt + 1 == MAX_INJECT_RETRIES) {
 			log(LogLevel::WARNING,

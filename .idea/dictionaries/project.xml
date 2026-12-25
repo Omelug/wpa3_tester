@@ -391,6 +391,7 @@
       <w>siocgifflags</w>
       <w>siocsifflags</w>
       <w>smacof</w>
+      <w>sndbuf</w>
       <w>snonce</w>
       <w>sout</w>
       <w>srcport</w>
